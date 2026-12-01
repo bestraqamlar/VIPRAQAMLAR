@@ -18,6 +18,7 @@
 
 const admin = require('firebase-admin');
 const { requireAdmin } = require('./lib/adminAuth');
+const K = require('./lib/kreditXabar');   /* V215: mijozga Telegram xabarlari */
 
 if (!admin.apps.length) {
   admin.initializeApp({
@@ -126,7 +127,12 @@ function jadvalQur(startTs, payDay, months, boshTolovBor, eskiTolovlar) {
       month: i + 1,
       dueDate,
       status: old ? old.status : 'pending',
-      paidAt: old ? old.paidAt : null
+      paidAt: old ? old.paidAt : null,
+      /* V215: shu oy uchun yuborilgan Telegram eslatmalari belgilari —
+         tahrirlashdan keyin xabarlar qayta yuborilib ketmasin */
+      tg: (old && old.tg) || {},
+      /* V216: shu oy uchun admin izohlari — tahrirlashda yo'qolmasin */
+      izohlar: (old && Array.isArray(old.izohlar)) ? old.izohlar : []
     });
   }
   return payments;
@@ -318,15 +324,33 @@ async function updatePayment(body, decoded) {
     throw err;
   }
 
+  let tolandi = null;
   const payments = data.payments.map(p => {
     if (p.month === month) {
       const newStatus = p.status === 'paid' ? 'pending' : 'paid';
-      return { ...p, status: newStatus, paidAt: newStatus === 'paid' ? Date.now() : null };
+      const yangi = { ...p, status: newStatus, paidAt: newStatus === 'paid' ? Date.now() : null };
+      if (newStatus === 'paid') tolandi = yangi;
+      return yangi;
     }
     return p;
   });
-  await ref.update({ payments });
-  return { ok: true };
+
+  /* V215: MIJOZGA DARHOL "X-OY TO'LOVI QABUL QILINDI".
+     Faqat mijoz botga ulangan bo'lsa va shu oy uchun avval yuborilmagan
+     bo'lsa (admin xato bosib, qaytarib, yana bosganda ikki marta
+     ketmasin). Xabar yuborilmasa ham to'lov saqlanadi — jurnalda xato
+     ko'rinadi, jadval esa 3 kun ichida qayta urinadi. */
+  const patch = { payments };
+  let xabar = null;
+  if (tolandi && data.customerChatId && !(tolandi.tg && tolandi.tg.tolandi)) {
+    const joriy = Object.assign({}, data, { payments });
+    const r = await K.yubor(data.customerChatId, K.matnTolandi(joriy, tolandi));
+    tolandi.tg = Object.assign({}, tolandi.tg || {}, { tolandi: Date.now() });
+    patch.tgJurnal = K.jurnalgaQosh(data.tgJurnal, K.jurnalYozuvi(K.holat(joriy).hammasi ? 'yakun' : 'tolandi', r, { oy: tolandi.month }));
+    xabar = r.ok ? 'yuborildi' : ('yuborilmadi: ' + r.xato);
+  }
+  await ref.update(patch);
+  return { ok: true, xabar };
 }
 
 async function updateContract(body, decoded) {
@@ -386,6 +410,87 @@ async function updateContract(body, decoded) {
     payments
   });
 
+  return { ok: true };
+}
+
+/* ==================================================================
+   V215 — KREDIT BOTI: ADMIN AMALLARI
+     botHavola    — mijozning shaxsiy bot havolasi (nusxalab yuboriladi)
+     eslatmaYubor — joriy holat bo'yicha xabarni HOZIR yuborish
+     tgUzish      — shartnomani Telegram'dan uzish (noto'g'ri odam ulangan bo'lsa)
+   ================================================================== */
+async function shartnomaOl(body, decoded) {
+  const id = String(body.id || '').slice(0, 40);
+  if (!id) { const err = new Error('id kerak'); err.statusCode = 400; throw err; }
+  const ref = db.collection(COLLECTION).doc(id);
+  const doc = await ref.get();
+  if (!doc.exists) { const err = new Error('Shartnoma topilmadi'); err.statusCode = 404; throw err; }
+  const data = doc.data();
+  if (!canAccessContract(decoded, data)) {
+    const err = new Error('Bu shartnomaga ruxsatingiz yo\'q'); err.statusCode = 403; throw err;
+  }
+  return { ref, data, id };
+}
+async function botHavolaOl(body, decoded) {
+  const { data, id } = await shartnomaOl(body, decoded);
+  return { havola: K.botHavola(data.contractId || id), ulangan: !!data.customerChatId };
+}
+async function eslatmaYubor(body, decoded) {
+  const { ref, data } = await shartnomaOl(body, decoded);
+  if (!data.customerChatId) {
+    const err = new Error('Mijoz botga ulanmagan — avval unga bot havolasini yuboring'); err.statusCode = 400; throw err;
+  }
+  const m = K.matnHolat(data, Date.now());
+  const r = await K.yubor(data.customerChatId, m.matn);
+  await ref.update({ tgJurnal: K.jurnalgaQosh(data.tgJurnal, K.jurnalYozuvi('qolda', r, { asl: m.tur, kim: decoded.email || decoded.uid || '' })) });
+  if (!r.ok) { const err = new Error('Telegram xabarni qabul qilmadi: ' + r.xato); err.statusCode = 502; throw err; }
+  return { ok: true };
+}
+async function tgUzish(body, decoded) {
+  const { ref, data } = await shartnomaOl(body, decoded);
+  await ref.update({
+    customerChatId: null, tgUlangan: null,
+    tgJurnal: K.jurnalgaQosh(data.tgJurnal, K.jurnalYozuvi('uzildi', { ok: true }, { kim: decoded.email || decoded.uid || '' }))
+  });
+  return { ok: true };
+}
+
+/* V216: OY IZOHI — har oy to'loviga admin izohi (va'da sanasi bilan).
+   Bir oyda bir nechta izoh bo'lishi mumkin (mijoz va'dasini o'zgartirsa,
+   tarix saqlanadi). */
+const IZOH_MAX = 20;
+async function oyIzoh(body, decoded) {
+  const { ref, data } = await shartnomaOl(body, decoded);
+  const month = Number(body.month);
+  const matnI = String(body.matn == null ? '' : body.matn).replace(/\s+/g, ' ').trim().slice(0, 500);
+  const vada = /^\d{4}-\d{2}-\d{2}$/.test(String(body.vada || '')) ? String(body.vada) : '';
+  if (!matnI && !vada) { const err = new Error('Izoh matnini yozing'); err.statusCode = 400; throw err; }
+  const payments = Array.isArray(data.payments) ? data.payments : [];
+  if (!payments.some(p => p.month === month)) { const err = new Error('Bunday oy jadvalda yo\'q'); err.statusCode = 400; throw err; }
+  const yangi = {
+    id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+    matn: matnI, vada, tinch: !!(vada && body.tinch),
+    at: Date.now(), kim: decoded.email || decoded.uid || ''
+  };
+  const yangiP = payments.map(p => p.month === month
+    ? Object.assign({}, p, { izohlar: (Array.isArray(p.izohlar) ? p.izohlar : []).concat(yangi).slice(-IZOH_MAX) })
+    : p);
+  await ref.update({ payments: yangiP });
+  return { ok: true, izoh: yangi };
+}
+async function oyIzohOchir(body, decoded) {
+  const { ref, data } = await shartnomaOl(body, decoded);
+  const month = Number(body.month);
+  const izohId = String(body.izohId || '').slice(0, 40);
+  let topildi = false;
+  const yangiP = (data.payments || []).map(p => {
+    if (p.month !== month || !Array.isArray(p.izohlar)) return p;
+    const qoldi = p.izohlar.filter(z => z && z.id !== izohId);
+    if (qoldi.length !== p.izohlar.length) topildi = true;
+    return Object.assign({}, p, { izohlar: qoldi });
+  });
+  if (!topildi) { const err = new Error('Izoh topilmadi'); err.statusCode = 404; throw err; }
+  await ref.update({ payments: yangiP });
   return { ok: true };
 }
 
@@ -470,6 +575,11 @@ exports.handler = async function (event) {
       case 'updatePayment':  result = await updatePayment(body, decoded); break;
       case 'updateContract': result = await updateContract(body, decoded); break;
       case 'updateStatus':   result = await updateStatus(body, decoded); break;
+      case 'botHavola':      result = await botHavolaOl(body, decoded); break;
+      case 'eslatmaYubor':   result = await eslatmaYubor(body, decoded); break;
+      case 'tgUzish':        result = await tgUzish(body, decoded); break;
+      case 'oyIzoh':         result = await oyIzoh(body, decoded); break;
+      case 'oyIzohOchir':    result = await oyIzohOchir(body, decoded); break;
       case 'migrate':        result = await migrateContracts(decoded); break;
       default: {
         const err = new Error("Noma'lum amal");

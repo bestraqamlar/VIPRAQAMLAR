@@ -3428,6 +3428,8 @@ window.CURRENT_ADMIN_NAME = '';
    `stories` esa o'z ruxsatiga ega (MGMT_FEATURE_LABELS ichida). */
 const TAB_PERM_MAP = {
   uzex: 'watch',
+  /* V213: "Avto raqam" — raqam joylash, ya'ni "Raqamlar" bilan bir xil ruxsat */
+  avto: 'numbers',
   /* "Raqam joylash" (V163) — "Raqamlar" bilan AYNI ruxsat: kim raqam
      ko'ra oladigan bo'lsa, o'sha joylay ham oladi. */
   qoshish: 'numbers',
@@ -3854,6 +3856,7 @@ function openGroupOfTab(tab){
        Agar yangi bo'lim topilmasa (eski HTML), avvalgi "yopiladigan
        oyna" ko'rinishiga qaytadi — ya'ni hech narsa buzilmaydi. */
     const quti = document.createElement('div');
+    quti.id = 'raqamJoylashQuti';           /* V213: Avto bo'limi shu qutini o'ziga ko'chiradi */
     form.parentNode.insertBefore(quti, form);
     quti.appendChild(form);
     if(bulkT) quti.appendChild(bulkT);
@@ -4342,7 +4345,7 @@ setTimeout(()=>{
   groups.forEach(group => setTabGroupOpen(group, true, false));
 })();
 
-const TAB_PANE_MAP = { dashboard:'Dashboard', bazaraqam:'Bazaraqam', management:'Management', numbers:'Numbers', aksiya:'Aksiya', kuntavsiyasi:'Kuntavsiyasi', xabarlar:'Xabarlar', tolov:'Tolov', ai:'Ai', instagram:'Instagram', telegramai:'Telegramai', videos:'Videos', orders:'Orders', zakaz:'Zakaz', credit:'Credit', personalbase:'Personalbase', vazifalar:'Vazifalar', finance:'Finance', sessions:'Sessions', stats:'Stats', sellers:'Sellers', styles:'Styles', operators:'Operators', watch:'Watch', uzex:'Uzex', vakansiya:'Vakansiya', settings:'Settings', stories:'Stories', kanalpost:'Kanalpost' };
+const TAB_PANE_MAP = { dashboard:'Dashboard', bazaraqam:'Bazaraqam', management:'Management', numbers:'Numbers', aksiya:'Aksiya', avto:'Avto', kuntavsiyasi:'Kuntavsiyasi', xabarlar:'Xabarlar', tolov:'Tolov', ai:'Ai', instagram:'Instagram', telegramai:'Telegramai', videos:'Videos', orders:'Orders', zakaz:'Zakaz', credit:'Credit', personalbase:'Personalbase', vazifalar:'Vazifalar', finance:'Finance', sessions:'Sessions', stats:'Stats', sellers:'Sellers', styles:'Styles', operators:'Operators', watch:'Watch', uzex:'Uzex', vakansiya:'Vakansiya', settings:'Settings', stories:'Stories', kanalpost:'Kanalpost' };
 /* ==================================================================
    YUQORIDAGI YO'L KO'RSATKICHI
    Avval tepada doim "Boshqaruv paneli" deb turardi — ya'ni qayerda
@@ -4427,6 +4430,8 @@ document.querySelectorAll('.tab').forEach(tab=>{
     }
     if(tab.dataset.tab === 'vakansiya'){ loadVacancyAdminList(); loadJobApplications(); }
     if(tab.dataset.tab === 'aksiya'){ renderAksiyaTab(); }
+    if(tab.dataset.tab === 'avto'){ joylashJoyi('avto'); renderAvtoTab(); avtoStatYukla(); }
+    if(tab.dataset.tab === 'qoshish'){ joylashJoyi('katalog'); }
     if(tab.dataset.tab === 'kuntavsiyasi'){ dayLoad(); }
     if(tab.dataset.tab === 'dashboard'){ refreshDashboardPane(); }
     if(tab.dataset.tab === 'bazaraqam'){ refreshBazaraqamPane(); }
@@ -5231,6 +5236,325 @@ const QZ_MUAMMO_KUN = 30;
 /* Ro'yxatda kim yuqorida turadi: eng og'iri birinchi. */
 const QZ_RANK = { muammoli: 0, overdue: 1, soon: 2, ok: 3, done: 4 };
 
+/* ==================================================================
+   KREDIT BOTI — ADMIN KO'RINISHI  (V215)
+   ------------------------------------------------------------------
+   Har bir shartnomada: mijoz Telegram botga ulanganmi (✈️ belgisi),
+   qachon va qaysi yo'l bilan ulangan, unga QACHON QANDAY xabar
+   ketgani (tgJurnal), va uchta amal: shaxsiy havolani nusxalash,
+   hozir eslatma yuborish, uzish. Xabarlarning o'zi serverda:
+   netlify/functions/lib/kreditXabar.js
+   ================================================================== */
+const KB_TUR = {
+  oldin:   ['📅', 'To‘lov eslatmasi'],
+  tolandi: ['✅', 'To‘lov tasdig‘i'],
+  yakun:   ['🎉', 'Barcha to‘lovlar yakunlandi'],
+  kechik:  ['⚠️', 'Qarzdorlik ogohlantirishi'],
+  bekor:   ['⛔', 'Bekor qilish xabari'],
+  ulandi:  ['✈️', 'Botga ulandi'],
+  uzildi:  ['🔌', 'Botdan uzildi'],
+  qolda:   ['📨', 'Qo‘lda yuborildi'],
+  holat:   ['📄', 'Holat']
+};
+const KB_USUL = { 'havola':'shaxsiy havola', 'telefon+pasport':'telefon + pasport', 'telefon+raqam':'telefon + raqam', 'shartnoma+raqam':'shartnoma raqami' };
+function kbVaqt(ms){
+  if(!ms) return '';
+  const d = new Date(ms);
+  const ik = n => String(n).padStart(2, '0');
+  return ik(d.getDate()) + '.' + ik(d.getMonth() + 1) + '.' + d.getFullYear() + ' ' + ik(d.getHours()) + ':' + ik(d.getMinutes());
+}
+function kbBelgi(d){
+  if(d.customerChatId){
+    const u = d.tgUlangan || {};
+    return '<span class="kb-tg on" title="Telegram botga ulangan' + (u.at ? ' · ' + kbVaqt(u.at) : '') + '">✈️ <b>✓</b></span>';
+  }
+  return '<span class="kb-tg" title="Telegram botga ulanmagan — eslatmalar bormaydi">✈️ —</span>';
+}
+function kbBolim(d){
+  const u = d.tgUlangan || {};
+  const jurnal = Array.isArray(d.tgJurnal) ? d.tgJurnal.slice().reverse() : [];
+  const qator = (j) => {
+    const t = KB_TUR[j.tur] || ['•', j.tur || ''];
+    const qoshimcha = [];
+    if(j.oy) qoshimcha.push(j.oy + '-oy');
+    if(j.tur === 'kechik' && j.kun) qoshimcha.push(j.kun + ' kun kechikkan');
+    if(j.tur === 'oldin' && j.kun !== undefined) qoshimcha.push(j.kun === 0 ? 'to‘lov kuni' : j.kun + ' kun oldin');
+    if(j.tur === 'ulandi' && j.usul) qoshimcha.push(KB_USUL[j.usul] || j.usul);
+    if(j.kim) qoshimcha.push(escapeHtml(String(j.kim)));
+    return '<li class="kb-j' + (j.ok === false ? ' xato' : '') + '">' +
+      '<span class="kb-j-ic">' + t[0] + '</span>' +
+      '<span class="kb-j-m"><b>' + t[1] + '</b>' + (qoshimcha.length ? ' · ' + qoshimcha.join(' · ') : '') +
+        (j.ok === false ? '<i>yetib bormadi: ' + escapeHtml(j.xato || '') + '</i>' : '') + '</span>' +
+      '<span class="kb-j-v">' + kbVaqt(j.at) + '</span></li>';
+  };
+  return '<div class="kb-box' + (d.customerChatId ? ' on' : '') + '">' +
+    '<div class="kb-holat">' +
+      (d.customerChatId
+        ? '<span class="kb-dot on"></span><div><b>Telegram botga ulangan</b><i>' +
+            (u.at ? kbVaqt(u.at) : '') + (u.usul ? ' · ' + (KB_USUL[u.usul] || u.usul) : '') +
+            (u.username ? ' · @' + escapeHtml(u.username) : (u.ism ? ' · ' + escapeHtml(u.ism) : '')) + '</i></div>'
+        : '<span class="kb-dot"></span><div><b>Botga ulanmagan</b><i>Mijozga shaxsiy havolani yuboring — bir bosishda ulanadi va eslatmalar o‘zi boradi.</i></div>') +
+    '</div>' +
+    '<div class="kb-amal">' +
+      '<button type="button" class="kb-btn" data-kbhavola="' + d.id + '">🔗 Bot havolasini nusxalash</button>' +
+      (d.customerChatId
+        ? '<button type="button" class="kb-btn" data-kbeslat="' + d.id + '">📨 Hozir eslatma yuborish</button>' +
+          '<button type="button" class="kb-btn xavf" data-kbuz="' + d.id + '">🔌 Uzish</button>'
+        : '') +
+    '</div>' +
+    '<div class="kb-jurnal-sarl">Xabarlar tarixi' + (jurnal.length ? ' <span>' + jurnal.length + '</span>' : '') + '</div>' +
+    (jurnal.length
+      ? '<ul class="kb-jurnal' + (jurnal.length > 6 ? ' qisqa' : '') + '">' + jurnal.map(qator).join('') + '</ul>' +
+        (jurnal.length > 6 ? '<button type="button" class="kb-hammasi" data-kbhammasi="1">Hammasini ko‘rsatish</button>' : '')
+      : '<p class="kb-bosh">Hali xabar yuborilmagan.</p>') +
+  '</div>';
+}
+/* ===== V216: OY IZOHLARI =====
+   Admin har oy to'loviga izoh yozadi ("mijoz 5 kundan keyin to'layman
+   dedi"), xohlasa va'da sanasini ham. Va'da o'tib ketsa va oy hali
+   to'lanmagan bo'lsa — qizil "va'da buzildi" bo'lib turadi. */
+const IZ_TOSHKENT = 5 * 3600 * 1000;
+function izVadaOxiri(ymd){
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ymd || ''));
+  return m ? Date.UTC(+m[1], +m[2] - 1, +m[3] + 1) - IZ_TOSHKENT : 0;
+}
+function izSana(ymd){ const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ymd || '')); return m ? m[3] + '.' + m[2] + '.' + m[1] : ''; }
+function izBugunPlus(kun){
+  const t = new Date(Date.now() + IZ_TOSHKENT + kun * 86400000);
+  return t.toISOString().slice(0, 10);
+}
+function izHolat(p, z, now){
+  if(!z.vada) return null;
+  if(p.status === 'paid') return { k: 'ok', t: 'bajarildi' };
+  const oxir = izVadaOxiri(z.vada);
+  if(now >= oxir) return { k: 'buz', t: 'va‘da buzildi' };
+  const qoldi = Math.ceil((oxir - now) / 86400000) - 1;
+  return { k: 'kut', t: qoldi <= 0 ? 'bugun' : qoldi + ' kun qoldi' };
+}
+function izBarchasi(d){
+  const r = [];
+  (d.payments || []).forEach(p => (p.izohlar || []).forEach(z => { if(z) r.push({ p, z }); }));
+  return r.sort((a, b) => (b.z.at || 0) - (a.z.at || 0));
+}
+/* Yig'ilgan holda (kartochka sarlavhasida) — eng so'nggi faol va'da */
+function izVadaBor(d){ return (d.payments || []).some(p => p.status !== 'paid' && (p.izohlar || []).some(z => z && z.vada)); }
+function izBelgi(d){
+  const now = Date.now();
+  const faol = izBarchasi(d).filter(x => x.z.vada && x.p.status !== 'paid');
+  if(!faol.length) return '';
+  const x = faol[0], h = izHolat(x.p, x.z, now);
+  return '<span class="iz-belgi ' + h.k + '" title="' + escapeHtml(x.p.month + '-oy: ' + (x.z.matn || '')) + '">🤝 ' +
+    (h.k === 'buz' ? 'Va‘da buzildi · ' + izSana(x.z.vada) : 'Va‘da: ' + izSana(x.z.vada)) + '</span>';
+}
+function izQator(d, p, z, oyBilan){
+  const h = izHolat(p, z, Date.now());
+  return '<li class="iz-q">' +
+    (oyBilan ? '<span class="iz-oy" data-izoy="' + d.id + '|' + p.month + '">' + p.month + '-oy</span>' : '') +
+    '<div class="iz-m">' +
+      (z.matn ? '<p>' + escapeHtml(z.matn) + '</p>' : '') +
+      '<div class="iz-meta">' +
+        (z.vada ? '<span class="iz-vada ' + h.k + '">🤝 ' + izSana(z.vada) + ' · ' + h.t + '</span>' : '') +
+        (z.tinch ? '<span class="iz-tinch" title="Shu sanagacha botdan qarz ogohlantirishi yuborilmaydi">🔕 ogohlantirish to‘xtatilgan</span>' : '') +
+        '<i>' + kbVaqt(z.at) + (z.kim ? ' · ' + escapeHtml(String(z.kim)) : '') + '</i>' +
+      '</div>' +
+    '</div>' +
+    '<button type="button" class="iz-ochir" data-izochir="' + d.id + '|' + p.month + '|' + escapeHtml(z.id || '') + '" title="Izohni o‘chirish">✕</button>' +
+  '</li>';
+}
+function izohlarBolim(d){
+  const hamma = izBarchasi(d);
+  if(!hamma.length) return '<div class="iz-box" data-izbox="' + d.id + '"></div>';
+  return '<div class="iz-box" data-izbox="' + d.id + '">' +
+    '<div class="qz-section-title">💬 Izohlar <span class="iz-son">' + hamma.length + '</span></div>' +
+    '<ul class="iz-royxat">' + hamma.map(x => izQator(d, x.p, x.z, true)).join('') + '</ul>' +
+  '</div>';
+}
+function oyChiplar(d, tanlangan){
+  const now = Date.now();
+  return (d.payments || []).map(p => {
+    const isOverdue = p.status === 'pending' && p.dueDate < now;
+    const cls = p.status === 'paid' ? 'cm-paid' : (isOverdue ? 'cm-overdue' : 'cm-pending');
+    const icon = p.status === 'paid' ? '✓' : (isOverdue ? '⚠' : p.month + '-oy');
+    const izSoni = (p.izohlar || []).length;
+    return '<div class="credit-month-chip ' + cls + (izSoni ? ' cm-izohli' : '') + (tanlangan === p.month ? ' cm-tanlangan' : '') +
+      '" data-id="' + d.id + '" data-month="' + p.month + '" title="' + p.month + '-oy to\'lovi — ' + formatDate(p.dueDate) + (izSoni ? ' · ' + izSoni + ' ta izoh' : '') + '">' +
+      '<span class="cm-label">' + icon + '</span><span class="cm-date">' + formatDate(p.dueDate).slice(0, 5) + '</span>' +
+      (izSoni ? '<i class="cm-iz">💬</i>' : '') +
+    '</div>';
+  }).join('');
+}
+function oyPanelHtml(d, month){
+  const p = (d.payments || []).find(x => x.month === month);
+  if(!p) return '';
+  const now = Date.now();
+  const kech = p.status !== 'paid' && p.dueDate < now;
+  const holat = p.status === 'paid' ? '<span class="op-h ok">✓ To‘langan' + (p.paidAt ? ' · ' + kbVaqt(p.paidAt).slice(0, 10) : '') + '</span>'
+    : (kech ? '<span class="op-h kech">⚠ Kechikkan</span>' : '<span class="op-h">Kutilmoqda</span>');
+  const izlar = (p.izohlar || []).slice().sort((a, b) => (b.at || 0) - (a.at || 0));
+  return '<div class="op-ich">' +
+    '<div class="op-sarl"><b>' + month + '-oy to‘lovi</b><span>muddati ' + formatDate(p.dueDate) + '</span>' + holat +
+      '<button type="button" class="op-yop" data-opyop="' + d.id + '" aria-label="Yopish">✕</button></div>' +
+    (d.contractStatus === 'cancelled' || d.contractStatus === 'completed' ? '' :
+      '<button type="button" class="op-tolov' + (p.status === 'paid' ? ' qaytar' : '') + '" data-optolov="' + d.id + '|' + month + '">' +
+        (p.status === 'paid' ? '↩ To‘lovni bekor qilish' : '✓ To‘landi deb belgilash') + '</button>') +
+    (izlar.length ? '<ul class="iz-royxat">' + izlar.map(z => izQator(d, p, z, false)).join('') + '</ul>' : '') +
+    '<div class="op-forma">' +
+      '<label class="op-l" for="opMatn_' + d.id + '">💬 Izoh yozish</label>' +
+      '<textarea id="opMatn_' + d.id + '" class="op-matn" rows="2" maxlength="500" placeholder="Masalan: mijoz 5 kundan keyin to‘layman dedi"></textarea>' +
+      '<div class="op-l2">Va‘da qilgan sanasi <i>(ixtiyoriy)</i></div>' +
+      '<div class="op-tez">' +
+        '<button type="button" data-opkun="0" class="on">Yo‘q</button>' +
+        '<button type="button" data-opkun="3">+3 kun</button>' +
+        '<button type="button" data-opkun="5">+5 kun</button>' +
+        '<button type="button" data-opkun="7">+7 kun</button>' +
+        '<input type="date" class="op-sana" aria-label="Va‘da sanasi">' +
+      '</div>' +
+      '<label class="op-tinch" hidden><input type="checkbox" class="op-tinch-c"> Shu sanagacha botdan <b>qarz ogohlantirishi yubormaslik</b>' +
+        '<i>30 kunlik bekor qilish muddati baribir o‘zgarmaydi</i></label>' +
+      '<button type="button" class="op-saqla" data-opsaqla="' + d.id + '|' + month + '">Izohni saqlash</button>' +
+    '</div>' +
+  '</div>';
+}
+/* Bitta shartnoma kartochkasidagi oylar, izohlar va ochiq panelni joyida
+   yangilaydi — butun ro'yxat qayta yuklanmaydi (kartochka yopilib ketmaydi). */
+function izJoyidaYangila(id, ochiqOy){
+  const d = currentCreditContracts.find(c => c.id === id);
+  if(!d) return;
+  const item = document.querySelector('.qz-item[data-id="' + CSS.escape(id) + '"]');
+  if(!item) return;
+  const oylar = item.querySelector('[data-oylar]');
+  if(oylar) oylar.innerHTML = oyChiplar(d, ochiqOy);
+  const box = item.querySelector('[data-izbox]');
+  if(box) box.outerHTML = izohlarBolim(d);
+  const panel = item.querySelector('[data-oypanel]');
+  if(panel){
+    if(ochiqOy){ panel.innerHTML = oyPanelHtml(d, ochiqOy); panel.hidden = false; panel.dataset.oy = ochiqOy; }
+    else { panel.innerHTML = ''; panel.hidden = true; delete panel.dataset.oy; }
+  }
+  const qzc = item.querySelector('.qzc-num');
+  if(qzc){
+    const eski = qzc.querySelector('.iz-belgi'); if(eski) eski.remove();
+    const yangi = izBelgi(d);
+    if(yangi) qzc.insertAdjacentHTML('beforeend', yangi);
+  }
+}
+function izDelegatsiya(list){
+  if(list._izDeleg) return;
+  list._izDeleg = true;
+  list.addEventListener('click', async (e) => {
+    const t = e.target;
+    const chip = t.closest('.credit-month-chip');
+    if(chip && list.contains(chip)){
+      e.stopPropagation();
+      const id = chip.dataset.id, oy = Number(chip.dataset.month);
+      const panel = chip.closest('.qz-item').querySelector('[data-oypanel]');
+      izJoyidaYangila(id, panel && Number(panel.dataset.oy) === oy && !panel.hidden ? null : oy);
+      const yangiPanel = chip.closest('.qz-item') && chip.closest('.qz-item').querySelector('[data-oypanel]');
+      if(yangiPanel && !yangiPanel.hidden && yangiPanel.scrollIntoView) yangiPanel.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      return;
+    }
+    const oyTeg = t.closest('[data-izoy]');
+    if(oyTeg){ e.stopPropagation(); const [id, oy] = oyTeg.dataset.izoy.split('|'); izJoyidaYangila(id, Number(oy)); return; }
+    const yop = t.closest('[data-opyop]');
+    if(yop){ e.stopPropagation(); izJoyidaYangila(yop.dataset.opyop, null); return; }
+
+    const kunBtn = t.closest('[data-opkun]');
+    if(kunBtn){
+      e.stopPropagation();
+      const forma = kunBtn.closest('.op-forma');
+      forma.querySelectorAll('[data-opkun]').forEach(b => b.classList.toggle('on', b === kunBtn));
+      const kun = Number(kunBtn.dataset.opkun);
+      forma.querySelector('input[type="date"].op-sana').value = kun ? izBugunPlus(kun) : '';
+      forma.querySelector('.op-tinch').hidden = !kun;
+      return;
+    }
+
+    const tolov = t.closest('[data-optolov]');
+    if(tolov){
+      e.stopPropagation();
+      const [id, oyS] = tolov.dataset.optolov.split('|');
+      const contract = currentCreditContracts.find(c => c.id === id);
+      if(!contract) return;
+      const p = (contract.payments || []).find(x => x.month === Number(oyS));
+      const month = await confirmCreditPayment(contract, Number(oyS), { single: true, isUndo: p && p.status === 'paid' });
+      if(month == null) return;
+      tolov.disabled = true;
+      try{
+        const r = await creCall('updatePayment', { id, month });
+        vibrate(60);
+        if(r && r.xabar) kbToast(r.xabar === 'yuborildi' ? '✈️ Mijozga "to‘lov qabul qilindi" xabari yuborildi' : '⚠️ Mijozga xabar ' + r.xabar, r.xabar !== 'yuborildi');
+        loadCreditContracts();
+      }catch(err){ tolov.disabled = false; alert(xatoOdamcha(err.message)); }
+      return;
+    }
+
+    const saqla = t.closest('[data-opsaqla]');
+    if(saqla){
+      e.stopPropagation();
+      const [id, oyS] = saqla.dataset.opsaqla.split('|');
+      const forma = saqla.closest('.op-forma');
+      const matn = forma.querySelector('.op-matn').value.trim();
+      const vada = forma.querySelector('input[type="date"].op-sana').value || '';
+      const tinch = !!(vada && forma.querySelector('.op-tinch-c').checked);
+      if(!matn && !vada){ forma.querySelector('.op-matn').focus(); kbToast('Izoh matnini yozing', true); return; }
+      saqla.disabled = true; saqla.textContent = 'Saqlanmoqda...';
+      try{
+        const r = await creCall('oyIzoh', { id, month: Number(oyS), matn, vada, tinch });
+        const d = currentCreditContracts.find(c => c.id === id);
+        const p = d && (d.payments || []).find(x => x.month === Number(oyS));
+        if(p){ p.izohlar = (p.izohlar || []).concat(r.izoh); }
+        vibrate(40);
+        kbToast('💬 ' + oyS + '-oyga izoh saqlandi');
+        izJoyidaYangila(id, Number(oyS));
+      }catch(err){
+        saqla.disabled = false; saqla.textContent = 'Izohni saqlash';
+        alert(xatoOdamcha(err.message));
+      }
+      return;
+    }
+
+    const ochir = t.closest('[data-izochir]');
+    if(ochir){
+      e.stopPropagation();
+      if(!confirm('Bu izoh o‘chirilsinmi?')) return;
+      const [id, oyS, izohId] = ochir.dataset.izochir.split('|');
+      ochir.disabled = true;
+      try{
+        await creCall('oyIzohOchir', { id, month: Number(oyS), izohId });
+        const d = currentCreditContracts.find(c => c.id === id);
+        const p = d && (d.payments || []).find(x => x.month === Number(oyS));
+        if(p) p.izohlar = (p.izohlar || []).filter(z => z && z.id !== izohId);
+        const panel = ochir.closest('[data-oypanel]');
+        izJoyidaYangila(id, panel ? Number(oyS) : (function(){ const pp = document.querySelector('.qz-item[data-id="' + CSS.escape(id) + '"] [data-oypanel]'); return pp && !pp.hidden ? Number(pp.dataset.oy) : null; })());
+      }catch(err){ ochir.disabled = false; alert(xatoOdamcha(err.message)); }
+      return;
+    }
+  });
+  list.addEventListener('change', (e) => {
+    if(!(e.target.closest && e.target.closest('.op-sana'))) return;
+    const forma = e.target.closest('.op-forma');
+    const sana = forma.querySelector('input[type="date"].op-sana');
+    forma.querySelectorAll('[data-opkun]').forEach(b => b.classList.toggle('on', !sana.value && b.dataset.opkun === '0'));
+    forma.querySelector('.op-tinch').hidden = !sana.value;
+  });
+}
+
+function kbToast(matn, xato){
+  let el = document.getElementById('kbToast');
+  if(!el){ el = document.createElement('div'); el.id = 'kbToast'; document.body.appendChild(el); }
+  el.textContent = matn; el.className = 'kb-toast on' + (xato ? ' xato' : '');
+  clearTimeout(kbToast._t); kbToast._t = setTimeout(() => { el.className = 'kb-toast'; }, 3800);
+}
+async function kbNusxala(matn){
+  try{ await navigator.clipboard.writeText(matn); return true; }
+  catch(e){
+    try{
+      const t = document.createElement('textarea'); t.value = matn; t.style.position = 'fixed'; t.style.opacity = '0';
+      document.body.appendChild(t); t.select(); const ok = document.execCommand('copy'); t.remove(); return ok;
+    }catch(e2){ return false; }
+  }
+}
+
 function qzPill(a){
   if(a.state === 'muammoli') return '<span class="qz-pill p-muammo">\u26D4 Muammoli \u00b7 ' + a.days + ' kun</span>';
   if(a.state === 'overdue') return '<span class="qz-pill p-overdue">⚠ ' + a.days + ' kun kechikdi</span>';
@@ -5286,11 +5610,11 @@ function qzRenderFilters(contracts){
   if(!box) return;
   // "Hammasi" — faqat FAOL shartnomalar. Yopilganlari Arxivda turadi va
   // na ro'yxatda, na tepadagi summalarda ko'rinadi.
-  const c = { all: 0, overdue: 0, muammoli: 0, soon: 0, done: 0 };
+  const c = { all: 0, overdue: 0, muammoli: 0, soon: 0, done: 0, tgyoq: 0, tgbor: 0, vada: 0 };
   contracts.forEach(d => {
     const st = qzAnalyze(d).state;
     if(c[st] !== undefined) c[st]++;
-    if(st !== 'done') c.all++;
+    if(st !== 'done'){ c.all++; if(d.customerChatId) c.tgbor++; else c.tgyoq++; if(izVadaBor(d)) c.vada++; }
   });
 
   const defs = [
@@ -5298,10 +5622,16 @@ function qzRenderFilters(contracts){
     { key: 'overdue',  label: 'Kechikkan',    n: c.overdue,  cls: ' qz-chip-danger' },
     { key: 'muammoli', label: 'Muammoli',     n: c.muammoli, cls: ' qz-chip-muammo' },
     { key: 'soon',     label: 'Yaqin 7 kun',  n: c.soon,     cls: ' qz-chip-warn' },
-    { key: 'done',     label: 'Arxiv',        n: c.done,     cls: '' }
+    { key: 'done',     label: 'Arxiv',        n: c.done,     cls: '' },
+    /* V215: botga ulanmaganlar — ularga eslatma bormaydi, havola yuborish kerak */
+    { key: 'tgyoq',    label: '✈️ Botga ulanmagan', n: c.tgyoq, cls: ' qz-chip-tg' },
+    /* V216: to'lanmagan oyiga va'da sanasi yozilganlar */
+    { key: 'vada',     label: '🤝 Va‘da berganlar', n: c.vada, cls: ' qz-chip-vada' }
   ];
 
-  box.innerHTML = defs.map(f =>
+  const kbHisob = '<div class="kb-hisob" title="Faol shartnomalar ichida">✈️ Botga ulangan: <b>' + c.tgbor + '</b> / ' + c.all +
+    '<span class="kb-hisob-bar"><span style="width:' + (c.all ? Math.round(c.tgbor / c.all * 100) : 0) + '%"></span></span></div>';
+  box.innerHTML = kbHisob + defs.map(f =>
     '<button type="button" class="qz-chip' + f.cls + (qzFilter === f.key ? ' is-active' : '') + '" data-qzfilter="' + f.key + '">' +
       f.label + '<span class="qz-chip-count">' + f.n + '</span>' +
     '</button>'
@@ -5337,6 +5667,10 @@ function renderCreditList(contracts){
   }
   if(qzFilter === 'all'){
     rows = rows.filter(d => qzAnalyze(d).state !== 'done');   // arxiv alohida
+  }else if(qzFilter === 'tgyoq'){
+    rows = rows.filter(d => qzAnalyze(d).state !== 'done' && !d.customerChatId);
+  }else if(qzFilter === 'vada'){
+    rows = rows.filter(d => qzAnalyze(d).state !== 'done' && izVadaBor(d));
   }else{
     rows = rows.filter(d => qzAnalyze(d).state === qzFilter);
   }
@@ -5400,6 +5734,7 @@ function renderCreditList(contracts){
              gaplashayotganda shartnoma raqamini aytishi kerak bo'ladi,
              ilgari esa uni ko'rish uchun kartochkani ochish kerak edi. */
           (d.contractId ? '<u class="qzc-shid">Shartnoma № ' + escapeHtml(String(d.contractId)) + '</u>' : '') +
+          kbBelgi(d) + izBelgi(d) +
         '</span>' +
         // 2-ustun: holati
         '<span class="qzc qzc-state">' + qzPill(a) + '</span>' +
@@ -5441,18 +5776,12 @@ function renderCreditList(contracts){
         '<div class="cr-progress-wrap" style="margin:12px 0 4px;"><div class="cr-progress-bar" style="width:' + a.pct + '%;"></div></div>' +
         '<p class="qz-hint">To\'langan: <b>' + qzMoney(a.paid * a.monthly) + crVal(d) + '</b> · Qolgan: <b>' + qzMoney(a.debt) + crVal(d) + '</b> · Har oyning ' + d.paymentDay + '-sanasida</p>' +
 
+        '<div class="qz-section-title">✈️ Telegram bot</div>' + kbBolim(d) +
         '<div class="qz-section-title">Oylar bo\'yicha jadval</div>' +
-        '<div class="credit-months">' +
-          (d.payments || []).map(p => {
-            const isOverdue = p.status === 'pending' && p.dueDate < now;
-            const cls = p.status === 'paid' ? 'cm-paid' : (isOverdue ? 'cm-overdue' : 'cm-pending');
-            const icon = p.status === 'paid' ? '✓' : (isOverdue ? '⚠' : p.month + '-oy');
-            return '<div class="credit-month-chip ' + cls + '" data-id="' + d.id + '" data-month="' + p.month + '" title="' + p.month + '-oy to\'lovi — ' + formatDate(p.dueDate) + '">' +
-              '<span class="cm-label">' + icon + '</span><span class="cm-date">' + formatDate(p.dueDate).slice(0, 5) + '</span>' +
-            '</div>';
-          }).join('') +
-        '</div>' +
-        '<p class="qz-hint">Xato bosilsa — shu katakchani qayta bosib qaytarish mumkin.</p>' +
+        '<div class="credit-months" data-oylar="' + d.id + '">' + oyChiplar(d) + '</div>' +
+        '<div class="oy-panel" data-oypanel="' + d.id + '" hidden></div>' +
+        '<p class="qz-hint">Oyni bosing — to‘lovni belgilash yoki izoh yozish (masalan, “5 kundan keyin to‘layman dedi”).</p>' +
+        izohlarBolim(d) +
 
         '<div class="contract-status-row">' +
           '<div class="qz-section-title">Shartnoma holati</div>' +
@@ -5511,6 +5840,50 @@ function renderCreditList(contracts){
       '</div>' +
     '</div>';
   }).join('') + '</div>';
+
+  /* ---- V215: Telegram bot amallari ---- */
+  list.querySelectorAll('[data-kbhavola]').forEach(btn => {
+    btn.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      btn.disabled = true;
+      try{
+        const r = await creCall('botHavola', { id: btn.dataset.kbhavola });
+        const d = currentCreditContracts.find(c => c.id === btn.dataset.kbhavola) || {};
+        const matn = 'Assalomu alaykum' + (d.customerName ? ', ' + d.customerName : '') + '!\n\n'
+          + 'Bo\u2018lib to\u2018lash shartnomangiz (№ ' + (d.contractId || '') + ') bo\u2018yicha to\u2018lov eslatmalari va '
+          + 'tasdiqlarni Telegram orqali olish uchun shu havolani bosing:\n' + r.havola;
+        const ok = await kbNusxala(matn);
+        kbToast(ok ? '✓ Havola nusxalandi — mijozga SMS yoki Telegram orqali yuboring' : r.havola, !ok);
+        if(!ok) prompt('Havolani nusxalang:', r.havola);
+      }catch(err){ kbToast(xatoOdamcha(err.message), true); }
+      finally{ btn.disabled = false; }
+    });
+  });
+  list.querySelectorAll('[data-kbeslat]').forEach(btn => {
+    btn.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      if(!confirm('Mijozga joriy holat bo\u2018yicha xabar hozir yuborilsinmi?')) return;
+      btn.disabled = true;
+      try{ await creCall('eslatmaYubor', { id: btn.dataset.kbeslat }); kbToast('✓ Xabar yuborildi'); loadCreditContracts(); }
+      catch(err){ kbToast(xatoOdamcha(err.message), true); btn.disabled = false; }
+    });
+  });
+  list.querySelectorAll('[data-kbuz]').forEach(btn => {
+    btn.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      if(!confirm('Shartnoma Telegram\u2018dan uzilsinmi? Mijozga eslatmalar bormay qoladi (havola orqali qayta ulanishi mumkin).')) return;
+      btn.disabled = true;
+      try{ await creCall('tgUzish', { id: btn.dataset.kbuz }); kbToast('✓ Uzildi'); loadCreditContracts(); }
+      catch(err){ kbToast(xatoOdamcha(err.message), true); btn.disabled = false; }
+    });
+  });
+  list.querySelectorAll('[data-kbhammasi]').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const ul = btn.previousElementSibling; if(ul) ul.classList.remove('qisqa');
+      btn.remove();
+    });
+  });
 
   /* ---- ochish / yopish ---- */
   list.querySelectorAll('.qz-head').forEach(head => {
@@ -5591,8 +5964,9 @@ function renderCreditList(contracts){
       const eski = btn.textContent;
       btn.textContent = '...';
       try{
-        await creCall('updatePayment', { id: btn.dataset.id, month });
+        const r = await creCall('updatePayment', { id: btn.dataset.id, month });
         vibrate(60);
+        if(r && r.xabar) kbToast(r.xabar === 'yuborildi' ? '✈️ Mijozga "to\u2018lov qabul qilindi" xabari yuborildi' : '⚠️ Mijozga xabar ' + r.xabar, r.xabar !== 'yuborildi');
         loadCreditContracts();
       }catch(err){
         btn.disabled = false; btn.textContent = eski;
@@ -5611,8 +5985,9 @@ function renderCreditList(contracts){
       if(month == null) return;
       btn.disabled = true;
       try{
-        await creCall('updatePayment', { id: btn.dataset.id, month });
+        const r = await creCall('updatePayment', { id: btn.dataset.id, month });
         vibrate(60);
+        if(r && r.xabar) kbToast(r.xabar === 'yuborildi' ? '✈️ Mijozga "to\u2018lov qabul qilindi" xabari yuborildi' : '⚠️ Mijozga xabar ' + r.xabar, r.xabar !== 'yuborildi');
         loadCreditContracts();
       }catch(err){
         btn.disabled = false;
@@ -5625,21 +6000,8 @@ function renderCreditList(contracts){
      Bu yerda oy allaqachon aniq (admin xuddi shu katakchani bosdi), shuning
      uchun oy tanlash oynasi chiqmaydi — faqat "shu oyni tasdiqlaysizmi?"
      deb aniq so'raladi (allaqachon to'langan bo'lsa — "bekor qilasizmi?"). */
-  list.querySelectorAll('.credit-month-chip').forEach(chip => {
-    chip.addEventListener('click', async (e) => {
-      e.stopPropagation();
-      const contract = currentCreditContracts.find(c => c.id === chip.dataset.id);
-      if(!contract) return;
-      const isUndo = chip.classList.contains('cm-paid');
-      const month = await confirmCreditPayment(contract, Number(chip.dataset.month), { single: true, isUndo });
-      if(month == null) return;
-      try{
-        await creCall('updatePayment', { id: chip.dataset.id, month });
-        vibrate(60);
-        loadCreditContracts();
-      }catch(err){ alert(xatoOdamcha(err.message)); }
-    });
-  });
+  /* V216: oy katakchasi endi oy panelini ochadi (to'lov + izoh) — qarang: izDelegatsiya */
+  izDelegatsiya(list);
 
   /* ---- shartnoma ma'lumotlarini saqlash ---- */
   list.querySelectorAll('.cr-save-btn').forEach(btn => {
@@ -6068,6 +6430,9 @@ async function loadSiteSettingsForm(){
     document.getElementById('installmentRate12').value = (typeof ir[12] === 'number') ? ir[12] : 10;
     document.getElementById('installmentRate24').value = (typeof ir[24] === 'number') ? ir[24] : 20;
     document.getElementById('installmentRate36').value = (typeof ir[36] === 'number') ? ir[36] : 30;
+    /* V213: bosh sahifadagi "Avto raqamga mos" kartochkasi */
+    const akk = document.getElementById('avtoKartochkaYoq');
+    if(akk) akk.checked = s.avtoKartochka !== false;
     /* V210: Aksiya chegarasi */
     if(s.aksiyaChegara !== undefined && s.aksiyaChegara !== null && s.aksiyaChegara !== ''){
       AKSIYA_CHEGARA_ADMIN = Math.max(0, Math.round(Number(s.aksiyaChegara) || 0));
@@ -9467,6 +9832,7 @@ async function refreshNumbers(){
     const numbers = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
     currentNumbersCache = numbers;
     try{ aksiyaChegaraIzoh(); }catch(e){}   /* V210: sozlamadagi "hozir N ta" yangilansin */
+    try{ const pa = document.getElementById('paneAvto'); if(pa && pa.classList.contains('active')) renderAvtoTab(); }catch(e){}
     try{ document.dispatchEvent(new Event('vip:numbers-cache')); }catch(e){}
     updateOverview();
     applyNumberFilters();
@@ -9689,6 +10055,10 @@ function nbTahrirHtml(item){
               <input type="checkbox" class="an-dailydeal" ${item.dailyDeal ? 'checked' : ''}>
               🔥 Bugungi aksiyada
             </label>
+            <label class="an-installment-label" title="Faqat saytdagi «Avto raqamga mos» bo'limida ko'rinadi">
+              <input type="checkbox" class="an-avto" ${item.avto ? 'checked' : ''}>
+              🚗 Faqat Avto bo'limida
+            </label>
             <label class="an-installment-label" title="Narxi chegaradan arzon raqam Aksiyaga o'zi tushadi. Bu katak qimmatroq raqamni ham qo'yish uchun.">
               <input type="checkbox" class="an-aksiya" ${item.aksiya ? 'checked' : ''}>
               🏷 Aksiya bo'limida${aksiyaAvtomatikmi(item) ? ' <small style="opacity:.7">(narxi bo\'yicha o\'zi tushadi)</small>' : ''}
@@ -9729,6 +10099,7 @@ function nbTahrirBogla(body){
         featured: row.querySelector('.an-featured').checked || !!row.querySelector('.an-tier').value,
         dailyDeal: row.querySelector('.an-dailydeal').checked,
         aksiya: !!(row.querySelector('.an-aksiya') && row.querySelector('.an-aksiya').checked),
+        avto: !!(row.querySelector('.an-avto') && row.querySelector('.an-avto').checked),
         monthlyTariff: Number(row.querySelector('.an-monthlytariff').value) || 0,
         tariffMonths: Number(row.querySelector('.an-tariffmonths').value) || 0,
         monthly6:  Number(row.querySelector('.an-m6').value)  || 0,
@@ -9738,6 +10109,7 @@ function nbTahrirBogla(body){
         recommended: row.querySelector('.an-recommended').checked,
         tag: row.querySelector('.an-tag').value
       });
+      try{ await db.collection('search_index').doc('dirty').set({ at: Date.now() }, { merge: true }); }catch(e){}
       sv.textContent = '✓ Saqlandi';
       sv.classList.add('saved-flash');
       vibrate(80);
@@ -10074,6 +10446,252 @@ function aktCardHtml(item, isExpired){
       </div>
     </div>`;
 }
+
+/* ==================================================================
+   AVTO RAQAM BO'LIMI  (V213)
+   ------------------------------------------------------------------
+   MIJOZ SO'ROVI: "admin panelda avtomobil raqami uchun alohida
+   joylansin". Tanlovlar:
+     • joylangan raqam FAQAT saytdagi "Avto raqamga mos" bo'limida
+       (VIP katalog, bosh sahifa, Aksiya — hech qayerda yo'q);
+     • "Mijozlar nimani qidirdi" va "Topilmagan qidiruvlar";
+     • bosh sahifa kartochkasini yoqish/o'chirish.
+
+   Raqam hujjatida `avto: true`. Sayt va server qoidasi:
+   assets/app.js -> avtomi(), netlify/functions/lib/numIndex.js (bit 32).
+   Statistika: api-track.js yozadi (stats_avto), admin-avto.js o'qiydi.
+   ================================================================== */
+const avtoEsc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function avtoIndeksYangila(){
+  /* Bayroq o'zgarsa raqamlar soni o'zgarmaydi — server indeksni o'zi
+     qayta qurishi uchun "eskirdi" belgisi qo'yiladi */
+  try{ await db.collection('search_index').doc('dirty').set({ at: Date.now() }, { merge: true }); }catch(e){}
+}
+
+function renderAvtoTab(){
+  const box = document.getElementById('avtoRoyxat');
+  if(!box) return;
+  const list = (currentNumbersCache || []).filter(n => n.avto === true && !n.sold)
+    .sort((a, b) => (Number(b.addedAt) || 0) - (Number(a.addedAt) || 0));
+  const son = document.getElementById('avtoSoni');
+  if(son) son.textContent = list.length ? '· ' + list.length + ' ta' : '';
+  if(!list.length){
+    box.innerHTML = `<div class="av-adm-bosh-r">Hali raqam joylanmagan. Yuqoridagi formadan qo'shing
+      yoki «Raqamlar» bo'limida raqamni ochib «🚗 Faqat Avto bo'limida» ni belgilang.</div>`;
+    return;
+  }
+  box.innerHTML = '<div class="av-adm-list">' + list.map(n => `
+    <div class="av-adm-row${n.reserved ? ' band' : ''}" data-id="${avtoEsc(n.id)}">
+      <div class="av-adm-raqam">
+        <b>${avtoEsc(n.number)}</b>
+        <span>${avtoEsc(n.operator || '')}${n.reserved ? ' · <i>band</i>' : ''}${n.installment ? ' · bo‘lib to‘lash' : ''}</span>
+      </div>
+      <div class="av-adm-narx">${formatPrice(n.price || 0)}</div>
+      <div class="av-adm-amal">
+        <button type="button" data-avtonarx="${avtoEsc(n.id)}" title="Narxni o'zgartirish">✏️ Narx</button>
+        <button type="button" data-avtoqaytar="${avtoEsc(n.id)}" title="Avto bo'limidan olib, oddiy katalogga qaytarish">↩︎ Katalogga</button>
+        <button type="button" data-avtoochir="${avtoEsc(n.id)}" class="xavf" title="Bazadan butunlay o'chirish">🗑</button>
+      </div>
+    </div>`).join('') + '</div>';
+}
+
+async function avtoStatYukla(){
+  const top = document.getElementById('avtoTop'), yoq = document.getElementById('avtoYoq');
+  if(!top || !yoq) return;
+  top.innerHTML = yoq.innerHTML = '<div class="av-adm-bosh-r">Yuklanmoqda…</div>';
+  try{
+    const tok = await firebase.auth().currentUser.getIdToken();
+    const res = await fetch('/.netlify/functions/admin-avto', { headers: { 'Authorization': 'Bearer ' + tok } });
+    const d = await res.json().catch(() => ({}));
+    if(!res.ok || !d.ok) throw new Error(d.error || ('Server xatosi ' + res.status));
+    const sana = (ms) => ms ? new Date(ms).toLocaleDateString('ru-RU', { day:'2-digit', month:'2-digit' }) : '';
+    const hudud = (h) => (h || []).map(x => `<span class="av-adm-hud">${avtoEsc(x.r)}</span>`).join('');
+    top.innerHTML = (d.top || []).length
+      ? '<div class="av-adm-stat">' + d.top.map(x => `
+          <div class="av-adm-st"><b class="av-adm-q">${avtoEsc(x.q)}</b>
+            <span class="av-adm-hudlar">${hudud(x.hudud)}</span>
+            <span class="av-adm-n">${x.jami} marta</span><small>${sana(x.oxirgi)}</small></div>`).join('') + '</div>'
+      : '<div class="av-adm-bosh-r">Hali qidiruv yo‘q.</div>';
+    yoq.innerHTML = (d.topilmagan || []).length
+      ? '<div class="av-adm-stat">' + d.topilmagan.map(x => `
+          <div class="av-adm-st yoq"><b class="av-adm-q">${avtoEsc(x.q)}</b>
+            <span class="av-adm-hudlar">${hudud(x.hudud)}</span>
+            <span class="av-adm-n">${x.topilmadi} marta topilmadi</span>
+            <button type="button" data-avtojoyla="${avtoEsc(x.q)}">➕ Joylash</button></div>`).join('') + '</div>'
+      : '<div class="av-adm-bosh-r">Topilmagan qidiruv yo‘q — hammasiga mos raqam bor.</div>';
+  }catch(err){
+    const m = '<div class="av-adm-bosh-r xato">Statistika yuklanmadi: ' + avtoEsc((typeof xatoOdamcha === 'function') ? xatoOdamcha(err.message) : err.message) + '</div>';
+    top.innerHTML = m; yoq.innerHTML = '';
+  }
+}
+
+/* ==================================================================
+   V213 — RAQAM JOYLASH FORMASI IKKI JOYDA
+   ------------------------------------------------------------------
+   MIJOZ: "oddiy raqam joylashda qanday bo'lsa, shu bilan bir xil
+   bo'lishi kerak — birdaniga bir nechtalab yuklashim va toifa
+   tanlashim mumkin bo'lsin".
+
+   Shuning uchun Avto bo'limida ALOHIDA forma yo'q: "Raqam joylash"
+   bo'limidagi AYNAN O'SHA forma (bitta raqam, ko'p raqam, toifa,
+   valyuta, bo'lib to'lash) shu yerga ko'chirib qo'yiladi. DOM ko'chadi,
+   qayta yaratilmaydi — barcha hodisalar va tekshiruvlar o'zgarishsiz.
+   Farqi bitta: forma Avto bo'limida turganda qo'shilgan raqamlar
+   `avto: true` bilan yoziladi, "Mashhur" va "Aksiya" kataklari
+   yashiriladi (ular bu raqamlarga tegishli emas).
+   ================================================================== */
+let JOYLASH_JOY = 'katalog';
+function joylashJoyi(joy){
+  const quti = document.getElementById('raqamJoylashQuti');
+  if(!quti) return;
+  const avto = joy === 'avto';
+  const manzil = avto ? document.getElementById('avtoFormJoy') : document.getElementById('paneQoshish');
+  if(manzil && quti.parentNode !== manzil) manzil.appendChild(quti);
+  JOYLASH_JOY = avto ? 'avto' : 'katalog';
+  quti.classList.toggle('avto-rejim', avto);
+  let b = document.getElementById('joylashRejim');
+  if(!b){
+    b = document.createElement('div');
+    b.id = 'joylashRejim'; b.className = 'av-adm-rejim';
+    b.innerHTML = "🚗 Bu yerdan qo'shilgan raqamlar <b>faqat saytdagi «Avto raqamga mos» bo'limida</b> chiqadi — VIP katalog, bosh sahifa va Aksiyada ko'rinmaydi.";
+    quti.insertBefore(b, quti.firstChild);
+  }
+  b.style.display = avto ? '' : 'none';
+  const ab = document.getElementById('addNumberBtn');
+  if(ab) ab.textContent = avto ? "🚗 Avto bo'limiga qo'shish" : "+ Raqam qo'shish";
+  /* Avto rejimida Aksiya/Mashhur belgilari tushib qolmasin */
+  if(avto){ ['newAksiya','newFeatured'].forEach(id => { const e = document.getElementById(id); if(e) e.checked = false; }); }
+  if(typeof parsedBulkRows !== 'undefined' && parsedBulkRows.length){ const pb = document.getElementById('bulkPreviewBtn'); if(pb) pb.click(); }
+}
+
+(function avtoBogla(){
+  const pane = document.getElementById('paneAvto');
+  if(!pane) return;
+
+  /* Kartochkani yoqish/o'chirish — bosilishi bilan saqlanadi */
+  const sw = document.getElementById('avtoKartochkaYoq');
+  if(sw) sw.addEventListener('change', async () => {
+    const msg = document.getElementById('avtoKartochkaMsg');
+    try{
+      await db.collection('site_settings').doc('general').set({ avtoKartochka: !!sw.checked }, { merge: true });
+      msg.textContent = sw.checked ? '✓ Kartochka bosh sahifada ko‘rinadi.' : '✓ Kartochka bosh sahifadan yashirildi (bo‘limning o‘zi ishlayveradi).';
+      msg.className = 'settings-msg ok';
+      if(typeof vibrate === 'function') vibrate(60);
+    }catch(err){
+      sw.checked = !sw.checked;
+      msg.textContent = xatoOdamcha(err.message); msg.className = 'settings-msg bad';
+    }
+  });
+
+  /* Raqam yozilganda operator o'zi aniqlanadi */
+  const inp = document.getElementById('avtoYangiRaqam');
+  const op = document.getElementById('avtoYangiOp');
+  const hint = document.getElementById('avtoKodHint');
+  if(inp) inp.addEventListener('input', () => {
+    const raw = raqam9(inp.value);
+    const kod = raw.slice(0, 2);
+    const t = kod.length === 2 ? CODE_TO_OPERATOR[kod] : null;
+    if(t && op){ op.value = t; hint.textContent = '✓ Aniqlandi: ' + t; hint.className = 'code-hint ok'; }
+    else if(kod.length === 2){ hint.textContent = 'Kod topilmadi (' + kod + ') — operatorni qo‘lda tanlang'; hint.className = 'code-hint bad'; }
+    else { hint.textContent = ''; hint.className = 'code-hint'; }
+  });
+
+  /* Joylash */
+  const btn = document.getElementById('avtoJoylaBtn');
+  if(btn) btn.addEventListener('click', async () => {
+    const msg = document.getElementById('avtoJoylaMsg');
+    msg.textContent = ''; msg.className = 'settings-msg';
+    const n9 = raqam9(inp.value);
+    if(n9.length !== 9){ msg.textContent = "Raqam noto'g'ri. 9 xonali raqam kiriting, masalan: 90 500 07 82"; msg.className = 'settings-msg bad'; inp.focus(); return; }
+    const narx = Math.round(Number(document.getElementById('avtoYangiNarx').value) || 0);
+    if(narx <= 0){ msg.textContent = 'Narxni kiriting.'; msg.className = 'settings-msg bad'; document.getElementById('avtoYangiNarx').focus(); return; }
+    const num = '+998' + n9;
+    const eski = btn.textContent; btn.disabled = true; btn.textContent = 'Tekshirilmoqda…';
+    try{
+      const bor = await raqamBormi(num);
+      if(bor){
+        /* Raqam bazada bor — ikkinchi nusxa yaratilmaydi, mavjudini o'tkazamiz */
+        if(bor.avto === true){ msg.textContent = 'Bu raqam allaqachon Avto bo‘limida.'; msg.className = 'settings-msg bad'; return; }
+        if(!confirm('Bu raqam bazada bor (' + (bor.number || num) + ').\n\nUni Avto bo‘limiga o‘tkazaymi? U VIP katalogdan chiqadi va faqat Avto bo‘limida ko‘rinadi.')) return;
+        await db.collection('numbers').doc(bor.id).update({ avto: true });
+        await avtoIndeksYangila();
+        msg.textContent = '✓ ' + (bor.number || num) + ' Avto bo‘limiga o‘tkazildi.'; msg.className = 'settings-msg ok';
+      }else{
+        await db.collection('numbers').add({
+          number: num, operator: op.value, price: narx, oldPrice: 0, onSale: false, currency: 'UZS',
+          installment: !!document.getElementById('avtoYangiBolib').checked,
+          tier: '', featured: false, dailyDeal: false, aksiya: false, avto: true,
+          monthlyTariff: 0, tariffMonths: 0, dealExpiresAt: null,
+          dealDown6: 0, dealMonthly6: 0, dealDown12: 0, dealMonthly12: 0, dealDown24: 0, dealMonthly24: 0,
+          monthly6: 0, monthly12: 0, monthly24: 0, ownershipTransfer: false,
+          /* V79: bu uchtasi ALBATTA yoziladi — aks holda mijoz buyurtma bera olmaydi */
+          reserved: false, hidden: false, sold: false,
+          recommended: false, tag: '',
+          last1: n9.slice(-1), last2: n9.slice(-2), last3: n9.slice(-3), last4: n9.slice(-4),
+          addedAt: Date.now(), randomKey: Math.random()
+        });
+        msg.textContent = '✓ ' + num + ' Avto bo‘limiga joylandi.'; msg.className = 'settings-msg ok';
+      }
+      if(typeof vibrate === 'function') vibrate(80);
+      inp.value = ''; document.getElementById('avtoYangiNarx').value = '';
+      document.getElementById('avtoYangiBolib').checked = false;
+      hint.textContent = ''; hint.className = 'code-hint';
+      refreshNumbers();
+    }catch(err){
+      msg.textContent = 'Xato: ' + ((typeof xatoOdamcha === 'function') ? xatoOdamcha(err.message) : err.message);
+      msg.className = 'settings-msg bad';
+    }finally{
+      btn.disabled = false; btn.textContent = eski;
+    }
+  });
+
+  /* Ro'yxatdagi va statistikadagi tugmalar */
+  pane.addEventListener('click', async (e) => {
+    const nb = e.target.closest('[data-avtonarx]');
+    if(nb){
+      const id = nb.dataset.avtonarx;
+      const n = (currentNumbersCache || []).find(x => x.id === id);
+      const v = prompt('Yangi narx (so‘m):', n ? String(n.price || '') : '');
+      if(v === null) return;
+      const narx = Math.round(Number(String(v).replace(/\s/g, '')) || 0);
+      if(narx <= 0){ alert("Narx noto'g'ri."); return; }
+      try{ await db.collection('numbers').doc(id).update({ price: narx }); await avtoIndeksYangila(); refreshNumbers(); }
+      catch(err){ alert('Xato: ' + err.message); }
+      return;
+    }
+    const qb = e.target.closest('[data-avtoqaytar]');
+    if(qb){
+      if(!confirm('Raqam Avto bo‘limidan olinib, oddiy katalogga qaytarilsinmi?')) return;
+      try{ await db.collection('numbers').doc(qb.dataset.avtoqaytar).update({ avto: false }); await avtoIndeksYangila(); refreshNumbers(); }
+      catch(err){ alert('Xato: ' + err.message); }
+      return;
+    }
+    const ob = e.target.closest('[data-avtoochir]');
+    if(ob){
+      const n = (currentNumbersCache || []).find(x => x.id === ob.dataset.avtoochir);
+      if(!confirm((n ? n.number + '\n\n' : '') + 'Bu raqam bazadan BUTUNLAY o‘chirilsinmi?')) return;
+      try{ await db.collection('numbers').doc(ob.dataset.avtoochir).delete(); refreshNumbers(); }
+      catch(err){ alert('Xato: ' + err.message); }
+      return;
+    }
+    const jb = e.target.closest('[data-avtojoyla]');
+    if(jb){
+      /* Topilmagan qidiruv -> joylash formasi. To'liq raqamni admin o'zi
+         yozadi; bu yerda faqat qaysi sonlar kerakligini eslatamiz. */
+      joylashJoyi('avto');
+      const f = document.getElementById('avtoJoylaForm');
+      if(f) f.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      const ni = document.getElementById('newNumber'), ch = document.getElementById('codeHint');
+      if(ni) setTimeout(() => ni.focus(), 350);
+      if(ch){
+        ch.textContent = '💡 Mijozlar «' + jb.dataset.avtojoyla + '» ni qidirgan — operator kodidan keyin shu sonlar bo‘lgan raqam joylang.';
+        ch.className = 'code-hint ok';
+      }
+      return;
+    }
+    if(e.target.closest('#avtoStatYangila')){ avtoStatYukla(); return; }
+  });
+})();
 
 // "Aksiya" tabining bosh render funksiyasi — refreshNumbers() har safar
 // (Raqamlar ro'yxati yangilanganda) va shu tab ochilganda chaqiriladi,
@@ -10532,6 +11150,18 @@ document.getElementById('addNumberBtn').addEventListener('click', async ()=>{
   addBtn.disabled = true; addBtn.textContent = 'Tekshirilmoqda...';
   const bor = await raqamBormi(num);
   addBtn.disabled = false; addBtn.textContent = aslMatn;
+  if(bor && JOYLASH_JOY === 'avto'){
+    /* V213: Avto bo'limida — mavjud raqamni shu bo'limga o'tkazishni taklif qilamiz */
+    if(bor.avto === true){ alert('Bu raqam allaqachon Avto bo\u2018limida.'); return; }
+    if(confirm('Bu raqam bazada bor (' + (bor.number || num) + ').\n\nUni Avto bo\u2018limiga o\u2018tkazaymi? U VIP katalogdan chiqadi va faqat Avto bo\u2018limida ko\u2018rinadi.')){
+      try{
+        await db.collection('numbers').doc(bor.id).update({ avto: true });
+        await avtoIndeksYangila();
+        numberInput.value = ''; vibrate(80); refreshNumbers();
+      }catch(err){ alert('Xato: ' + err.message); }
+    }
+    return;
+  }
   if(bor){
     alert('Bu raqam bazada ALLAQACHON bor:\n\n' + (bor.number || num) +
       (bor.operator ? '  \u00B7  ' + bor.operator : '') +
@@ -10561,9 +11191,11 @@ document.getElementById('addNumberBtn').addEventListener('click', async ()=>{
       installment: document.getElementById('newCurrency').value === 'usd'
         ? false : document.getElementById('newInstallment').checked,
       tier: document.getElementById('newTier').value,
-      featured: document.getElementById('newFeatured').checked || !!document.getElementById('newTier').value,
+      featured: JOYLASH_JOY !== 'avto' && (document.getElementById('newFeatured').checked || !!document.getElementById('newTier').value),
       dailyDeal: false,
-      aksiya: !!(document.getElementById('newAksiya') && document.getElementById('newAksiya').checked),
+      /* V213: Avto bo'limidan qo'shilsa — faqat o'sha bo'limda; Aksiya/Mashhur belgisi qo'yilmaydi */
+      avto: JOYLASH_JOY === 'avto',
+      aksiya: JOYLASH_JOY !== 'avto' && !!(document.getElementById('newAksiya') && document.getElementById('newAksiya').checked),
       monthlyTariff: 0,
       tariffMonths: 0,
       dealExpiresAt: null,
@@ -10661,13 +11293,24 @@ function parseBulkLine(line){
      valyuta yuqoridagi umumiy tanlovdan olinadi. */
   const rest = parts.slice(2).map(x => x.toLowerCase());
   const tag = rest.includes('vip') ? 'vip' : 'oddiy';
+  /* V213: TOIFA — qatorda yozilgan bo'lsa o'sha, aks holda umumiy tanlov */
+  let tier = (document.getElementById('bulkTier') || {}).value || '';
+  if(rest.includes('premium')) tier = 'premium';
+  else if(rest.includes('gold')) tier = 'gold';
+  else if(rest.includes('vip')) tier = 'vip';
   const umumiy = (document.getElementById('bulkCurrency') || {}).value === 'usd' ? 'USD' : 'UZS';
   let currency = umumiy;
   if(rest.includes('usd') || rest.includes('$') || rest.includes('dollar')) currency = 'USD';
   if(rest.includes('som') || rest.includes("so'm") || rest.includes('uzs')) currency = 'UZS';
 
-  return { number, operator, price, tag, currency, raw };
+  return { number, operator, price, tag, currency, raw, tier };
 }
+
+/* V213: umumiy toifa o'zgarsa — tahlil qayta ko'rsatiladi */
+(function(){
+  const t = document.getElementById('bulkTier');
+  if(t) t.addEventListener('change', ()=>{ if(parsedBulkRows.length) document.getElementById('bulkPreviewBtn').click(); });
+})();
 
 document.getElementById('bulkCurrency').addEventListener('change', ()=>{
   if(parsedBulkRows.length) document.getElementById('bulkPreviewBtn').click();
@@ -10688,7 +11331,7 @@ document.getElementById('bulkPreviewBtn').addEventListener('click', ()=>{
       <span class="bp-num">${r.number}</span>
       <span class="bp-op ${r.operator ? '' : 'unknown'}">${r.operator || 'Kod topilmadi'}</span>
       <span class="bp-price">${r.price.toLocaleString('ru-RU').replace(/,/g,' ')}${r.currency === 'USD' ? ' $' : " so'm"}</span>
-      <span class="bp-tag">${r.tag === 'vip' ? 'VIP' : 'Oddiy'}</span>
+      <span class="bp-tag">${r.tier ? r.tier.toUpperCase() : 'Toifasiz'}</span>
     </div>
   `).join('');
   const moreNote = parsedBulkRows.length > PREVIEW_LIMIT
@@ -10699,7 +11342,7 @@ document.getElementById('bulkPreviewBtn').addEventListener('click', ()=>{
   bulkPreview.innerHTML = rowsHtml + moreNote + `
     <div class="confirm-row">
       <span>${parsedBulkRows.length} ta raqam topildi${unknownCount ? `, ${unknownCount} tasida operator aniqlanmadi` : ''}</span>
-      <button id="bulkConfirmBtn">✓ Hammasini bazaga qo'shish</button>
+      <button id="bulkConfirmBtn">${JOYLASH_JOY === 'avto' ? "🚗 Hammasini Avto bo'limiga qo'shish" : "✓ Hammasini bazaga qo'shish"}</button>
     </div>
   `;
 
@@ -10759,8 +11402,11 @@ async function saveBulkRows(){
           oldPrice: 0,
           onSale: false,
           currency: row.currency || 'UZS',
-          tier: '',
-          featured: false,
+          tier: row.tier || '',
+          /* bitta raqam qo'shishdagi qoida bilan bir xil: toifali raqam — Mashhur */
+          featured: JOYLASH_JOY !== 'avto' && !!row.tier,
+          /* V213: Avto bo'limidan qo'shilsa — faqat o'sha bo'limda */
+          avto: JOYLASH_JOY === 'avto',
           /* Dollarlik raqamda bo'lib to'lash bo'lmaydi — hisob-kitob
              so'mda yuritiladi (bitta raqam qo'shishdagi qoida bilan bir xil). */
           installment: false,
@@ -11118,7 +11764,7 @@ function renderAdminOrders(orders){
 
   const MOBIL_GURUH = [
     { id:'asosiy',   nom:'Asosiy',      yorliq:'Asosiy',   izoh:'Kundalik ish: raqamlar va kuzatuv',
-      tabs:['dashboard','numbers','bazaraqam','uzex','watch','kuntavsiyasi','aksiya'] },
+      tabs:['dashboard','numbers','bazaraqam','uzex','watch','kuntavsiyasi','aksiya','avto'] },
     { id:'tolov',    nom:"To'lovlar",   yorliq:"To'lov",   izoh:"Pul bilan bog'liq barcha bo'limlar",
       tabs:['tolov','credit','finance','personalbase'] },
     { id:'buyurtma', nom:'Buyurtmalar', yorliq:'Buyurtma', izoh:'Mijoz va hamkorlar bilan ish',
@@ -11137,6 +11783,7 @@ function renderAdminOrders(orders){
     bazaraqam:'Operator bazasidan qidirish', uzex:'Auksion raqamlari',
     watch:'Raqamni kuzatib borish', kuntavsiyasi:'Bosh sahifadagi taklif',
     aksiya:'Chegirmalar va muddat',
+    avto:'Mashina raqamiga mos raqamlar',
     tolov:'Mijoz to\u2018lovlari va eslatma', credit:'Bo\u2018lib to\u2018lash shartnomalari',
     finance:'Kirim-chiqim hisobi', personalbase:'Shaxsiy mijozlar bazasi',
     orders:'Saytdan kelgan buyurtmalar', zakaz:'Qo\u2018lda kiritilgan zakazlar',

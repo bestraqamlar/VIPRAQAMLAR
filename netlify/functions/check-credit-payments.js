@@ -1,17 +1,30 @@
-// HAR KUNI AVTOMATIK ISHLAYDI — kredit shartnomalaridagi to'lovlarni
-// tekshirib: (1) admin Telegram botiga xabar yuboradi (avvalgidek),
-// (2) MIJOZNING O'ZIGA ham Telegram orqali eslatma yuboradi:
-//     - to'lov kuniga 2 kun qolganda
-//     - to'lov kuni kelganda
-//     - to'lov kechikkan bo'lsa, HAR KUNI (necha kun o'tganini aytib)
-// Netlify Scheduled Function (netlify.toml'da "schedule" bilan sozlangan,
-// bir necha soatda bir marta ishga tushadi — shuning uchun har bir
-// eslatma FAQAT kuniga bir marta yuborilishi uchun "lastReminderDay"
-// bilan qayta yuborilishning oldi olinadi).
-
+// ===========================================================================
+// KREDIT TO'LOVLARI — AVTOMATIK ESLATMA VA OGOHLANTIRISHLAR  (V215)
+// ---------------------------------------------------------------------------
+// Har soatda ishga tushadi (netlify.toml), lekin mijozga xabar FAQAT
+// kunduzi (Toshkent vaqti 09:00–20:00) ketadi.
+//
+// MIJOZGA (u botga ulangan bo'lsa — `customerChatId`):
+//   • to'lov kunigacha:  7 kun, 3 kun, 1 kun qolganda va to'lov kuni;
+//   • muddat o'tsa:      1, 3, 7, 14, 21, 28-kunlarda — har safar
+//                        jiddiyroq, shartnomaning 3-bo'limiga tayangan
+//                        rasmiy ogohlantirish;
+//   • 30 kundan oshsa:   shartnoma bekor qilinadi va bu haqida xabar;
+//   • to'lov tasdiqlansa: "X-oy to'lovi qabul qilindi" — ODATDA darhol
+//                        (admin-credit.js), bu yerda faqat zaxira sifatida.
+// Har bir bosqich BIR MARTA yuboriladi (to'lov ichidagi `tg` belgilari),
+// har bir xabar shartnomaning `tgJurnal` iga yoziladi — admin panelda
+// "qachon, qanday xabar ketgani" ko'rinadi.
+//
+// ADMINGA (avvalgidek): to'lov muddati kelganda bir martalik xabar va
+// shartnoma bekor qilinganda xabar.
+//
+// Matnlar va bosqichlar: lib/kreditXabar.js
+// ===========================================================================
 const admin = require('firebase-admin');
-
 const { jadvalOk } = require('./lib/jadvalQalqon');
+const K = require('./lib/kreditXabar');
+
 if (!admin.apps.length) {
   admin.initializeApp({
     credential: admin.credential.cert({
@@ -24,122 +37,110 @@ if (!admin.apps.length) {
 const db = admin.firestore();
 db.settings({ preferRest: true });
 
-const MS_DAY = 24 * 60 * 60 * 1000;
-const SUPPORT_PHONE = '+998878880101';
-
-function dayNumber(ts){ return Math.floor(ts / MS_DAY); }
-
 async function notifyAdmin(text){
   const token = process.env.TELEGRAM_BOT_TOKEN;
   const chatId = process.env.TELEGRAM_CHAT_ID;
   if(!token || !chatId) return;
-  await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ chat_id: chatId, text })
-  });
-}
-
-async function notifyCustomer(chatId, text){
-  const token = process.env.CUSTOMER_BOT_TOKEN;
-  if(!token || !chatId) return false;
   try{
-    const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+    await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ chat_id: chatId, text })
     });
-    const data = await res.json();
-    return !!data.ok;
-  }catch(e){ return false; }
+  }catch(e){ /* admin xabari muhim, lekin jarayonni to'xtatmaydi */ }
 }
 
-function buildReminderText(data, daysUntil){
-  const name = data.customerName || 'mijoz';
-  const contractId = data.contractId || '';
-  const number = data.number || '';
-  let situationLine;
-  if(daysUntil > 0){
-    situationLine = `to'lov kuningizga ${daysUntil} kun qoldi.`;
-  }else if(daysUntil === 0){
-    situationLine = `to'lov kuni keldi.`;
-  }else{
-    situationLine = `to'lov kuningiz ${Math.abs(daysUntil)} kun o'tib ketdi.`;
+/* Bitta shartnomani qayta ishlaydi. Qaytaradi: { patch, xulosa } yoki null.
+   Alohida funksiya — sinovda vaqtni "surib" tekshirish uchun. */
+async function shartnomaniTekshir(data, now, opts){
+  opts = opts || {};
+  const yubor = opts.yubor || K.yubor;
+  const adminga = opts.adminga || notifyAdmin;
+  if(!Array.isArray(data.payments)) return null;
+  if(data.contractStatus === 'cancelled' || data.contractStatus === 'completed') return null;
+
+  let payments = data.payments.map(p => Object.assign({}, p, { tg: Object.assign({}, p.tg || {}) }));
+  let jurnal = Array.isArray(data.tgJurnal) ? data.tgJurnal.slice() : [];
+  let changed = false;
+  const chat = data.customerChatId || null;
+  const kunduz = K.kunduzmi(now);
+  const xulosa = [];
+
+  /* (1) Admin uchun — "to'lov vaqti keldi" (bir martalik, avvalgidek) */
+  for(const p of payments){
+    if(p.status !== 'paid' && p.dueDate < now && !p.overdueNotified){
+      await adminga(`⏰ To'lov vaqti keldi!\n\n👤 ${data.customerName}\n📱 ${data.number}\n🗓 ${p.month}-oy to'lovi\n💰 ${(Number(data.monthlyPayment) || 0).toLocaleString('ru-RU')} so'm`
+        + (chat ? '\n✈️ Mijoz botga ulangan — unga avtomatik eslatma yuboriladi.' : '\n⚪️ Mijoz botga ulanmagan.'));
+      p.overdueNotified = true; changed = true;
+    }
   }
-  return `Hurmatli ${name},\n\n${contractId} shartnoma va xarid qilingan ${number} raqami uchun ${situationLine}\n\nMurojaat uchun: ${SUPPORT_PHONE}`;
+
+  const joriy = Object.assign({}, data, { payments });
+  const h = K.holat(joriy, now);
+
+  /* (2) 30 KUNDAN OSHDI — shartnoma bekor (shartnoma 3-bo'limi, avvalgidek) */
+  if(h.kechikkan.length && h.kechikKun > K.BEKOR_KUN){
+    await adminga(`🚫 Shartnoma AVTOMATIK BEKOR QILINDI (30 kundan ortiq to'lov kechikkani uchun)\n\n📄 ${data.contractId}\n👤 ${data.customerName}\n📱 ${data.number}`);
+    if(chat){
+      const r = await yubor(chat, K.matnBekor(joriy));
+      jurnal = K.jurnalgaQosh(jurnal, K.jurnalYozuvi('bekor', r, { kun: h.kechikKun }));
+    }
+    xulosa.push('bekor');
+    return { patch: { payments, contractStatus: 'cancelled', tgJurnal: jurnal }, xulosa };
+  }
+
+  if(chat && kunduz){
+    /* (3) Zaxira: to'lov tasdig'i darhol ketmagan bo'lsa (3 kun ichida) */
+    for(const p of payments){
+      if(p.status === 'paid' && p.paidAt && !p.tg.tolandi && (now - p.paidAt) < 3 * K.KUN){
+        const r = await yubor(chat, K.matnTolandi(Object.assign({}, data, { payments }), p));
+        p.tg.tolandi = now; changed = true;
+        jurnal = K.jurnalgaQosh(jurnal, K.jurnalYozuvi('tolandi', r, { oy: p.month }));
+        xulosa.push('tolandi:' + p.month);
+      }
+    }
+    /* (4) Eslatma yoki ogohlantirish — kuniga ko'pi bilan BITTA */
+    let e = K.kerakliEslatma(Object.assign({}, data, { payments }), now);
+    /* V216: admin izohida "va'da sanasigacha ogohlantirmaslik" belgilangan
+       bo'lsa — qarz ogohlantirishi shu sanagacha kutadi (belgilanmaydi,
+       sana o'tgach keyingi soatda bitta xabar bilan yetib oladi). */
+    if(e && e.tur === 'kechik'){
+      const tp = payments.find(x => x.month === e.oy);
+      if(tp && now < K.tinchGacha(tp)){ xulosa.push('tinch:' + e.oy); e = null; }
+    }
+    if(e){
+      const r = await yubor(chat, e.matn);
+      const p = payments.find(x => x.month === e.oy);
+      /* Yuborilmasa ham belgilanadi: mijoz botni bloklagan bo'lsa,
+         har soatda qayta-qayta urinib yotmaslik uchun. Xato jurnalda. */
+      e.kalitlar.forEach(k => { if(!p.tg[k]) p.tg[k] = now; });
+      changed = true;
+      jurnal = K.jurnalgaQosh(jurnal, K.jurnalYozuvi(e.tur, r, { oy: e.oy, kun: e.kun, bosqich: e.kalit }));
+      xulosa.push(e.kalit + ':' + e.oy);
+    }
+  }
+
+  if(!changed) return null;
+  return { patch: { payments, tgJurnal: jurnal }, xulosa };
 }
+
+exports.shartnomaniTekshir = shartnomaniTekshir;
 
 exports.handler = async function (event) {
-  /* XAVFSIZLIK (V73): bu funksiya jadval bo'yicha ishlaydi —
-     tashqaridan chaqirilishi kerak emas. Qarang: lib/jadvalQalqon.js */
-  if (!(await jadvalOk(event, 'check-credit-payments', 18000))) return { statusCode: 403, body: 'forbidden' };
+  /* XAVFSIZLIK (V73): jadval bo'yicha ishlaydi. V215: endi soatlik —
+     "eng kam oraliq" 50 daqiqa. Qarang: lib/jadvalQalqon.js */
+  if (!(await jadvalOk(event, 'check-credit-payments', 3000))) return { statusCode: 403, body: 'forbidden' };
 
   try{
     const snap = await db.collection('credit_contracts').get();
     const now = Date.now();
-    const today = dayNumber(now);
-
+    let n = 0;
     for(const doc of snap.docs){
-      const data = doc.data();
-      if(data.contractStatus === 'cancelled' || data.contractStatus === 'completed') continue;
-
-      let changed = false;
-      const payments = [];
-      for(const p of data.payments){
-        let updatedP = p;
-
-        if(p.status === 'pending'){
-          // --- (1) Admin uchun — bir martalik "vaqti keldi" xabari (avvalgidek) ---
-          if(p.dueDate < now && !p.overdueNotified){
-            changed = true;
-            await notifyAdmin(
-              `⏰ To'lov vaqti keldi!\n\n👤 ${data.customerName}\n📱 ${data.number}\n🗓 ${p.month}-oy to'lovi\n💰 ${data.monthlyPayment.toLocaleString('ru-RU')} so'm`
-            );
-            updatedP = { ...updatedP, overdueNotified: true };
-          }
-
-          // --- (2) Mijozning o'ziga — 2 kun oldin / bugun / har kuni (kechiksa) ---
-          if(data.customerChatId){
-            const daysUntil = dayNumber(p.dueDate) - today;
-            const shouldRemind = daysUntil === 2 || daysUntil === 0 || daysUntil < 0;
-            if(shouldRemind && updatedP.lastReminderDay !== today){
-              const sent = await notifyCustomer(data.customerChatId, buildReminderText(data, daysUntil));
-              if(sent){
-                changed = true;
-                updatedP = { ...updatedP, lastReminderDay: today };
-              }
-            }
-          }
-        }
-
-        payments.push(updatedP);
-      }
-
-      // --- (3) 30 KUNDAN KO'P KECHIKKAN TO'LOV — shartnoma AVTOMATIK bekor qilinadi ---
-      // (Shartnomada yozilgan huquqiy shartga muvofiq: 30 kundan ortiq
-      // kechiksa, shartnoma bir tomonlama bekor hisoblanadi, raqam qaytarib
-      // berilmaydi.)
-      const hasSeriousOverdue = payments.some(p => p.status === 'pending' && (now - p.dueDate) > 30 * MS_DAY);
-      if(hasSeriousOverdue && data.contractStatus !== 'cancelled'){
-        changed = true;
-        await notifyAdmin(
-          `🚫 Shartnoma AVTOMATIK BEKOR QILINDI (30 kundan ortiq to'lov kechikkani uchun)\n\n📄 ${data.contractId}\n👤 ${data.customerName}\n📱 ${data.number}`
-        );
-        if(data.customerChatId){
-          await notifyCustomer(data.customerChatId,
-            `Hurmatli ${data.customerName || 'mijoz'},\n\n${data.contractId} shartnoma va xarid qilingan ${data.number} raqami bo'yicha to'lov 30 kundan ortiq kechikkani sababli, shartnoma shartlariga muvofiq ushbu shartnoma bekor qilindi.\n\nMurojaat uchun: ${SUPPORT_PHONE}`
-          );
-        }
-        await db.collection('credit_contracts').doc(doc.id).update({ payments, contractStatus: 'cancelled' });
-        continue;
-      }
-
-      if(changed){
-        await db.collection('credit_contracts').doc(doc.id).update({ payments });
-      }
+      try{
+        const r = await shartnomaniTekshir(doc.data(), now);
+        if(r){ await doc.ref.update(r.patch); n++; }
+      }catch(e){ console.error('KREDIT ESLATMA XATOSI', doc.id, e && e.message); }
     }
-
-    return { statusCode: 200, body: 'ok' };
+    return { statusCode: 200, body: 'ok: ' + n + ' ta shartnoma yangilandi' };
   }catch(err){
     console.error('CHECK-CREDIT-PAYMENTS XATOSI:', err);
     return { statusCode: 500, body: err.message };
