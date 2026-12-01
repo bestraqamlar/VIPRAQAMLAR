@@ -42,7 +42,8 @@ exports.handler = async function () {
     'humans-vip-raqamlar', 'uzmobile-vip-raqamlar', 'perfektum-vip-raqamlar',
     'bolib-tolashga-raqamlar', 'arzon-vip-raqamlar', 'premium-vip-raqamlar',
     'bir-xil-raqamlar', 'juft-raqamlar', 'ikki-juft-raqamlar',
-    'ketma-ket-raqamlar', 'yumaloq-raqamlar'
+    'ketma-ket-raqamlar', 'yumaloq-raqamlar',
+    'aksiya'                                   /* V210: Aksiya — arzon raqamlar */
   ].forEach(slug => urls.push({ loc: SITE + '/' + slug, pri: '0.85', freq: 'daily' }));
 
   try {

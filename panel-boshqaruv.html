@@ -11,8 +11,8 @@
      boshlasin (fayl <body> oxirida turadi, preload bo'lmasa brauzer
      uni faqat o'sha yerga yetganda ko'radi). Firebase serveriga
      ulanish ham oldindan ochiladi — birinchi so'rov tezroq ketadi. -->
-<link rel="preload" as="style" href="assets/panel.css?v=201">
-<link rel="preload" as="script" href="assets/panel.js?v=201">
+<link rel="preload" as="style" href="assets/panel.css?v=210">
+<link rel="preload" as="script" href="assets/panel.js?v=210">
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
 <link rel="dns-prefetch" href="https://www.gstatic.com">
 <!-- KIRISH EKRANINING ZAXIRA USLUBI (shu faylning ICHIDA).
@@ -52,16 +52,16 @@
   .login-pastki{margin-top:18px;padding-top:14px;border-top:1px solid rgba(255,255,255,.1);color:#8A8F99;font-size:11px}
   .login-pastki svg,.login-pastki i{display:none}
 </style>
-<link rel="stylesheet" href="assets/panel.css?v=201">
+<link rel="stylesheet" href="assets/panel.css?v=210">
 <!-- TELEFON KO'RINISHI (V148) — mijoz sayti shablonida.
      `panel.css` dan KEYIN turishi shart: u faqat 899px dan tor
      ekranda ishlaydi va asosiy uslublar ustiga yoziladi.
      Kompyuterda bu fayl bitta ham qoida bermaydi. -->
-<link rel="stylesheet" href="assets/panel-mobil.css?v=201">
+<link rel="stylesheet" href="assets/panel-mobil.css?v=210">
 <!-- YANGI DIZAYN QATLAMI (V151). panel.css VA panel-mobil.css dan
      KEYIN turishi SHART: u ikkisining ko'rinish qoidalarini qayta
      belgilaydi. Tuzilma va funksiya o'zgarmaydi — faqat ko'rinish. -->
-<link rel="stylesheet" href="assets/panel-dizayn.css?v=201">
+<link rel="stylesheet" href="assets/panel-dizayn.css?v=210">
 
 </head>
 <body>
@@ -482,6 +482,14 @@
         <input type="checkbox" id="newFeatured">
         Mashhur raqamlarga qo'shish
       </label>
+      <!-- V210: saytdagi AKSIYA bo'limi. Narxi Sozlamalardagi chegaradan
+           arzon raqam u yerga O'ZI tushadi — bu katak faqat QIMMATROQ
+           raqamni ham Aksiyaga qo'yish uchun. -->
+      <label class="checkbox-field" title="Narxi chegaradan arzon raqamlar Aksiyaga o'zi tushadi. Bu katak qimmatroq raqamni ham Aksiyaga qo'yish uchun.">
+        <input type="checkbox" id="newAksiya">
+        🏷 Aksiya bo'limida ko'rsatish
+      </label>
+      <div class="code-hint" id="newAksiyaHint" style="grid-column:1/-1;display:none;font-family:inherit;font-weight:600"></div>
       <!-- Mijoz iltimosiga ko'ra hozircha kerak emas — o'chirilmadi, keyinchalik
            kerak bo'lsa oson qaytariladi (display:none). -->
       <label class="checkbox-field" style="display:none;">
@@ -2521,6 +2529,23 @@
       <div class="settings-msg" id="siteSettingsMsg"></div>
     </div>
 
+    <!-- V210: SAYTDAGI AKSIYA BO'LIMI -->
+    <div class="settings-form" id="aksiyaSozlama">
+      <h3>🏷 AKSIYA — saytdagi arzon raqamlar bo'limi</h3>
+      <p style="color:var(--muted);font-size:11.5px;margin:0 0 12px;">
+        Narxi shu summadan <b>oshmaydigan</b> har bir raqam saytda alohida <b>«Aksiya»</b>
+        bo'limiga o'zi tushadi va VIP katalogda, bosh sahifada ko'rinmaydi.
+        Qimmatroq raqamni ham Aksiyaga qo'ymoqchi bo'lsangiz — raqamning o'zida
+        «Aksiya bo'limida ko'rsatish» katagini belgilang.
+        <b>0</b> qo'ysangiz — avtomatik qoida o'chadi, faqat qo'lda belgilanganlar qoladi.
+      </p>
+      <label for="aksiyaChegara">Shu narxgacha bo'lgan raqamlar Aksiyada (so'm)</label>
+      <input type="number" id="aksiyaChegara" placeholder="1000000" step="1000" min="0">
+      <div class="code-hint" id="aksiyaChegaraHint" style="font-family:inherit;font-weight:600"></div>
+      <button id="saveAksiyaChegaraBtn">Saqlash</button>
+      <div class="settings-msg" id="aksiyaChegaraMsg"></div>
+    </div>
+
     <div class="settings-form">
       <h3>💳 FOIZ — Bo'lib to'lash foizlari</h3>
       <p style="color:var(--muted);font-size:11.5px;margin:0 0 12px;">Har bir muddat uchun necha foiz qo'shilishini belgilang. Masalan "12 oy" uchun 10% qo'yilsa, narxning ustiga 10% qo'shilib, 12 oyga bo'linib hisoblanadi. Mijozga foiz ko'rinmaydi — faqat oylik to'lov summasiga qo'shib hisoblab beriladi. "Bo'lib to'lash mumkin" belgilangan BARCHA raqamlarga qo'llaniladi.</p>
@@ -2583,7 +2608,7 @@
 <script defer src="https://www.gstatic.com/firebasejs/10.13.2/firebase-auth-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/10.13.2/firebase-storage-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/10.13.2/firebase-app-check-compat.js"></script>
-<script defer src="assets/hujjat-oqish.js?v=201"></script>
-<script defer src="assets/panel.js?v=201"></script>
+<script defer src="assets/hujjat-oqish.js?v=210"></script>
+<script defer src="assets/panel.js?v=210"></script>
 </body>
 </html>

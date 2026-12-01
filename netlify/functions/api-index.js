@@ -49,6 +49,7 @@
 
 const admin = require('firebase-admin');
 const { buildIndex, TIERS } = require('./lib/numIndex');
+const { chegaraOl } = require('./lib/aksiya');
 
 if (!admin.apps.length) {
   admin.initializeApp({
@@ -263,6 +264,7 @@ async function storedDocs() {
         installment: !!(flags & 2),
         featured: !!(flags & 4),
         dailyDeal: !!(flags & 8),
+        aksiya: !!(flags & 16),
         tier: TIERS[Number(f[6]) || 0] || '',
         currency: extra.c || '',
         monthly6: Number(extra.m6) || 0,
@@ -299,7 +301,7 @@ async function readStored(meta) {
    endi ishlatilmaydi. Uning o'rniga bir nechta KICHIK so'rov
    parallel yuboriladi va natijalar birlashtiriladi. Har bir so'rov
    faqat BITTA maydon bo'yicha — qo'shimcha indeks kerak emas. */
-async function yigib(cap) {
+async function yigib(cap, aksiyaChegara) {
   const bosh = { docs: [] };
   const C = () => db.collection('numbers');
   /* DIQQAT: admin panel raqamga `addedAt` yozadi, seller-api esa
@@ -308,6 +310,17 @@ async function yigib(cap) {
      bo'yicha ham so'raymiz, ustiga tartibsiz zaxira so'rov qo'shamiz.
      Shunda qaysi yo'l bilan qo'shilganidan qat'i nazar hech bir
      raqam indeksdan tushib qolmaydi. */
+  /* V210: AKSIYA BO'LIMI. Arzon raqamlar (narxi chegaradan oshmaydigan)
+     va qo'lda Aksiyaga qo'yilganlar indeksga ALBATTA tushsin — aks holda
+     katalog 8000 dan oshganda ular "eng yangi" so'rovlariga sig'may,
+     Aksiya bo'limi bo'sh qolib ketardi. Ikkalasi ham bitta maydon
+     bo'yicha so'rov — qo'shimcha indeks kerak emas. */
+  const [akQolda, akArzon] = await Promise.all([
+    C().where('aksiya', '==', true).limit(1500).get().catch(() => bosh),
+    aksiyaChegara > 0
+      ? C().where('price', '<=', aksiyaChegara).limit(1500).get().catch(() => bosh)
+      : Promise.resolve(bosh)
+  ]);
   const [tanlangan, toifali, aksiya, bolib, yangi1, yangi2, zaxira] = await Promise.all([
     C().where('featured', '==', true).limit(2000).get().catch(() => bosh),
     C().where('tier', 'in', ['premium', 'gold', 'vip']).limit(2000).get().catch(() => bosh),
@@ -329,24 +342,31 @@ async function yigib(cap) {
     }
   };
   // Tartib muhim: eng qimmatli raqamlar indeksga ALBATTA tushsin
-  qoy(tanlangan); qoy(toifali); qoy(aksiya); qoy(bolib);
+  qoy(tanlangan); qoy(toifali); qoy(aksiya); qoy(akQolda); qoy(akArzon); qoy(bolib);
   qoy(yangi1); qoy(yangi2); qoy(zaxira);
   return Array.from(seen, ([id, data]) => ({ id, data }));
 }
 
 async function rebuild(sig) {
-  const docs = await yigib(CAP);
+  const ak = await chegaraOl(db);
+  const docs = await yigib(CAP, ak);
   const idx = buildIndex(docs);
 
-  const payload = JSON.stringify({ ops: idx.ops, count: idx.count });
+  /* `ak` — Aksiya chegarasi (so'mda). Sayt uni indeks bilan BIRGA
+     oladi: shunda arzon raqamlar bir lahzaga ham VIP katalogda
+     ko'rinib qolmaydi (sozlama alohida, kechroq yuklanadi). */
+  const payload = JSON.stringify({ ops: idx.ops, count: idx.count, ak });
   const parts = [];
   for (let i = 0; i < idx.rows.length; i += SHARD) parts.push(idx.rows.slice(i, i + SHARD));
   if (!parts.length) parts.push('');
 
   const batch = db.batch();
   parts.forEach((p, i) => batch.set(db.collection('search_index').doc('s' + i), { data: p }));
+  /* Bitta vaqt belgisi — meta ga ham, javobga ham shu yoziladi
+     (MEM solishtiruvi aynan shunga tayanadi). */
+  const qurildi = Date.now();
   batch.set(db.collection('search_index').doc('meta'), {
-    sig, shards: parts.length, head: payload, builtAt: Date.now(), count: idx.count
+    sig, shards: parts.length, head: payload, builtAt: qurildi, count: idx.count
   });
   // Eski, endi keraksiz bo'laklarni tozalash (raqamlar kamayib ketgan bo'lsa)
   for (let i = parts.length; i < parts.length + 5; i++) {
@@ -354,7 +374,7 @@ async function rebuild(sig) {
   }
   await batch.commit();
 
-  return { head: payload, rows: idx.rows, count: idx.count, builtAt: Date.now() };
+  return { head: payload, rows: idx.rows, count: idx.count, builtAt: qurildi };
 }
 
 /* ============ V120: SUIISTE'MOLGA QARSHI CHEGARA ============
@@ -438,7 +458,11 @@ exports.handler = async function (event) {
     const yaqindaQurildi = meta.builtAt && (Date.now() - Number(meta.builtAt) < MIN_REBUILD_MS);
     const majbur = eskirdi && !yaqindaQurildi;
 
-    if (!majbur && MEM.sig === sig && MEM.body) {
+    /* V210: MEM faqat imzo emas, qurilish vaqti bilan ham solishtiriladi.
+       Aks holda admin Aksiya chegarasini o'zgartirganda (imzo o'zgarmaydi,
+       faqat indeks qayta quriladi) boshqa "issiq" nusxalar eski javobni
+       berib turardi. */
+    if (!majbur && MEM.sig === sig && MEM.built === Number(meta.builtAt || 0) && MEM.body) {
       return { statusCode: 200, headers: Object.assign({ 'X-Index': 'mem' }, headers), body: MEM.body };
     }
 
@@ -462,8 +486,9 @@ exports.handler = async function (event) {
     const h = JSON.parse(head || '{}');
     // `total` — bazadagi haqiqiy son. `count` dan katta bo'lsa, sayt
     // katalogni to'liq olmaganini biladi va qidiruvni SERVERGA yuboradi.
-    const body = JSON.stringify({ ok: true, v: 1, ops: h.ops || [], rows, count, total, builtAt });
-    MEM = { sig, body };
+    const ak = (typeof h.ak === 'number') ? h.ak : await chegaraOl(db);
+    const body = JSON.stringify({ ok: true, v: 1, ops: h.ops || [], rows, count, total, builtAt, ak });
+    MEM = { sig, body, built: Number(builtAt || 0) };
     return { statusCode: 200, headers: Object.assign({ 'X-Index': src }, headers), body };
   } catch (e) {
     // Xato bo'lsa sayt eski yo'l bilan (to'g'ridan-to'g'ri Firestore'dan)

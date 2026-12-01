@@ -6068,6 +6068,12 @@ async function loadSiteSettingsForm(){
     document.getElementById('installmentRate12').value = (typeof ir[12] === 'number') ? ir[12] : 10;
     document.getElementById('installmentRate24').value = (typeof ir[24] === 'number') ? ir[24] : 20;
     document.getElementById('installmentRate36').value = (typeof ir[36] === 'number') ? ir[36] : 30;
+    /* V210: Aksiya chegarasi */
+    if(s.aksiyaChegara !== undefined && s.aksiyaChegara !== null && s.aksiyaChegara !== ''){
+      AKSIYA_CHEGARA_ADMIN = Math.max(0, Math.round(Number(s.aksiyaChegara) || 0));
+    }
+    const akEl = document.getElementById('aksiyaChegara');
+    if(akEl){ akEl.value = AKSIYA_CHEGARA_ADMIN; aksiyaChegaraIzoh(); }
     /* ==================================================================
        TO'LOVNI TASDIQLASH KODI — ENDI MAXFIY JOYDA (V75)
        ------------------------------------------------------------------
@@ -6112,6 +6118,76 @@ document.getElementById('saveSiteSettingsBtn').addEventListener('click', async (
     msg.className = 'settings-msg bad';
   }
 });
+
+/* ==================================================================
+   AKSIYA CHEGARASI (V210)
+   ------------------------------------------------------------------
+   Saytdagi "Aksiya" bo'limiga narxi shu summadan oshmaydigan
+   raqamlar O'ZI tushadi. Qoida saytda (assets/app.js → aksiyami) va
+   serverda (netlify/functions/lib/aksiya.js) bir xil.
+
+   Saqlanganda katalog indeksi "eskirdi" deb belgilanadi — shunda
+   server uni 2 daqiqa ichida yangi chegara bilan qayta quradi va
+   saytdagi ro'yxat o'zi yangilanadi.
+   ================================================================== */
+let AKSIYA_CHEGARA_ADMIN = 1000000;
+function aksiyaAvtomatikmi(item){
+  if(!item) return false;
+  if(String(item.currency || '').toUpperCase() === 'USD') return false;
+  const p = Number(item.price) || 0;
+  return AKSIYA_CHEGARA_ADMIN > 0 && p > 0 && p <= AKSIYA_CHEGARA_ADMIN;
+}
+function aksiyaChegaraIzoh(){
+  const el = document.getElementById('aksiyaChegara');
+  const h = document.getElementById('aksiyaChegaraHint');
+  if(!el || !h) return;
+  const v = Math.max(0, Math.round(Number(el.value) || 0));
+  if(!v){ h.textContent = "Avtomatik qoida o'chiq — Aksiyada faqat qo'lda belgilangan raqamlar."; return; }
+  const n = (currentNumbersCache || []).filter(x => !x.reserved && !x.sold && !x.hidden &&
+    (x.aksiya === true || (String(x.currency || '').toUpperCase() !== 'USD' && (Number(x.price) || 0) > 0 && (Number(x.price) || 0) <= v))).length;
+  h.textContent = formatPrice(v) + " gacha — hozir " + n + " ta raqam Aksiya bo'limida bo'ladi.";
+}
+(function(){
+  const el = document.getElementById('aksiyaChegara');
+  if(el) el.addEventListener('input', aksiyaChegaraIzoh);
+  const bt = document.getElementById('saveAksiyaChegaraBtn');
+  if(!bt) return;
+  bt.addEventListener('click', async ()=>{
+    const msg = document.getElementById('aksiyaChegaraMsg');
+    const raw = String(el.value).trim();
+    const v = raw === '' ? 1000000 : Math.max(0, Math.round(Number(raw) || 0));
+    try{
+      await db.collection('site_settings').doc('general').set({ aksiyaChegara: v }, { merge: true });
+      /* katalog indeksini yangi chegara bilan qayta qurdirish */
+      try{ await db.collection('search_index').doc('dirty').set({ at: Date.now() }, { merge: true }); }catch(e){}
+      AKSIYA_CHEGARA_ADMIN = v; el.value = v; aksiyaChegaraIzoh();
+      msg.textContent = v
+        ? '✓ Saqlandi. ' + formatPrice(v) + " gacha raqamlar saytda Aksiya bo'limida (2 daqiqada yangilanadi)."
+        : "✓ Saqlandi. Avtomatik qoida o'chirildi — faqat qo'lda belgilanganlar Aksiyada.";
+      msg.className = 'settings-msg ok';
+      vibrate(80);
+    }catch(err){
+      msg.textContent = xatoOdamcha(err.message);
+      msg.className = 'settings-msg bad';
+    }
+  });
+})();
+/* Yangi raqam qo'shishda: narx chegaradan arzon bo'lsa — darhol aytamiz */
+(function(){
+  const pr = document.getElementById('newPrice');
+  const h = document.getElementById('newAksiyaHint');
+  if(!pr || !h) return;
+  const yangila = () => {
+    const cur = (document.getElementById('newCurrency') || {}).value;
+    const p = Math.round(Number(pr.value) || 0);
+    const ok = cur !== 'usd' && aksiyaAvtomatikmi({ price: p });
+    h.style.display = ok ? '' : 'none';
+    if(ok) h.textContent = "🏷 Bu narx " + formatPrice(AKSIYA_CHEGARA_ADMIN) + " dan oshmaydi — raqam saytda AKSIYA bo'limiga o'zi tushadi (VIP katalogda ko'rinmaydi).";
+  };
+  pr.addEventListener('input', yangila);
+  const cu = document.getElementById('newCurrency');
+  if(cu) cu.addEventListener('change', yangila);
+})();
 
 document.getElementById('saveInstallmentRatesBtn').addEventListener('click', async ()=>{
   const msg = document.getElementById('installmentRatesMsg');
@@ -9390,6 +9466,7 @@ async function refreshNumbers(){
     const snap = await db.collection('numbers').get();
     const numbers = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
     currentNumbersCache = numbers;
+    try{ aksiyaChegaraIzoh(); }catch(e){}   /* V210: sozlamadagi "hozir N ta" yangilansin */
     try{ document.dispatchEvent(new Event('vip:numbers-cache')); }catch(e){}
     updateOverview();
     applyNumberFilters();
@@ -9612,6 +9689,10 @@ function nbTahrirHtml(item){
               <input type="checkbox" class="an-dailydeal" ${item.dailyDeal ? 'checked' : ''}>
               🔥 Bugungi aksiyada
             </label>
+            <label class="an-installment-label" title="Narxi chegaradan arzon raqam Aksiyaga o'zi tushadi. Bu katak qimmatroq raqamni ham qo'yish uchun.">
+              <input type="checkbox" class="an-aksiya" ${item.aksiya ? 'checked' : ''}>
+              🏷 Aksiya bo'limida${aksiyaAvtomatikmi(item) ? ' <small style="opacity:.7">(narxi bo\'yicha o\'zi tushadi)</small>' : ''}
+            </label>
             <label class="an-installment-label">
               <input type="checkbox" class="an-ownership" ${item.ownershipTransfer ? 'checked' : ''}>
               ✅ Nomiga chiqadi
@@ -9647,6 +9728,7 @@ function nbTahrirBogla(body){
         tier: row.querySelector('.an-tier').value,
         featured: row.querySelector('.an-featured').checked || !!row.querySelector('.an-tier').value,
         dailyDeal: row.querySelector('.an-dailydeal').checked,
+        aksiya: !!(row.querySelector('.an-aksiya') && row.querySelector('.an-aksiya').checked),
         monthlyTariff: Number(row.querySelector('.an-monthlytariff').value) || 0,
         tariffMonths: Number(row.querySelector('.an-tariffmonths').value) || 0,
         monthly6:  Number(row.querySelector('.an-m6').value)  || 0,
@@ -10481,6 +10563,7 @@ document.getElementById('addNumberBtn').addEventListener('click', async ()=>{
       tier: document.getElementById('newTier').value,
       featured: document.getElementById('newFeatured').checked || !!document.getElementById('newTier').value,
       dailyDeal: false,
+      aksiya: !!(document.getElementById('newAksiya') && document.getElementById('newAksiya').checked),
       monthlyTariff: 0,
       tariffMonths: 0,
       dealExpiresAt: null,

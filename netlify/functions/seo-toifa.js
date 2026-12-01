@@ -22,6 +22,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { aksiyami, AKSIYA_STD, chegaraniTozala } = require('./lib/aksiya');
 
 const SITE = 'https://vipraqamlar.uz';
 const esc = (s) => String(s == null ? '' : s)
@@ -87,6 +88,21 @@ TOIFA['premium-vip-raqamlar'] = {
   spa: { sort: 'expensive' }
 };
 
+/* V210: AKSIYA BO'LIMI — arzon raqamlar (99 000 so'mdan). Bu sahifa
+   O'ZINING `aksiya: true` belgisi bilan ajraladi: qolgan barcha
+   toifalar Aksiya raqamlarini KO'RSATMAYDI (VIP sahifalar aralashmasin),
+   bu sahifa esa FAQAT ularni ko'rsatadi. */
+TOIFA['aksiya'] = {
+  aksiya: true,
+  h1: 'Aksiya — arzon telefon raqamlari',
+  title: 'Arzon telefon raqamlari — 99 000 so‘mdan | Aksiya | VIP RAQAMLAR',
+  desc: 'Aksiyadagi arzon va chiroyli telefon raqamlari — 99 000 so‘mdan boshlab. Ucell, Beeline, Mobiuz, Uzmobile, Humans. Rasmiy rasmiylashtirish va O‘zbekiston bo‘ylab yetkazib berish.',
+  kirish: 'Aksiyadagi raqamlar — hamyonbop narxdagi chiroyli raqamlar. Eng arzonidan boshlab tartiblangan, narx har raqam yonida ko‘rsatilgan.',
+  filtr: () => true,
+  tartib: 'arzon',
+  spa: { aksiya: true }
+};
+
 const NAQSH_SAHIFA = [
   ['bir-xil-raqamlar', 'aaaa', 'Bir xil raqamlar (7777)',
    'Oxiri to‘rtta bir xil raqam bilan tugaydigan VIP raqamlar: 7777, 8888, 0000. Eng ko‘p izlanadigan va eng oson eslab qolinadigan toifa.'],
@@ -144,6 +160,8 @@ function ochish(pack) {
       reserved: !!(fl & 1),
       installment: !!(fl & 2),
       featured: !!(fl & 4),
+      aksiya: !!(fl & 16),
+      currency: /(?:^|,)c=usd(?:,|$)/i.test(q[7] || '') ? 'USD' : '',
       tier: TIERS[+q[6] || 0] || ''
     });
   }
@@ -156,7 +174,8 @@ async function raqamlar(host) {
   if (!res.ok) throw new Error('api-index ' + res.status);
   const j = await res.json();
   if (!j || !j.ok) throw new Error('api-index javobi bo‘sh');
-  return ochish(j);
+  const ak = (j.ak === undefined || j.ak === null) ? AKSIYA_STD : chegaraniTozala(j.ak);
+  return ochish(j).map(n => Object.assign(n, { aksiya: aksiyami(n, ak) }));
 }
 
 exports.handler = async function (event) {
@@ -178,15 +197,26 @@ exports.handler = async function (event) {
   try {
     const host = (event.headers && (event.headers['x-forwarded-host'] || event.headers.host)) || 'vipraqamlar.uz';
     const hammasi = await raqamlar(host);
-    list = hammasi.filter(n => !n.reserved).filter(t.filtr);
+    /* Aksiya raqamlari faqat Aksiya sahifasida — VIP sahifalarda yo'q */
+    list = hammasi.filter(n => !n.reserved)
+                  .filter(n => t.aksiya ? n.aksiya : !n.aksiya)
+                  .filter(t.filtr);
     list.sort((a, b) => t.tartib === 'arzon' ? (a.price - b.price) : (b.price - a.price));
   } catch (e) { /* ro'yxatsiz ham sahifa ochiladi */ }
 
   const son = list.length;
   const korsat = list.slice(0, 60);
   const url = SITE + '/' + slug;
-  const title = t.title;
-  const desc = (son ? son + ' ta raqam. ' : '') + t.desc;
+  /* V210: Aksiya sahifasida "N so'mdan" — haqiqiy eng arzon raqamdan,
+     ya'ni sarlavha hech qachon yolg'on bo'lmaydi. */
+  let title = t.title, desc = (son ? son + ' ta raqam. ' : '') + t.desc;
+  if (t.aksiya && son) {
+    const eng = list.reduce((m, n) => (n.price > 0 && (!m || n.price < m)) ? n.price : m, 0);
+    if (eng) {
+      title = 'Arzon telefon raqamlari — ' + pul(eng) + ' so‘mdan | Aksiya | VIP RAQAMLAR';
+      desc = son + ' ta raqam, ' + pul(eng) + ' so‘mdan boshlab. ' + t.desc.replace(/ — 99 000 so‘mdan boshlab\./, '.');
+    }
+  }
 
   /* Google o'qiydigan tayyor ro'yxat. Mijoz buni ko'rmaydi: ilova
      ochilishi bilan #app ichidagi tarkib ustidan chiziladi. */
@@ -227,7 +257,9 @@ exports.handler = async function (event) {
     '@type': 'BreadcrumbList',
     itemListElement: [
       { '@type': 'ListItem', position: 1, name: 'Bosh sahifa', item: SITE + '/' },
-      { '@type': 'ListItem', position: 2, name: 'Katalog', item: SITE + '/#/katalog' },
+      t.aksiya
+        ? { '@type': 'ListItem', position: 2, name: 'Aksiya', item: SITE + '/#/aksiya' }
+        : { '@type': 'ListItem', position: 2, name: 'Katalog', item: SITE + '/#/katalog' },
       { '@type': 'ListItem', position: 3, name: t.h1, item: url }
     ]
   };

@@ -197,6 +197,22 @@ const RU = {
   '35 mln+': '35 млн+',
   "Dollarda narxlangan raqamlar bu filtrda ko'rinmaydi": 'Номера с ценой в долларах в этом фильтре не показываются',
   'Tasodifiy': 'Случайно',
+  'Aksiya': 'Акция',
+  'Avto raqamga mos': 'Под номер авто',
+  'Avtomobil raqamingizga moslab raqam oling': 'Подберите номер под номер вашего авто',
+  "Mashinangiz raqamini yozing — o'sha sonlar qatnashgan telefon raqamini topamiz": 'Введите номер машины — найдём телефонный номер с теми же цифрами',
+  'Avtomobil raqamingizga mos telefon raqami': 'Телефонный номер под номер вашего авто',
+  "Mashinangiz raqamidagi sonlarni yozing — ular qatnashgan telefon raqamlarini darhol topamiz.": 'Введите цифры номера машины — мгновенно найдём телефонные номера с ними.',
+  'Topish': 'Найти',
+  'Yangi': 'Новое',
+  'Hudud': 'Регион',
+  'Hamyonbop narxdagi chiroyli raqamlar': 'Красивые номера по доступной цене',
+  "Raqam bo'yicha qidirish": 'Поиск по номеру',
+  "Hozircha aksiyada raqam yo'q": 'Сейчас нет номеров по акции',
+  "Yangi aksiya raqamlari tez orada qo'shiladi.": 'Новые номера по акции скоро появятся.',
+  'Bunday raqam aksiyada yo\'q': 'Такого номера нет в акции',
+  "Boshqa raqam kiriting yoki VIP katalogga qarang.": 'Введите другие цифры или загляните в VIP каталог.',
+  'VIP katalog': 'VIP каталог',
   'mln': 'млн',
   /* --- v26: premium kartochka, bo'lib to'lash ro'yxati, xabarlar --- */
   "Bo'lib to'lashga":"В рассрочку","Premium Raqamlar":"Премиум номера",
@@ -380,6 +396,61 @@ function UNIT(item){ return isUsd(item) ? '$' : SUM(); }
 function UNITH(item){
   return isUsd(item) ? '<span class="cur-usd">$</span>' : `<small>${SUM()}</small>`;
 }
+
+/* ==================================================================
+   AKSIYA BO'LIMI  (V210)
+   ------------------------------------------------------------------
+   MIJOZ SO'ROVI: "saytga eng arzon 99 000 so'mdan boshlab raqam
+   bo'ladi, uni alohida Aksiya bo'limida qilishimiz kerak".
+
+   QAYSI RAQAM AKSIYA (ikkala qoida ham ishlaydi):
+     1) narxi admin qo'ygan chegaradan oshmasa — AVTOMATIK;
+     2) admin raqamda "Aksiya bo'limida ko'rsatish" ni belgilagan
+        bo'lsa (`aksiya: true`) — narxidan qat'i nazar.
+
+   QAYERDA KO'RINADI: FAQAT Aksiya bo'limida (pastki menyudagi
+   alohida tab va /aksiya sahifasi). VIP katalog, bosh sahifa,
+   karusel, bo'lib to'lash ro'yxati va qidiruvga ARALASHMAYDI —
+   VIP ro'yxat "qimmat va noyob" ko'rinishda qolsin (mijoz tanlovi).
+   Sevimlilar va raqam oynasi esa odatdagidek ishlaydi.
+
+   CHEGARA QAYERDAN KELADI. U indeks bilan BIRGA keladi (`ak`) va
+   telefonda eslab qolinadi — shunda sahifa ochilganda arzon raqam
+   bir lahzaga ham VIP katalogda ko'rinib qolmaydi. Keyin sozlama
+   (site_settings/general.aksiyaChegara) o'qilsa, u ustun turadi.
+
+   MUHIM: xuddi shu qoida serverda ham bor
+   (netlify/functions/lib/aksiya.js). O'zgartirsangiz IKKALASINI.
+   ================================================================== */
+const AKSIYA_STD = 1000000;
+function aksiyaChegaraTozala(v){
+  if(v === 0 || v === '0') return 0;
+  const n = Math.round(Number(v));
+  return (isFinite(n) && n >= 0) ? n : AKSIYA_STD;
+}
+let AKSIYA_CHEGARA = (function(){
+  try{
+    const v = localStorage.getItem('vip_aksiya_chegara');
+    if(v !== null && v !== '') return aksiyaChegaraTozala(v);
+  }catch(e){}
+  return AKSIYA_STD;
+})();
+/* Yangi chegara o'rnatadi. O'zgargan bo'lsa true qaytaradi. */
+function aksiyaChegarasiniQoy(v){
+  if(v === undefined || v === null || v === '') return false;
+  const n = aksiyaChegaraTozala(v);
+  if(n === AKSIYA_CHEGARA) return false;
+  AKSIYA_CHEGARA = n;
+  try{ localStorage.setItem('vip_aksiya_chegara', String(n)); }catch(e){}
+  return true;
+}
+function aksiyami(n){
+  if(!n || n.live) return false;           /* operatordan jonli kelgan raqam — bizning ombor emas */
+  if(n.aksiya === true) return true;
+  const narx = Number(n.price) || 0;
+  return AKSIYA_CHEGARA > 0 && narx > 0 && narx <= AKSIYA_CHEGARA && !isUsd(n);
+}
+const vipmi = (n) => !aksiyami(n);
 
 function hasActiveDiscount(i){
   if(!i || !i.oldPrice || !(i.oldPrice > i.price)) return false;
@@ -1204,8 +1275,8 @@ function haptic(kind){
 applyTheme(themeNow());
 
 /* ---------- Marshrut ---------- */
-const ROUTES = { '':'home', '/':'home', '/kirish':'orders', '/katalog':'catalog', '/sevimlilar':'fav', '/buyurtmalarim':'orders', '/shartnoma':'contract', '/profil':'more', '/yana':'more' };
-const ROUTE_HASH = { home:'#/', catalog:'#/katalog', fav:'#/sevimlilar', orders:'#/buyurtmalarim', contract:'#/shartnoma', more:'#/profil' };
+const ROUTES = { '':'home', '/':'home', '/kirish':'orders', '/katalog':'catalog', '/aksiya':'aksiya', '/avto':'avto', '/sevimlilar':'fav', '/buyurtmalarim':'orders', '/shartnoma':'contract', '/profil':'more', '/yana':'more' };
+const ROUTE_HASH = { home:'#/', catalog:'#/katalog', aksiya:'#/aksiya', avto:'#/avto', fav:'#/sevimlilar', orders:'#/buyurtmalarim', contract:'#/shartnoma', more:'#/profil' };
 let currentRoute = 'home';
 const go = (r) => { location.hash = ROUTE_HASH[r] || '#/'; };
 /* ==================================================================
@@ -1262,6 +1333,8 @@ function ekranIshiniBajar(){
      "kabinet" uchun bu noto'g'ri: kabinet o'zi ochilishi kerak. */
   if(r === 'orders') kabAvtoOch();
   if(r === 'catalog'){ reshuffle(); catShown = PAGE_SIZE; renderCatalog(); }
+  if(r === 'aksiya'){ akShown = PAGE_SIZE; renderAksiya(); }
+  if(r === 'avto') avtoOch();
   if(r === 'home') pickHome();
 }
 function ekranIshiniRejalashtir(r){
@@ -1280,7 +1353,7 @@ function renderRoute(keepScroll){
      yangi bo'lim ochilayotganda ekran "sakrab" tushardi. */
   if(!keepScroll) window.scrollTo(0,0);
   $$('.screen').forEach(s => s.classList.toggle('on', s.dataset.route === r));
-  const navKey = (r === 'orders' || r === 'contract') ? 'more' : r;
+  const navKey = (r === 'orders' || r === 'contract') ? 'more' : (r === 'avto' ? 'home' : r);
   $$('#nav a, .dh-nav a').forEach(a => a.classList.toggle('on', a.dataset.nav === navKey));
   /* Og'ir ish — ekranga chiqqandan keyin (yuqoridagi izohga qarang) */
   ekranIshiniRejalashtir(r);
@@ -1309,7 +1382,7 @@ function favSnapshot(id){
     id: it.id, number: it.number, operator: it.operator || '',
     price: it.price || 0, oldPrice: it.oldPrice || 0,
     installment: !!it.installment, featured: !!it.featured,
-    reserved: !!it.reserved, live: !!it.live,
+    reserved: !!it.reserved, live: !!it.live, aksiya: !!it.aksiya,
     dealMonthly6: it.dealMonthly6, dealMonthly12: it.dealMonthly12, dealMonthly24: it.dealMonthly24,
     dailyDeal: !!it.dailyDeal, monthly6: it.monthly6, monthly12: it.monthly12, monthly24: it.monthly24
   };
@@ -1519,6 +1592,7 @@ function indeksniOch(pack){
           installment: !!(fl & 2),
           featured:    !!(fl & 4),
           dailyDeal:   !!(fl & 8),
+          aksiya:      !!(fl & 16),          /* V210: qo'lda Aksiyaga qo'yilgan */
           tier: IDX_TIERS[+rows.slice(q[5] + 1, q[6]) || 0] || ''
         };
         /* qo'shimcha maydonlar — raqamlarning ozchiligida bo'ladi */
@@ -1551,6 +1625,7 @@ async function raqamlarniYukla(){
       : fetch(FN + 'api-index').then(x => x.json());
     const r = await withClientTimeout(so, kutishVaqti(9000));
     if(r && r.ok && typeof r.rows === 'string'){
+      aksiyaChegarasiniQoy(r.ak);           /* V210: chegara indeks bilan birga keladi */
       NUMBERS = indeksniOch(r);
       numbersLoaded = true;
       /* `total` — bazadagi HAQIQIY raqam soni. U bizdagidan katta
@@ -1613,6 +1688,9 @@ async function sozlamalarniYukla(){
   const doc = await withClientTimeout(db.collection('site_settings').doc('general').get(), kutishVaqti(9000));
   if(!doc.exists) return;
   const s = doc.data() || {}; SETTINGS = s;
+  /* V210: Aksiya chegarasi o'zgargan bo'lsa — bosh sahifa tanlovi ham
+     qayta tuziladi (unda endi Aksiyaga o'tgan raqam qolib ketmasin). */
+  if(aksiyaChegarasiniQoy(s.aksiyaChegara)){ try{ pickHome(true); }catch(e){} }
   if(s.installmentRates){
     installmentRates = {
       6:Number(s.installmentRates[6])||installmentRates[6], 12:Number(s.installmentRates[12])||installmentRates[12],
@@ -2043,6 +2121,8 @@ function renderAll(){
   try{ if(typeof favTozala === 'function') favTozala(); }catch(e){}
   renderHome();
   if(currentRoute === 'catalog') renderCatalog();
+  if(currentRoute === 'aksiya') renderAksiya();
+  if(currentRoute === 'avto'){ avtoMisollar(); renderAvto(); }
   if(currentRoute === 'fav') renderFavorites();
   /* yangi kartochkalar chizilgach — yaltirashni kuzatuvga qo'shamiz */
   requestAnimationFrame(shineWatch);
@@ -2091,7 +2171,7 @@ function homeImzo(avail){
 }
 
 function pickHome(majburiy){
-  const avail = NUMBERS.filter(n => !n.reserved);
+  const avail = NUMBERS.filter(n => !n.reserved && vipmi(n));
   if(!avail.length){ HOME_PICKS = []; HERO_PICKS = []; HOME_IMZO = ''; return; }
 
   /* ============ V137 — TEZLIK (o'lchangan) ============
@@ -2356,7 +2436,9 @@ function renderStories(){
 
 function renderHome(){
   renderStories();
-  const avail = NUMBERS.filter(n => !n.reserved);
+  /* V212: "Avto raqamga mos" kartochkasidagi jonli namuna */
+  if(numbersLoaded && !AVK_TM && NUMBERS.length){ try{ avtoKirishBoshla(); }catch(e){} }
+  const avail = NUMBERS.filter(n => !n.reserved && vipmi(n));
   if(!HOME_PICKS.length && avail.length){
     HOME_PICKS = shuffled(avail).slice(0,15).map(n => n.id);
     if(!heroHaliYaroqli(avail)) HERO_PICKS = heroTanla(avail);
@@ -3344,12 +3426,13 @@ function localMatch(list){
 }
 let SERVER_TOPILDI = [], SERVER_SONI = 0;
 function catalogItems(){
-  let list = localMatch(NUMBERS.slice());
+  /* V210: Aksiya raqamlari VIP katalogga aralashmaydi */
+  let list = localMatch(NUMBERS.filter(vipmi));
   /* Serverdan kelgan natijalar — bazamizdagilar bilan birlashtiriladi
      (takrorlanmasligi uchun raqam bo'yicha tekshiriladi) */
   if(SERVER_TOPILDI.length){
     const bor = new Set(list.map(n => String(n.number).replace(/\D/g,'').slice(-9)));
-    list = list.concat(SERVER_TOPILDI.filter(x => !bor.has(String(x.number).replace(/\D/g,'').slice(-9))));
+    list = list.concat(SERVER_TOPILDI.filter(x => vipmi(x) && !bor.has(String(x.number).replace(/\D/g,'').slice(-9))));
   }
   if(LIVE_RESULTS.length){
     const have = new Set(list.map(n => String(n.number).replace(/\D/g,'').slice(-9)));
@@ -3409,6 +3492,104 @@ const NARX_TAYYOR = [
   [20000000, 35000000, '20–35 mln'],
   [35000000, 0,        '35 mln+']
 ];
+/* ==================================================================
+   NARX SLAYDERI  (V209)
+   ------------------------------------------------------------------
+   MIJOZ SO'ROVI: "nechta borligi ko'rsatilmasin, qo'l bilan
+   suradigan filtr kerak".
+
+   Shuning uchun raqamli "dan/gacha" maydonlari o'rniga IKKI
+   TUTQICHLI slayder qo'yildi. Chegaralar bazadagi eng arzon va eng
+   qimmat raqamdan avtomatik olinadi — qo'lda yozilgan son yo'q.
+
+   NEGA IKKI TA <input type=range>?  Brauzerning o'z tutqichi barmoq
+   va klaviatura bilan bir xil ishlaydi; qo'lda yozilgan sudrash
+   kodi telefonda deyarli har doim sakraydi.
+   ================================================================== */
+let NARX_DOM_KESH = null, NARX_DOM_N = -1, NARX_DOM_AK = -1;
+function narxDomen(){
+  if(NARX_DOM_KESH && NARX_DOM_N === NUMBERS.length && NARX_DOM_AK === AKSIYA_CHEGARA) return NARX_DOM_KESH;
+  let min = Infinity, max = 0;
+  for(const n of NUMBERS){
+    if(isUsd(n) || aksiyami(n)) continue;
+    const v = Number(n.price) || 0;
+    if(v <= 0) continue;
+    if(v < min) min = v;
+    if(v > max) max = v;
+  }
+  let lo, hi, qadam;
+  if(!isFinite(min) || max <= 0){ lo = 0; hi = 100; qadam = 1; }
+  else{
+    lo = Math.floor(min / 1e6); hi = Math.ceil(max / 1e6);
+    if(hi <= lo) hi = lo + 1;
+    const kenglik = hi - lo;
+    qadam = kenglik <= 20 ? 0.5 : (kenglik <= 200 ? 1 : 5);
+    lo = Math.floor(lo / qadam) * qadam;
+    hi = Math.ceil(hi / qadam) * qadam;
+  }
+  NARX_DOM_KESH = { lo, hi, qadam }; NARX_DOM_N = NUMBERS.length; NARX_DOM_AK = AKSIYA_CHEGARA;
+  return NARX_DOM_KESH;
+}
+/* 12.5 -> "12,5 mln" */
+const mlnYoz = (v) => (Math.round(Number(v) * 10) / 10).toString().replace('.', ',') + ' ' + t('mln');
+
+/* Bitta slayder juftining chizig'i va yozuvini yangilaydi */
+function narxKorsat(pre, d){
+  d = d || narxDomen();
+  const lo = $('#' + pre + 'Lo'), hi = $('#' + pre + 'Hi');
+  if(!lo || !hi) return;
+  const a = Number(lo.value), b = Number(hi.value);
+  const foiz = (v) => d.hi > d.lo ? ((v - d.lo) / (d.hi - d.lo)) * 100 : 0;
+  const f = $('#' + pre + 'Fill');
+  if(f){ f.style.left = foiz(a) + '%'; f.style.width = Math.max(0, foiz(b) - foiz(a)) + '%'; }
+  const vl = $('#' + pre + 'ValLo'), vh = $('#' + pre + 'ValHi');
+  if(vl) vl.textContent = mlnYoz(a);
+  if(vh) vh.textContent = mlnYoz(b) + (b >= d.hi ? '+' : '');
+}
+/* Ikkala panel (telefon oynasi va kompyuter yon paneli) bir xil tursin */
+function narxSliderSinxron(){
+  const d = narxDomen();
+  ['nf', 'dnf'].forEach(pre => {
+    const lo = $('#' + pre + 'Lo'), hi = $('#' + pre + 'Hi');
+    if(!lo || !hi) return;
+    if(document.activeElement !== lo) lo.value = String(catNarxMin ? (catNarxMin / 1e6) : d.lo);
+    if(document.activeElement !== hi) hi.value = String(catNarxMax ? (catNarxMax / 1e6) : d.hi);
+    narxKorsat(pre, d);
+  });
+}
+function narxChipYangila(){
+  const kalit = catNarxMin + ':' + catNarxMax;
+  $$('[data-narx]').forEach(b =>
+    b.classList.toggle('on', b.dataset.narx === (narxFiltrBor() ? kalit : '0:0')));
+}
+/* Sudralganda: yozuv DARHOL yangilanadi, ro'yxat esa 160 ms jim
+   turgandan keyin — har piksel uchun qayta chizsak sekinlashadi. */
+let narxSudrashTimer = 0;
+function narxSudraldi(pre){
+  const d = narxDomen();
+  const lo = $('#' + pre + 'Lo'), hi = $('#' + pre + 'Hi');
+  if(!lo || !hi) return;
+  let a = Number(lo.value), b = Number(hi.value);
+  if(a > b){                                  /* tutqichlar kesishmasin */
+    if(document.activeElement === lo){ a = b; lo.value = String(b); }
+    else { b = a; hi.value = String(a); }
+  }
+  narxKorsat(pre, d);
+  catNarxMin = (a <= d.lo) ? 0 : Math.round(a * 1e6);
+  catNarxMax = (b >= d.hi) ? 0 : Math.round(b * 1e6);
+  clearTimeout(narxSudrashTimer);
+  narxSudrashTimer = setTimeout(() => {
+    narxChipYangila(); narxSliderSinxron();
+    catShown = PAGE_SIZE; renderCatalog();
+  }, 160);
+}
+/* Blok qayta chizilganda ham ishlashi uchun — delegatsiya */
+document.addEventListener('input', (e) => {
+  const s = e.target && e.target.closest && e.target.closest('.nfr-s');
+  if(!s || !s.id) return;
+  narxSudraldi(s.id.replace(/(Lo|Hi)$/, ''));
+});
+
 /* Raqam shu oraliqqa tushadimi */
 function narxMos(n){
   if(!narxFiltrBor()) return true;
@@ -3450,7 +3631,7 @@ function renderCatalog(){
   setSearchBusy(false);
   $('#catList').classList.remove('is-loading');
 
-  const all = localMatch(NUMBERS);
+  const all = localMatch(NUMBERS.filter(vipmi));
   const counts = {};
   all.forEach(n => { if(n.operator) counts[n.operator] = (counts[n.operator]||0)+1; });
   LIVE_RESULTS.forEach(n => { if(n.operator) counts[n.operator] = (counts[n.operator]||0)+1; });
@@ -3490,6 +3671,7 @@ function renderCatalog(){
 
   const ds = $('#deskSort');
   if(ds) ds.innerHTML = SORTS.map(s => `<button class="chip${catSort===s[0]?' on':''}" data-sort="${s[0]}" style="justify-content:center">${t(s[1])}</button>`).join('');
+  deskNarxYangila();          /* V208: yon paneldagi narx filtri */
 
   const list = catalogItems();
   /* V120: yuklanmagan bo'lsa "Yuklanmoqda…" SO'ZI emas, skelet
@@ -3577,6 +3759,516 @@ function renderCatalog(){
   const more = list.length > catShown;
   $('#catMore').style.display = more ? '' : 'none';
   if(more) $('#catMore').textContent = `${t("Yana ko'rsatish")} (${Math.min(PAGE_SIZE, list.length - catShown)})`;
+}
+
+/* ==================================================================
+   AKSIYA BO'LIMI — RO'YXAT  (V210)
+   ------------------------------------------------------------------
+   Kartochkalar KATALOGDAGI bilan AYNAN bir xil (numCard) — "Batafsil",
+   sevimlilar, buyurtma hammasi avvalgidek ishlaydi.
+
+   Standart tartib — ARZONIDAN boshlab: bo'limga "99 000 so'mdan"
+   deb kirgan odam birinchi bo'lib aynan shuni ko'rishi kerak.
+
+   Qidiruv — raqamning ISTALGAN joyidan: "777" yozsa, ichida 777
+   bor hamma raqam chiqadi. Bo'limda bir necha yuz raqam bo'ladi,
+   shuning uchun hammasi telefonning o'zida, bir zumda filtrlanadi.
+
+   Sanoq ko'rsatilmaydi (mijoz so'rovi, V209): operator tugmalarida
+   ham, sarlavhada ham "nechta" yozilmaydi.
+   ================================================================== */
+const AK_SORTS = [['cheap','Avval arzoni'],['expensive','Avval qimmati'],['default','Tasodifiy']];
+let akOp = '', akSort = 'cheap', akQidir = '', akShown = PAGE_SIZE;
+
+function aksiyaRoyxati(){
+  return NUMBERS.filter(n => !n.reserved && aksiyami(n));
+}
+function aksiyaKorinadi(){
+  let list = aksiyaRoyxati();
+  if(akOp) list = list.filter(n => n.operator === akOp);
+  if(akQidir){
+    list = list.filter(n => String(n.d9 || String(n.number || '').replace(/\D/g, '').slice(-9)).indexOf(akQidir) > -1);
+  }
+  list.sort((a, b) => {
+    if(akSort === 'cheap') return (a.price || 0) - (b.price || 0);
+    if(akSort === 'expensive') return (b.price || 0) - (a.price || 0);
+    return (RK[a.id] || 0) - (RK[b.id] || 0);
+  });
+  return list;
+}
+/* "99 000 so'mdan" — bo'limdagi ENG ARZON raqamdan hisoblanadi,
+   ya'ni yozuv hech qachon yolg'on bo'lmaydi. */
+function aksiyaEngArzon(){
+  let m = 0;
+  for(const n of aksiyaRoyxati()){
+    const p = Number(n.price) || 0;
+    if(p > 0 && !isUsd(n) && (!m || p < m)) m = p;
+  }
+  return m;
+}
+
+function renderAksiya(){
+  const box = $('#akList');
+  if(!box) return;
+
+  const inp = $('#akQidir');
+  if(inp){
+    const ph = t("Raqam bo'yicha qidirish");
+    if(inp.placeholder !== ph){ inp.placeholder = ph; inp.setAttribute('aria-label', ph); }
+  }
+  const tz = $('#akTozala'); if(tz) tz.hidden = !akQidir;
+
+  /* Sarlavhadagi narx */
+  const eng = aksiyaEngArzon();
+  const narxHtml = eng
+    ? (LANG === 'ru'
+        ? `<span class="ak-ot">от</span> <b class="sg">${formatPrice(eng)}</b> <span>сум</span>`
+        : `<b class="sg">${formatPrice(eng)}</b> <span>so'mdan</span>`)
+    : '';
+  const nb = $('#akNarx'); if(nb) nb.innerHTML = narxHtml;
+  /* Sarlavha ostidagi qator bo'sh qoladi: narx pastdagi bannerda katta
+     qilib yozilgan — ikki marta takrorlash ortiqcha. */
+
+  /* Saralash */
+  const so = $('#akSort');
+  if(so) so.innerHTML = AK_SORTS.map(x =>
+    `<button type="button" class="chip${akSort === x[0] ? ' on' : ''}" data-aksort="${x[0]}">${t(x[1])}</button>`).join('');
+
+  /* Operatorlar — faqat Aksiyada raqami BORLARI, sanoqsiz */
+  const hammasi = aksiyaRoyxati();
+  const opSoni = {};
+  hammasi.forEach(n => { if(n.operator) opSoni[n.operator] = (opSoni[n.operator] || 0) + 1; });
+  const ops = Object.keys(opSoni).sort((a, b) => opSoni[b] - opSoni[a]);
+  if(akOp && !opSoni[akOp]) akOp = '';
+  const opAv = (op) => {
+    const m = opMeta(op), ini = esc(String(op || '?').slice(0, 2).toUpperCase());
+    return m.logo
+      ? `<span class="av logo" style="--av-rang:${m.color}" data-ini="${ini}"><img src="${m.logo}" alt="${esc(op || '')}" loading="lazy" decoding="async" onerror="this.remove()"></span>`
+      : `<span class="av" style="background:${m.color}">${ini}</span>`;
+  };
+  const ob = $('#akOps');
+  if(ob){
+    ob.parentElement.style.display = ops.length > 1 ? '' : 'none';
+    ob.innerHTML =
+      `<button class="op${akOp ? '' : ' on'}" data-akop="">
+         <span class="av" style="background:linear-gradient(140deg,#F08A24,#D9531E)">
+           <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"></path></svg>
+         </span><span>${t('Hammasi')}</span>
+       </button>` +
+      ops.map(op => `<button class="op${akOp === op ? ' on' : ''}" data-akop="${esc(op)}">${opAv(op)}<span>${esc(op)}</span></button>`).join('');
+  }
+
+  /* Ro'yxat */
+  const more = $('#akMore');
+  if(!numbersLoaded && !hammasi.length){
+    box.innerHTML = skeletons(6); if(more) more.style.display = 'none'; return;
+  }
+  const list = aksiyaKorinadi();
+  if(!list.length){
+    box.innerHTML = akQidir
+      ? emptyBox(IC_SEARCH, t("Bunday raqam aksiyada yo'q"), t("Boshqa raqam kiriting yoki VIP katalogga qarang."),
+                 t('VIP katalog'), 'data-go="catalog"')
+      : emptyBox(IC_BOX, t("Hozircha aksiyada raqam yo'q"), t("Yangi aksiya raqamlari tez orada qo'shiladi."),
+                 t('VIP katalog'), 'data-go="catalog"');
+    if(more) more.style.display = 'none';
+    return;
+  }
+  const kesim = list.slice(0, akShown);
+  const imzo = [akOp, akSort, akQidir, list.length, LANG].join('|');
+  if(box.dataset.sig === imzo && box.children.length && kesim.length > box.children.length){
+    /* "Yana ko'rsatish" — faqat yangilari qo'shiladi, ko'z joyida qoladi */
+    const vaqt = document.createElement('div');
+    vaqt.innerHTML = kesim.slice(box.children.length).map(n => numCard(n)).join('');
+    const frag = document.createDocumentFragment();
+    while(vaqt.firstElementChild) frag.appendChild(vaqt.firstElementChild);
+    box.appendChild(frag);
+  }else{
+    box.dataset.sig = imzo;
+    box.innerHTML = kesim.map(n => numCard(n)).join('');
+  }
+  if(more){
+    const qoldi = list.length > akShown;
+    more.style.display = qoldi ? '' : 'none';
+    if(qoldi) more.textContent = t("Yana ko'rsatish");
+  }
+}
+
+/* Aksiya bo'limidagi bosishlar */
+document.addEventListener('click', (e) => {
+  const op = e.target.closest('[data-akop]');
+  if(op){ akOp = op.dataset.akop || ''; akShown = PAGE_SIZE; renderAksiya(); return; }
+  const so = e.target.closest('[data-aksort]');
+  if(so){ akSort = so.dataset.aksort; akShown = PAGE_SIZE; if(akSort === 'default') reshuffle(); renderAksiya(); return; }
+  if(e.target.closest('#akMore')){ akShown += PAGE_SIZE; renderAksiya(); return; }
+  if(e.target.closest('#akTozala')){
+    akQidir = ''; const i = $('#akQidir'); if(i){ i.value = ''; i.focus(); }
+    akShown = PAGE_SIZE; renderAksiya(); return;
+  }
+});
+/* Qidiruv: faqat raqamlar, 150 ms jim turgandan keyin — har harfda
+   ro'yxatni qayta chizmaslik uchun */
+(function(){
+  const i = document.getElementById('akQidir');
+  if(!i) return;
+  let tm = 0;
+  i.addEventListener('input', () => {
+    const toza = i.value.replace(/\D/g, '').slice(0, 9);
+    if(i.value !== toza) i.value = toza;
+    clearTimeout(tm);
+    tm = setTimeout(() => { akQidir = toza; akShown = PAGE_SIZE; renderAksiya(); }, 150);
+  });
+})();
+
+/* ==================================================================
+   AVTOMOBIL RAQAMIGA MOS TELEFON RAQAMI  (V212)
+   ------------------------------------------------------------------
+   MIJOZ SO'ROVI: "mijoz avtomobil raqamini kiritsa, shunga mos raqam
+   topib beradi — 782 deb yozishi bilan bazadan 50 000 0782 yoki
+   50 00 782 00 ni chiqaradi; qidirgan joyi rangi boshqacharoq turadi".
+
+   QANDAY ISHLAYDI
+     • Mijoz davlat raqami ko'rinishidagi maydonga raqam yozadi
+       (harflar shart emas — faqat 782). Ixtiyoriy: hudud kodi (01).
+     • Qidiruv operator kodidan KEYINGI 7 xonada olib boriladi:
+       90 | 500 07 82  — "782" shu 7 xonaning istalgan joyida bo'lsa
+       raqam topiladi. Yozish bilanoq (120 ms) natija chiqadi.
+     • Topilgan joy kartochkada boshqa rangda yonadi; hudud kodi ham
+       topilsa — u ikkinchi, yumshoqroq rangda.
+
+   QAYSI BIRI YUQORIDA (ball):
+       hudud kodi bilan yonma-yon (01782 / 78201) .. +90
+       oxirida (… 07 82 → 782 oxirgi xonalarda) .... 100
+       koddan keyin darhol (90 782 …) ............... 80
+       o'rtada ...................................... 60
+       ikki marta uchrasa ........................... +35
+       hudud kodi boshqa joyda ham bor .............. +15
+   Ballar teng bo'lsa — arzoni oldin.
+
+   QAYSI RAQAMLAR: band bo'lmagan BARCHA raqamlar — VIP ham, Aksiya
+   ham. Mijozga mashinasiga mos raqam kerak, narx toifasi emas.
+
+   KATTA KATALOG: brauzerda 8000 tadan ortiq raqam bo'lmaydi. Katalog
+   undan katta bo'lsa (katalogKesilgan), qidiruv SERVERGA ham
+   yuboriladi — har bir mumkin bo'lgan joy uchun bitta naqsh
+   (782 uchun: 782____, _782___, … ____782) — va natijalar qo'shiladi.
+   ================================================================== */
+let AV_Q = '', AV_R = '', AV_SHOWN = PAGE_SIZE;
+let AV_SERVER = {};                  /* serverdan topilganlar (id -> raqam) */
+let AV_SERVER_KALIT = '', AV_SERVER_BAND = false, AV_TM = 0, AV_SV_TM = 0;
+
+const AV_TEGLAR = {
+  oxir:  ['Oxirida', 'В конце'],
+  bosh:  ["Koddan keyin", 'После кода'],
+  orta:  ["O'rtasida", 'В середине'],
+  ikki:  ['Ikki marta', 'Дважды'],
+  hudud: ['Hudud kodi bilan', 'С кодом региона']
+};
+const avTeg = (k) => (AV_TEGLAR[k] || ['', ''])[LANG === 'ru' ? 1 : 0];
+
+/* Raqamning 9 xonasi (operator kodi + 7) */
+const avD9 = (n) => n.d9 || String(n.number || '').replace(/\D/g, '').slice(-9);
+
+/* Bitta raqam mosmi? Mos bo'lsa — ball, teg va belgilanadigan joylar. */
+function avtoMos(n, q, r){
+  const d9 = avD9(n);
+  if(d9.length !== 9 || !q) return null;
+  const d7 = d9.slice(2);
+  let i = d7.indexOf(q);
+  if(i < 0) return null;
+  const joylar = [];
+  while(i > -1){ joylar.push(i); i = d7.indexOf(q, i + 1); }
+
+  const oxiri = d7.length - q.length;
+  let ball, teg;
+  if(joylar.indexOf(oxiri) > -1){ ball = 100; teg = 'oxir'; }
+  else if(joylar.indexOf(0) > -1){ ball = 80; teg = 'bosh'; }
+  else { ball = 60; teg = 'orta'; }
+  if(joylar.length > 1){ ball += 35; teg = 'ikki'; }
+
+  let rj = -1;
+  if(r && r.length === 2){
+    const rq = d7.indexOf(r + q), qr = d7.indexOf(q + r);
+    if(rq > -1){ ball += 90; teg = 'hudud'; rj = rq; }
+    else if(qr > -1){ ball += 80; teg = 'hudud'; rj = qr + q.length; }
+    else{
+      /* hudud kodi boshqa joyda — asosiy topilgan joy bilan ustma-ust bo'lmasin */
+      let k = d7.indexOf(r);
+      while(k > -1){
+        const ustma = joylar.some(j => k < j + q.length && j < k + 2);
+        if(!ustma){ ball += 15; rj = k; break; }
+        k = d7.indexOf(r, k + 1);
+      }
+    }
+  }
+  /* d9 dagi o'rinlar (operator kodi 2 xona) */
+  return { ball, teg, joylar: joylar.map(j => j + 2), uz: q.length, rj: rj > -1 ? rj + 2 : -1 };
+}
+
+/* "90 500 07 82" — topilgan xonalar <b> ichida.
+   Guruhlar shortNumber() bilan AYNAN bir xil: 2-3-2-2. */
+function avtoBelgila(d9, m){
+  const tur = new Array(9).fill('');
+  if(m){
+    if(m.rj > -1) for(let k = 0; k < 2; k++) tur[m.rj + k] = 'r';
+    m.joylar.forEach(j => { for(let k = 0; k < m.uz; k++) tur[j + k] = 'm'; });
+  }
+  const GURUH = [[0, 2], [2, 5], [5, 7], [7, 9]];
+  return GURUH.map(([a, b]) => {
+    let h = '', joriy = '', bolak = '';
+    const yop = () => {
+      if(!bolak) return;
+      h += joriy ? `<b class="av-${joriy}">${bolak}</b>` : bolak;
+      bolak = '';
+    };
+    for(let i = a; i < b; i++){
+      if(tur[i] !== joriy){ yop(); joriy = tur[i]; }
+      bolak += d9[i];
+    }
+    yop();
+    return h;
+  }).join(' ');
+}
+
+/* Mijoz yozgan narsadan raqamni ajratadi */
+function avtoQiymat(){
+  const q = (($('#avRaqam') || {}).value || '').replace(/\D/g, '').slice(0, 4);
+  const r = (($('#avReg') || {}).value || '').replace(/\D/g, '').slice(0, 2);
+  return { q, r: r.length === 2 ? r : '' };
+}
+
+function avtoNatijalar(){
+  const q = AV_Q, r = AV_R;
+  if(q.length < 2) return [];
+  const bor = new Set();
+  const out = [];
+  const qosh = (n) => {
+    if(!n || n.reserved || n.live || bor.has(n.id)) return;
+    const m = avtoMos(n, q, r);
+    if(!m) return;
+    bor.add(n.id);
+    out.push({ n, m });
+  };
+  NUMBERS.forEach(qosh);
+  Object.keys(AV_SERVER).forEach(id => qosh(AV_SERVER[id]));
+  out.sort((a, b) => (b.m.ball - a.m.ball) || ((a.n.price || 0) - (b.n.price || 0)));
+  return out;
+}
+
+function avtoKarta(x){
+  const n = x.n, m = x.m;
+  let h = numCard(n);
+  const eski = `<div class="nc-num sg">${esc(shortNumber(n.number))}</div>`;
+  h = h.replace(eski, `<div class="nc-num sg av-num">${avtoBelgila(avD9(n), m)}</div>`);
+  h = h.replace('<div class="nc-meta">',
+    `<div class="nc-meta"><span class="tag av-teg av-teg-${m.teg}">${esc(avTeg(m.teg))}</span>`);
+  return h;
+}
+
+/* Katta katalog bo'lsa — serverdan ham qidiramiz */
+function avtoServerdan(){
+  clearTimeout(AV_SV_TM);
+  if(typeof katalogKesilgan !== 'function' || !katalogKesilgan()) return;
+  const q = AV_Q;
+  if(q.length < 3) return;
+  const kalit = q;
+  if(kalit === AV_SERVER_KALIT) return;
+  AV_SV_TM = setTimeout(async () => {
+    AV_SERVER_KALIT = kalit; AV_SERVER_BAND = true; renderAvto();
+    const naqshlar = [];
+    for(let p = 0; p <= 7 - q.length; p++) naqshlar.push('_'.repeat(p) + q + '_'.repeat(7 - q.length - p));
+    const javoblar = await Promise.all(naqshlar.map(mask =>
+      withClientTimeout(fetch(FN + 'api-index?p=' + encodeURIComponent(mask) + '&limit=40').then(x => x.json()), kutishVaqti(9000))
+        .catch(() => null)));
+    if(AV_SERVER_KALIT !== kalit) return;          /* mijoz bu orada boshqa narsa yozdi */
+    const yangi = {};
+    javoblar.forEach(j => {
+      if(j && j.ok && typeof j.rows === 'string') indeksniOch(j).forEach(n => { yangi[n.id] = n; });
+    });
+    AV_SERVER = yangi; AV_SERVER_BAND = false;
+    renderAvto();
+  }, 380);
+}
+
+function renderAvto(){
+  const box = $('#avList');
+  if(!box) return;
+  const info = $('#avInfo'), more = $('#avMore');
+  const q = AV_Q;
+
+  /* Hali yozilmagan */
+  if(q.length < 2){
+    box.innerHTML = '';
+    if(more) more.style.display = 'none';
+    if(info) info.innerHTML = `<div class="av-bosh">
+        <span class="av-bosh-ic" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 16l1.5-5.5A2 2 0 0 1 8.4 9h7.2a2 2 0 0 1 1.9 1.5L19 16"/><path d="M4 16h16v3H4z"/><circle cx="7.5" cy="19" r="1.4"/><circle cx="16.5" cy="19" r="1.4"/></svg>
+        </span>
+        <div><b>${LANG === 'ru' ? 'Введите цифры номера' : 'Raqamdagi sonlarni yozing'}</b>
+        <p>${LANG === 'ru'
+            ? 'Например, 782 — найдём телефонные номера, где после кода оператора есть 782.'
+            : "Masalan 782 — operator kodidan keyin 782 qatnashgan telefon raqamlarini topamiz."}</p></div>
+      </div>`;
+    return;
+  }
+
+  if(!numbersLoaded && !NUMBERS.length){
+    if(info) info.innerHTML = '';
+    box.innerHTML = skeletons(4); if(more) more.style.display = 'none'; return;
+  }
+
+  const list = avtoNatijalar();
+  const qHtml = `<b class="av-q sg">${esc(q)}</b>${AV_R ? ` <span class="av-qr sg">${esc(AV_R)}</span>` : ''}`;
+
+  if(!list.length){
+    if(info) info.innerHTML = '';
+    box.innerHTML = AV_SERVER_BAND ? skeletons(3) : `<div class="empty av-yoq" style="grid-column:1/-1">
+        <span class="ill">${ILL.qidiruv}</span>
+        <h3>${LANG === 'ru' ? 'Пока нет номера с ' : ''}${esc(q)}${LANG === 'ru' ? '' : ' bilan raqam hozircha yo‘q'}</h3>
+        <p>${LANG === 'ru'
+            ? 'Мы можем подобрать такой номер под заказ у оператора.'
+            : "Bunday raqamni operatordan maxsus buyurtma bilan topib berishimiz mumkin."}</p>
+        <button class="btn" data-sheet="custom">${esc(t('Maxsus buyurtma'))}</button>
+      </div>`;
+    if(more) more.style.display = 'none';
+    return;
+  }
+
+  if(info) info.innerHTML = `<div class="av-sarl">
+      <span>${LANG === 'ru' ? 'Подходящие номера' : 'Mos raqamlar'}</span>${qHtml}
+      ${AV_SERVER_BAND ? `<i class="av-izl">${LANG === 'ru' ? 'ищем ещё…' : 'yana qidirilmoqda…'}</i>` : ''}
+    </div>`;
+
+  const kesim = list.slice(0, AV_SHOWN);
+  const imzo = [q, AV_R, list.length, LANG].join('|');
+  if(box.dataset.sig === imzo && box.children.length && kesim.length > box.children.length){
+    const vaqt = document.createElement('div');
+    vaqt.innerHTML = kesim.slice(box.children.length).map(avtoKarta).join('');
+    while(vaqt.firstElementChild) box.appendChild(vaqt.firstElementChild);
+  }else{
+    box.dataset.sig = imzo;
+    box.innerHTML = kesim.map(avtoKarta).join('');
+  }
+  if(more){
+    const qoldi = list.length > AV_SHOWN;
+    more.style.display = qoldi ? '' : 'none';
+    if(qoldi) more.textContent = t("Yana ko'rsatish");
+  }
+}
+
+/* Yozish — 120 ms jim turgandan keyin qidiradi (har harfda emas) */
+function avtoYozildi(){
+  const reg = $('#avReg'), raq = $('#avRaqam');
+  if(reg){ const v = reg.value.replace(/\D/g, '').slice(0, 2); if(reg.value !== v) reg.value = v; }
+  if(raq){ const v = raq.value.replace(/\D/g, '').slice(0, 4); if(raq.value !== v) raq.value = v; }
+  /* Hudud kodi 2 xona bo'ldi — darhol asosiy raqamga o'tamiz */
+  if(reg && document.activeElement === reg && reg.value.length === 2 && raq && !raq.value) raq.focus();
+  const pl = $('#avPlate'); if(pl) pl.classList.toggle('toldi', !!(raq && raq.value));
+  clearTimeout(AV_TM);
+  AV_TM = setTimeout(() => {
+    const v = avtoQiymat();
+    if(v.q !== AV_Q){ AV_SERVER = {}; AV_SERVER_KALIT = ''; AV_SERVER_BAND = false; }
+    AV_Q = v.q; AV_R = v.r; AV_SHOWN = PAGE_SIZE;
+    renderAvto();
+    avtoServerdan();
+  }, 120);
+}
+document.addEventListener('input', (e) => {
+  if(e.target && (e.target.id === 'avRaqam' || e.target.id === 'avReg')) avtoYozildi();
+});
+document.addEventListener('click', (e) => {
+  const mi = e.target.closest('[data-avmisol]');
+  if(mi){
+    const r = $('#avRaqam');
+    if(r){ r.value = mi.dataset.avmisol; r.focus(); }
+    avtoYozildi();
+    return;
+  }
+  if(e.target.closest('#avMore')){ AV_SHOWN += PAGE_SIZE; renderAvto(); return; }
+  if(e.target.closest('#avTozala')){
+    ['#avRaqam', '#avReg'].forEach(s => { const el = $(s); if(el) el.value = ''; });
+    avtoYozildi();
+    const r = $('#avRaqam'); if(r) r.focus();
+  }
+});
+
+/* "Misol" tugmalari — bazada HAQIQATAN mavjud uchliklardan
+   (mijoz bosadi va darhol natija ko'radi, bo'sh sahifa emas). */
+function avtoMisollar(){
+  const box = $('#avMisol');
+  if(!box) return;
+  const sanoq = {};
+  NUMBERS.forEach(n => {
+    if(n.reserved) return;
+    const d = avD9(n);
+    if(d.length === 9){ const u = d.slice(6); sanoq[u] = (sanoq[u] || 0) + 1; }
+  });
+  /* chiroyliroq ko'rinadiganlar oldin: 777, 001, 555 … */
+  const chiroy = (u) => (u[0] === u[1] && u[1] === u[2] ? 3 : 0) + (/^00/.test(u) ? 2 : 0) + (u[0] === u[2] ? 1 : 0);
+  const tanlov = Object.keys(sanoq).sort((a, b) => (chiroy(b) - chiroy(a)) || (sanoq[b] - sanoq[a])).slice(0, 5);
+  const imzo = tanlov.join(',') + LANG;
+  if(box.dataset.sig === imzo) return;
+  box.dataset.sig = imzo;
+  box.innerHTML = tanlov.length
+    ? `<span class="av-misol-l">${LANG === 'ru' ? 'Например:' : 'Masalan:'}</span>` +
+      tanlov.map(u => `<button type="button" class="chip" data-avmisol="${u}">${u}</button>`).join('')
+    : '';
+}
+
+/* Sahifa ochilganda */
+function avtoOch(){
+  avtoMisollar();
+  const v = avtoQiymat(); AV_Q = v.q; AV_R = v.r;
+  renderAvto();
+  /* Telefonda klaviatura darhol chiqsin — mijoz to'g'ridan-to'g'ri yozadi */
+  const r = $('#avRaqam');
+  if(r && !r.value) setTimeout(() => { try{ r.focus({ preventScroll: true }); }catch(e){ r.focus(); } }, 260);
+}
+
+/* ---------- BOSH SAHIFA KARTOCHKASI: jonli namuna ----------
+   Bazadagi HAQIQIY raqamlardan namuna olinadi: "01 A 782 BC" ->
+   "90 500 07 82". Har 3.4 soniyada boshqasiga almashadi. Harakat
+   kamaytirilgan qurilmada (reduced-motion) almashmaydi. */
+const AV_HUDUD = ['01','10','20','25','30','40','50','60','70','75','80','85','90','95'];
+const AV_HARF = 'ABDEFHKLMNOPQRSTUVXYZ';
+let AVK_ROYXAT = [], AVK_I = 0, AVK_TM = 0;
+function avtoKirishYangila(){
+  const el = $('#avkTel'); if(!el) return;
+  if(!AVK_ROYXAT.length){
+    const bor = NUMBERS.filter(n => !n.reserved && avD9(n).length === 9);
+    AVK_ROYXAT = shuffled(bor).slice(0, 6);
+  }
+  if(!AVK_ROYXAT.length) return;
+  const n = AVK_ROYXAT[AVK_I % AVK_ROYXAT.length]; AVK_I++;
+  const d9 = avD9(n), u = d9.slice(6);
+  const harf = (k) => AV_HARF[(parseInt(d9.slice(k, k + 2), 10) || 0) % AV_HARF.length];
+  const hudud = AV_HUDUD[(parseInt(d9.slice(2, 4), 10) || 0) % AV_HUDUD.length];
+  const m = { joylar: [6], uz: 3, rj: -1 };
+  const ish = () => {
+    const a = $('#avkReg'), b = $('#avkPlate');
+    if(a) a.textContent = hudud;
+    if(b) b.innerHTML = `${harf(2)} <b>${u}</b> ${harf(4)}${harf(6)}`;
+    el.innerHTML = avtoBelgila(d9, m);
+  };
+  const k = $('#avkNamuna');
+  if(k && !document.documentElement.classList.contains('low')){
+    k.classList.add('almash');
+    setTimeout(() => { ish(); k.classList.remove('almash'); }, 260);
+  }else ish();
+}
+function avtoKirishBoshla(){
+  clearTimeout(AVK_TM);
+  if(!$('#avkTel')) return;
+  avtoKirishYangila();
+  let kam = false;
+  try{ kam = window.matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){}
+  if(kam) return;
+  const aylan = () => {
+    AVK_TM = setTimeout(() => {
+      if(currentRoute === 'home' && !document.hidden) avtoKirishYangila();
+      aylan();
+    }, 3400);
+  };
+  aylan();
 }
 
 function renderFavorites(){
@@ -3729,6 +4421,10 @@ let CURRENT = null;
 const findItem = (id) =>
   NUMBERS.find(n => n.id === id) ||
   LIVE_RESULTS.find(n => n.id === id) ||
+  /* V212: serverdan topilgan raqamlar (katta katalogda) — katalog
+     qidiruvi va "Avto raqamga mos" bo'limi */
+  (typeof SERVER_TOPILDI !== 'undefined' ? SERVER_TOPILDI.find(n => n.id === id) : null) ||
+  (typeof AV_SERVER !== 'undefined' ? AV_SERVER[id] : null) ||
   /* Kun tavsiyasidagi jonli raqam — faqat shu ro'yxatda bo'ladi */
   (typeof DAY_OBJS !== 'undefined' ? DAY_OBJS[id] : null) ||
   /* Story ichidagi savdo bloki raqami (admin kiritgan) */
@@ -3869,7 +4565,7 @@ function ikkinchiQism(){
   if(IKKINCHI_QISM) return IKKINCHI_QISM;
   IKKINCHI_QISM = new Promise((bajarildi, xato)=>{
     const s = document.createElement('script');
-    s.src = '/assets/app2.js?v=206';   /* V202: sw.js dagi V bilan BIR XIL bo'lishi SHART — aks holda oflayn rejimda bu fayl umuman yuklanmaydi */
+    s.src = '/assets/app2.js?v=212';   /* V202: sw.js dagi V bilan BIR XIL bo'lishi SHART — aks holda oflayn rejimda bu fayl umuman yuklanmaydi */
     s.async = true;
     s.onload = ()=> bajarildi(true);
     s.onerror = ()=>{ IKKINCHI_QISM = null; xato(new Error('app2 yuklanmadi')); };
@@ -4474,9 +5170,6 @@ document.addEventListener('click', (e)=>{
   if(nx){
     const [a,b] = String(nx.dataset.narx).split(':').map(Number);
     catNarxMin = a || 0; catNarxMax = b || 0;
-    const mi = $('#nfMin'), ma = $('#nfMax');
-    if(mi) mi.value = mlnMatn(catNarxMin);
-    if(ma) ma.value = mlnMatn(catNarxMax);
     narxHolatiYangila();
     return;
   }
@@ -4500,13 +5193,24 @@ document.addEventListener('click', (e)=>{
 
   if(e.target.closest('#geoBtn')){ useMyLocation(); return; }
 
+  /* V211 — BUYURTMA DARHOL YOZILADI (mijoz: "buyurtma bossa srazi
+     buyurtma berilmayapti, barcha raqamlarda").
+     ------------------------------------------------------------------
+     SABAB. Bu tugma ilgari buyurtmani YOZMASDAN avval SMS kod yuborardi
+     va mijozni "SMS tasdiq" oynasiga o'tkazardi. Buyurtma faqat kod
+     kiritilgandan keyin yozilardi. SMS xizmati ishlamagan paytda bu
+     sezilmasdi (xato bo'lsa buyurtma darhol yozilardi), lekin SMS
+     javob bera boshlagach — kod kelmasa yoki mijoz kiritmasa, buyurtma
+     UMUMAN yozilmay qolardi. Sinovda aniq qayta chiqdi: server so'rovi
+     bitta ham ketmagan.
+     ENDI: bosilishi bilan buyurtma serverga yoziladi va mijoz darhol
+     "Buyurtma qabul qilindi" ni ko'radi. Telefon raqami baribir
+     menejer qo'ng'irog'i bilan tasdiqlanadi. SMS bosqichining kodi
+     (sendSms/verifySms) joyida qoldi — kerak bo'lsa qaytarish oson. */
   if(e.target.closest('#ordSubmit')){
-    (async ()=>{
-      const btn = $('#ordSubmit'); btn.disabled = true; btn.textContent = t('Yuborilmoqda…');
-      const r = await sendSms();
-      if(r.ok){ ORD.step = 4; renderOrder(); }
-      else await submitOrder(false);   /* SMS ishlamasa ham buyurtma to'xtamaydi */
-    })();
+    const btn = $('#ordSubmit');
+    if(btn && btn.disabled) return;            /* ikki marta bosilsa — ikkinchisi e'tiborsiz */
+    submitOrder(false);
     return;
   }
   if(e.target.closest('#smsVerify')){ verifySms(); return; }
@@ -4570,7 +5274,7 @@ document.addEventListener('click', (e)=>{
     LIVE_RESULTS = []; COMMITTED = null; catOp = ''; catOnlyInstallment = false;
     catSort = 'default'; catShown = PAGE_SIZE;
     catNaqsh = ''; catNarxMin = 0; catNarxMax = 0; catNaqshTur = '';
-    reshuffle(); renderCatalog(); closeSheet('shGen');
+    reshuffle(); renderCatalog(); narxChipYangila(); narxSliderSinxron(); closeSheet('shGen');
     /* Xabar YO'Q — ro'yxatning o'zi yangilanib ko'rinadi. */
     return;
   }
@@ -4621,11 +5325,12 @@ function naqshBolimiHtml(){
   catNaqshTur = '';
   const hammasi = catalogItems().length;
 
-  const tugma = [`<button class="chip${!eski ? ' on' : ''}" data-naqshtur="">${t('Hammasi')} <i class="nfn">${hammasi}</i></button>`];
+  /* V209: sanoq ko'rsatilmaydi — mijoz so'rovi */
+  const tugma = [`<button class="chip${!eski ? ' on' : ''}" data-naqshtur="">${t('Hammasi')}</button>`];
   NAQSH_TURLAR.forEach(([k, nom])=>{
     const n = sanoq(k);
     if(!n) return;
-    tugma.push(`<button class="chip${eski === k ? ' on' : ''}" data-naqshtur="${k}">${esc(t(nom))} <i class="nfn">${n}</i></button>`);
+    tugma.push(`<button class="chip${eski === k ? ' on' : ''}" data-naqshtur="${k}">${esc(t(nom))}</button>`);
   });
   catNaqshTur = eski;
 
@@ -4636,36 +5341,81 @@ function naqshBolimiHtml(){
   </div>`;
 }
 
+/* ==================================================================
+   YON PANELDAGI NARX FILTRI (V208)
+   ------------------------------------------------------------------
+   MIJOZ SO'ROVI: "narx bo'yicha filtr qo'y, zamonaviy".
+
+   Narx filtri ALLAQACHON bor edi (`narxBolimiHtml`), lekin u faqat
+   telefondagi filtr oynasida chiqardi — kompyuterda yon panelda
+   "Saralash" dan boshqa hech narsa yo'q edi.
+
+   Shuning uchun YANGI mantiq yozilmadi: o'sha bo'lim yon panelga
+   ham qo'yiladi. Yagona nozik joy — ID'lar takrorlanmasligi:
+   nusxadagi `nfLo` -> `dnfLo` deb o'zgartiriladi.
+
+   QAYTA CHIZISH QOIDASI: mijoz maydonga yozayotgan paytda blok
+   qayta qurilsa, yozuv yo'qoladi. Shuning uchun u FAQAT boshqa
+   filtr (operator, naqsh, toifa) o'zgarganda va maydon fokusda
+   bo'lmaganda qayta quriladi; qolgan paytda esa faqat tugmalarning
+   holati va sanoq yangilanadi.
+   ================================================================== */
+let dnfImzo = '';
+function deskNarxYangila(){
+  const box = $('#deskNarx');
+  if(!box) return;
+  const faol = document.activeElement && /^dnf(Lo|Hi)$/.test(document.activeElement.id || '');
+  const imzo = [catOp, catNaqsh, catToifa, catYangi ? 1 : 0,
+                catOnlyInstallment ? 1 : 0, catNaqshTur, NUMBERS.length].join('|');
+  if(!box.firstElementChild || (imzo !== dnfImzo && !faol)){
+    dnfImzo = imzo;
+    box.innerHTML = narxBolimiHtml().replace(/id="nf/g, 'id="dnf');
+    narxKorsat('dnf');
+  }else if(!faol){
+    narxChipYangila();
+    narxKorsat('dnf');
+  }
+}
+
 /* Narx bo'limi HTML — faqat ICHIDA RAQAM BOR oraliqlar ko'rsatiladi,
    bo'sh tugmani bosib "0 ta raqam" ni ko'rish mijoz uchun foyda emas. */
 function narxBolimiHtml(){
   const eskiMin = catNarxMin, eskiMax = catNarxMax;
   const sanoq = (lo, hi) => { catNarxMin = lo; catNarxMax = hi; const n = catalogItems().length; return n; };
 
+  /* V209: SANOQ KO'RSATILMAYDI (mijoz so'rovi). Sanoq faqat ichki
+     tekshiruv uchun qoladi — bo'sh oraliq tugmasi chiqmasligi kerak. */
   const tugmalar = [];
   catNarxMin = 0; catNarxMax = 0;
-  const hammasi = catalogItems().length;
-  tugmalar.push(`<button class="chip${!eskiMin && !eskiMax ? ' on' : ''}" data-narx="0:0">${t('Hammasi')} <i class="nfn">${hammasi}</i></button>`);
+  tugmalar.push(`<button class="chip${!eskiMin && !eskiMax ? ' on' : ''}" data-narx="0:0">${t('Hammasi')}</button>`);
   NARX_TAYYOR.forEach(o => {
     const n = sanoq(o[0], o[1]);
     if(!n) return;                                   /* bo'sh oraliq ko'rsatilmaydi */
     const tanlangan = (eskiMin === o[0] && eskiMax === o[1]);
-    tugmalar.push(`<button class="chip${tanlangan ? ' on' : ''}" data-narx="${o[0]}:${o[1]}">${esc(t(o[2]))} <i class="nfn">${n}</i></button>`);
+    tugmalar.push(`<button class="chip${tanlangan ? ' on' : ''}" data-narx="${o[0]}:${o[1]}">${esc(t(o[2]))}</button>`);
   });
 
-  /* dollarli raqamlar borligini aytamiz — ro'yxat nega qisqarganini bilsin */
   catNarxMin = 0; catNarxMax = 0;
   const usd = catalogItems().filter(isUsd).length;
   catNarxMin = eskiMin; catNarxMax = eskiMax;
 
+  const d = narxDomen();
+  const a = catNarxMin ? catNarxMin / 1e6 : d.lo;
+  const b = catNarxMax ? catNarxMax / 1e6 : d.hi;
+
   return `<div class="nf" id="nfNarx">
-    <div class="nf-top"><b>${t("Narx oralig'i")}</b><span class="nf-cnt" id="nfCount">${catalogItems().length} ${t('ta')}</span></div>
-    <div class="nf-chips">${tugmalar.join('')}</div>
-    <div class="nf-in">
-      <label><input id="nfMin" type="text" inputmode="decimal" autocomplete="off" placeholder="${t('dan')}" value="${mlnMatn(catNarxMin)}"><span>${t('mln')}</span></label>
-      <label><input id="nfMax" type="text" inputmode="decimal" autocomplete="off" placeholder="${t('gacha')}" value="${mlnMatn(catNarxMax)}"><span>${t('mln')}</span></label>
+    <div class="nf-top"><b>${t("Narx oralig'i")}</b></div>
+    <div class="nf-rng">
+      <div class="nfr-val"><span id="nfValLo">${mlnYoz(a)}</span><i class="nfr-dash"></i><span id="nfValHi">${mlnYoz(b)}${b >= d.hi ? '+' : ''}</span></div>
+      <div class="nfr-bar">
+        <div class="nfr-track"></div>
+        <div class="nfr-fill" id="nfFill"></div>
+        <input class="nfr-s nfr-lo" id="nfLo" type="range" min="${d.lo}" max="${d.hi}" step="${d.qadam}" value="${a}" aria-label="${t('dan')}">
+        <input class="nfr-s nfr-hi" id="nfHi" type="range" min="${d.lo}" max="${d.hi}" step="${d.qadam}" value="${b}" aria-label="${t('gacha')}">
+      </div>
     </div>
-    ${usd ? `<div class="nf-note">${t("Dollarda narxlangan raqamlar bu filtrda ko'rinmaydi")}: ${usd}</div>` : ''}
+    <div class="nf-chips">${tugmalar.join('')}</div>
+    ${usd ? `<div class="nf-note">${t("Dollarda narxlangan raqamlar bu filtrda ko'rinmaydi")}</div>` : ''}
   </div>`;
 }
 
@@ -4673,13 +5423,11 @@ function narxBolimiHtml(){
    maydondan fokus uchib ketadi va klaviatura yopiladi. Faqat
    tugmalarning holati va sanoq yangilanadi. */
 function narxHolatiYangila(){
-  const box = $('#genBody'); if(!box) return;
-  const kalit = catNarxMin + ':' + catNarxMax;
-  box.querySelectorAll('[data-narx]').forEach(b =>
-    b.classList.toggle('on', b.dataset.narx === (narxFiltrBor() ? kalit : '0:0')));
-  const c = $('#nfCount'); if(c) c.textContent = catalogItems().length + ' ' + t('ta');
+  narxChipYangila();
+  narxSliderSinxron();
   catShown = PAGE_SIZE; renderCatalog();
 }
+
 
 /* ==================================================================
    ULASHISH TANLOVI  (V158)
@@ -4720,19 +5468,7 @@ function openFilter(){
     </button>`).join('')}</div>
     <button class="btn ghost" data-clearall style="margin-top:14px">${t('Hammasini tozalash')}</button>
     <div style="height:6px"></div>`;
-  /* "dan"/"gacha" maydonlari: yozilgan zahoti emas, 350 ms jim
-     turgandan keyin qo'llanadi — har bosilgan raqamda ro'yxatni
-     qayta chizish sekinlik beradi. */
-  let nfTimer = 0;
-  const nfOqi = ()=>{
-    clearTimeout(nfTimer);
-    nfTimer = setTimeout(()=>{
-      let a = mlnSon($('#nfMin') && $('#nfMin').value), b = mlnSon($('#nfMax') && $('#nfMax').value);
-      if(a && b && a > b){ const x = a; a = b; b = x; }   /* teskari kiritilsa almashtiramiz */
-      catNarxMin = a; catNarxMax = b; narxHolatiYangila();
-    }, 350);
-  };
-  ['#nfMin','#nfMax'].forEach(sel => { const el = $(sel); if(el) el.addEventListener('input', nfOqi); });
+  narxKorsat('nf');
   openSheet('shGen');
 }
 
@@ -5213,6 +5949,13 @@ function seoToifaniOch(){
   const t = window.__SEO_TOIFA;
   if(!t || typeof t !== 'object') return;
   window.__SEO_TOIFA = null;
+  /* V210: /aksiya sahifasidan kelgan bo'lsa — Aksiya bo'limi ochiladi */
+  if(t.aksiya){
+    if(!location.hash || location.hash === '#/') location.hash = '#/aksiya';
+    const el0 = document.getElementById('seoToifa');
+    if(el0) el0.remove();
+    return;
+  }
   if(t.op)    catOp = t.op;
   if(t.naqsh) catNaqsh = t.naqsh;
   if(t.ins)   catOnlyInstallment = true;

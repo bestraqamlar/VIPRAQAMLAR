@@ -2076,3 +2076,494 @@ html[data-theme="dark"]{
 html[data-theme="dark"] .numcard{
   background-color:#182B50 !important;
 }
+
+/* ==================================================================
+   23. KATALOG KENG EKRANDA — YONIDAGI BO'SH JOY YO'QOLDI (V207)
+   ------------------------------------------------------------------
+   MIJOZ SO'ROVI: "yonida bo'sh joy ko'p, 3 qator qil va bo'sh joy
+   qolmasin, avtomatik kengayadigan bo'lsin".
+
+   O'LCHOV (nima bo'layotgani):
+       1280px -> 3 ustun, o'ngda  52px bo'sh
+       1440px -> 3 ustun, o'ngda 132px bo'sh
+       1680px -> 2 ustun, o'ngda 252px bo'sh
+       1920px -> 2 ustun, o'ngda 372px bo'sh   <- mijoz ko'rgani
+       2560px -> 2 ustun, o'ngda 692px bo'sh
+
+   IKKITA SABAB:
+     1. `.wrap` ning eni 1240px da qotib qolgan — ekran kengaysa ham
+        mazmun kengaymasdi;
+     2. kartochka ustunining eng kichik eni 248px, lekin maydon
+        752px bo'lgani uchun ikkitadan ortig'i sig'masdi.
+
+   YECHIM: keng ekranda idish ham kengayadi (eng ko'pi 1720px —
+   undan kengi o'qishga noqulay), ustun eni esa ekranga qarab o'sadi.
+   Natijada bo'sh joy qolmaydi va ustun soni o'zi ko'payadi.
+   ================================================================== */
+@media (min-width:1400px){
+  .wrap{ max-width:min(1900px, 92vw) !important; }
+  /* Yuqoridagi sarlavha ham xuddi shu kenglikda bo'lsin, aks holda
+     menyu mazmundan torroq qolib, qatorlar bir-biriga tushmaydi. */
+  .dh-in{ max-width:min(1900px, 92vw) !important; }
+  /* Ustunning eng kichik eni 268px — shu sabab 1440px li ekranda ham
+     UCHTA ustun qoladi (300px qilganda ikkitaga tushib ketdi, buni
+     o'lchov ko'rsatdi). Ekran kengaygan sayin ustun ham kengayadi. */
+  #catList{
+    grid-template-columns:repeat(auto-fill, minmax(clamp(268px, 17vw, 400px), 1fr)) !important;
+  }
+}
+
+/* ==================================================================
+   23. KENG EKRANDA BO'SH JOY QOLMASIN (V207)
+   ------------------------------------------------------------------
+   MIJOZ SO'ROVI: "yonida bo'sh joy ko'p, 3 qator qil va bo'sh joy
+   qolmasin, avtomatik kengayadigan bo'lsin".
+
+   O'LCHANDI (1920px ekran):
+     * idish (`.wrap`) 92vw — o'ngda ~109px quruq joy qolardi;
+     * ustunning eng kichik eni `clamp(268px, 17vw, 400px)` —
+       17vw = 326px, shuning uchun ustun soni 3 da qotib qolib,
+       kartochkalar 417px gacha cho'zilardi.
+
+   TUZATISH:
+     * idish 96vw ga kengaydi (eng ko'pi 2200px);
+     * ustunning eng kichik eni 13.5vw ga tushdi, eng kattasi 320px.
+   NATIJA (o'lchov bilan): 1280px -> 3 ustun, 1680px -> 4,
+   2560px -> 5. Ustun soni ekranga qarab O'ZI ko'payadi, kartochka
+   esa haddan tashqari cho'zilmaydi.
+   ================================================================== */
+@media (min-width:1400px){
+  .wrap{ max-width:min(2200px, 96vw) !important; }
+  .dh-in{ max-width:min(2200px, 96vw) !important; }
+}
+/* USTUN SONI (V208 da aniqlandi): mijoz "ko'payib ketavermasin,
+   razmeri kattalashsa ham bo'ladi" dedi. Shuning uchun `auto-fill`
+   olib tashlandi — ustun soni endi ANIQ:
+       1100-2099px -> 3 ta  (ekran kengaygani sayin kartochka kengayadi)
+       2100px dan  -> 4 ta  (undan kengida kartochka 520px ga yetib,
+                             ortiqcha cho'zilib ketmaydi) */
+@media (min-width:1100px) and (max-width:2099px){
+  #catList{ grid-template-columns:repeat(3, minmax(0,1fr)) !important; }
+}
+@media (min-width:2100px){
+  #catList{ grid-template-columns:repeat(4, minmax(0,1fr)) !important; }
+}
+
+
+/* ------------------------------------------------------------------
+   YON PANELDAGI NARX FILTRI — ko'rinishi (V208)
+   `.nf` uslublari filtr oynasidan keladi; bu yerda faqat yon panelga
+   moslash: kengligi tor, shuning uchun chiplar ikki ustunda.
+   ------------------------------------------------------------------ */
+#deskNarx .nf{ padding:0 !important; background:none !important; border:0 !important; box-shadow:none !important; }
+#deskNarx .nf-top{ display:flex; align-items:center; justify-content:space-between; margin-bottom:9px; }
+#deskNarx .nf-top b{ font-size:12.5px; font-weight:750; letter-spacing:-.01em; }
+#deskNarx .nf-cnt{ font-size:11px; color:var(--muted); font-variant-numeric:tabular-nums; }
+#deskNarx .nf-chips{
+  display:grid !important; grid-template-columns:repeat(2, minmax(0,1fr));
+  gap:7px !important; margin-bottom:10px;
+}
+#deskNarx .nf-chips .chip{
+  width:100%; justify-content:space-between; gap:6px;
+  height:38px; padding:0 11px; font-size:12.5px; border-radius:11px;
+}
+#deskNarx .nf-chips .chip .nfn{
+  font-style:normal; font-size:10.5px; font-weight:700; opacity:.7;
+  font-variant-numeric:tabular-nums;
+}
+#deskNarx .nf-in{ display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+#deskNarx .nf-in label{
+  display:flex; align-items:center; gap:6px;
+  background:var(--card-2); border:1px solid var(--line);
+  border-radius:11px; padding:0 10px; height:40px;
+}
+#deskNarx .nf-in input{
+  width:100%; min-width:0; background:none; border:0; outline:none;
+  color:var(--ink); font-size:13.5px; font-weight:700;
+  font-variant-numeric:tabular-nums;
+}
+#deskNarx .nf-in label span{ font-size:10.5px; color:var(--muted); font-weight:700; }
+#deskNarx .nf-in label:focus-within{
+  border-color:var(--blue) !important;
+  box-shadow:0 0 0 3px var(--blue-tint);
+}
+#deskNarx .nf-note{ margin-top:9px; font-size:10.5px; line-height:1.45; color:var(--muted); }
+
+/* ==================================================================
+   24. NARX SLAYDERI  (V209)
+   ------------------------------------------------------------------
+   MIJOZ: "nechta borligi ko'rsatilmasin, qo'l bilan suradigan
+   filtr kerak".
+
+   Ikki <input type=range> ustma-ust turadi. Ularning o'z yo'lagi
+   o'chirilgan (`appearance:none`, fon shaffof) — ko'rinadigan
+   yo'lak va to'ldirilgan qism alohida div. Shuning uchun
+   `pointer-events` faqat TUTQICHDA yoqilgan: aks holda ustki
+   slayder pastkisini butunlay to'sib qo'yadi.
+   ================================================================== */
+.nf-rng{ margin:2px 0 14px; }
+.nfr-val{
+  display:flex; align-items:center; gap:8px;
+  font-size:12.5px; font-weight:750; letter-spacing:-.01em;
+  font-variant-numeric:tabular-nums; margin-bottom:12px;
+}
+.nfr-val .nfr-dash{ flex:1 1 auto; height:1px; background:var(--line); opacity:.6; }
+.nfr-bar{ position:relative; height:22px; }
+.nfr-track, .nfr-fill{
+  position:absolute; top:50%; transform:translateY(-50%);
+  height:4px; border-radius:99px; pointer-events:none;
+}
+.nfr-track{ left:0; right:0; background:color-mix(in srgb, var(--line) 85%, transparent); }
+.nfr-fill{
+  background:linear-gradient(90deg, var(--blue, #3D7BFF), color-mix(in srgb, var(--blue, #3D7BFF) 70%, #8FB4FF));
+  box-shadow:0 0 10px color-mix(in srgb, var(--blue, #3D7BFF) 45%, transparent);
+}
+.nfr-s{
+  position:absolute; left:0; top:0; width:100%; height:22px; margin:0;
+  background:none; -webkit-appearance:none; appearance:none;
+  pointer-events:none;              /* yo'lak emas — faqat tutqich bosiladi */
+}
+.nfr-s:focus{ outline:none; }
+.nfr-s::-webkit-slider-runnable-track{ height:22px; background:none; border:0; }
+.nfr-s::-moz-range-track{ height:22px; background:none; border:0; }
+.nfr-s::-webkit-slider-thumb{
+  -webkit-appearance:none; appearance:none;
+  width:18px; height:18px; border-radius:50%;
+  background:#fff; border:2px solid var(--blue, #3D7BFF);
+  box-shadow:0 2px 8px rgba(0,0,0,.45);
+  cursor:grab; pointer-events:auto;
+  transition:transform .12s ease, box-shadow .12s ease;
+}
+.nfr-s::-moz-range-thumb{
+  width:18px; height:18px; border-radius:50%;
+  background:#fff; border:2px solid var(--blue, #3D7BFF);
+  box-shadow:0 2px 8px rgba(0,0,0,.45);
+  cursor:grab; pointer-events:auto;
+  transition:transform .12s ease, box-shadow .12s ease;
+}
+.nfr-s:active::-webkit-slider-thumb{ transform:scale(1.18); cursor:grabbing; }
+.nfr-s:active::-moz-range-thumb{ transform:scale(1.18); cursor:grabbing; }
+.nfr-s:focus-visible::-webkit-slider-thumb{
+  box-shadow:0 0 0 4px color-mix(in srgb, var(--blue, #3D7BFF) 35%, transparent);
+}
+.nfr-s:focus-visible::-moz-range-thumb{
+  box-shadow:0 0 0 4px color-mix(in srgb, var(--blue, #3D7BFF) 35%, transparent);
+}
+/* barmoq uchun kattaroq tutqich */
+@media (hover:none){
+  .nfr-bar{ height:28px; }
+  .nfr-s{ height:28px; }
+  .nfr-s::-webkit-slider-thumb{ width:24px; height:24px; }
+  .nfr-s::-moz-range-thumb{ width:24px; height:24px; }
+}
+/* yon paneldagi nusxa */
+#deskNarx .nfr-val{ font-size:12px; }
+#deskNarx .nf-chips .chip{ justify-content:center; }
+
+/* ==================================================================
+   25. AKSIYA BO'LIMI  (V210)
+   ------------------------------------------------------------------
+   Arzon raqamlar — 99 000 so'mdan. Bo'lim VIP katalogdan ko'z bilan
+   ajralib tursin, lekin saytning umumiy uslubidan chiqib ketmasin:
+   shuning uchun asosi o'sha to'q ko'k kartochka, urg'u esa ILIQ
+   to'q sariq (aksiya rangi). Kartochkalarning o'zi KATALOGDAGI bilan
+   bir xil — faqat sarlavha va boshqaruv paneli o'ziga xos.
+   ================================================================== */
+:root{
+  --ak:#D9581B; --ak-2:#F08A24; --ak-ink:#9A3A0C;
+  --ak-tint:rgba(240,138,36,.12); --ak-line:rgba(217,88,27,.28);
+}
+html[data-theme="dark"]{
+  --ak:#FF8A3D; --ak-2:#FFB25B; --ak-ink:#FFC58F;
+  --ak-tint:rgba(255,138,61,.14); --ak-line:rgba(255,150,80,.32);
+}
+
+/* ---- Sarlavha banneri ---- */
+.ak-banner{
+  position:relative; overflow:hidden; isolation:isolate;
+  border-radius:22px; padding:20px 20px 18px; margin-bottom:14px;
+  background:
+    radial-gradient(240px 140px at 100% 0%, color-mix(in srgb, var(--ak-2) 34%, transparent), transparent 70%),
+    radial-gradient(200px 120px at 0% 100%, color-mix(in srgb, var(--ak) 20%, transparent), transparent 72%),
+    var(--card);
+  border:1px solid var(--ak-line);
+  box-shadow:var(--sh-1), inset 0 1px 0 var(--nc-edge);
+}
+.ak-banner::after{                /* nozik diagonal chiziqlar — "chegirma" teksturasi */
+  content:""; position:absolute; inset:0; z-index:-1; pointer-events:none; opacity:.5;
+  background:repeating-linear-gradient(135deg, transparent 0 14px, color-mix(in srgb, var(--ak-2) 7%, transparent) 14px 15px);
+  -webkit-mask-image:linear-gradient(100deg, transparent 35%, #000 100%);
+          mask-image:linear-gradient(100deg, transparent 35%, #000 100%);
+}
+.ak-b-teg{
+  display:inline-flex; align-items:center; gap:6px;
+  padding:5px 10px 5px 8px; border-radius:99px;
+  background:linear-gradient(135deg, var(--ak-2), var(--ak));
+  color:#fff; font-size:11px; font-weight:800; letter-spacing:.12em; text-transform:uppercase;
+  box-shadow:0 6px 16px -8px var(--ak);
+}
+.ak-b-narx{ margin-top:12px; display:flex; align-items:baseline; gap:8px; flex-wrap:wrap; min-height:1.1em; }
+.ak-b-narx b{
+  font-size:clamp(30px, 9vw, 44px); font-weight:800; letter-spacing:-.03em; line-height:1;
+  color:var(--ink); font-variant-numeric:tabular-nums;
+}
+.ak-b-narx span{ font-size:15px; font-weight:750; color:var(--ak-ink); }
+.ak-b-narx .ak-ot{ font-size:15px; }
+.ak-b-izoh{ margin-top:6px; font-size:13px; font-weight:600; color:var(--muted); }
+
+/* ---- Qidiruv va saralash ---- */
+.ak-bar{ display:flex; flex-direction:column; gap:10px; margin-bottom:12px; }
+.ak-qidir{
+  display:flex; align-items:center; gap:9px; height:48px; padding:0 8px 0 14px;
+  border-radius:15px; background:var(--card); border:1px solid var(--line-2);
+  color:var(--muted); transition:border-color .15s, box-shadow .15s;
+}
+.ak-qidir:focus-within{ border-color:var(--ak); box-shadow:0 0 0 3px var(--ak-tint); color:var(--ak); }
+.ak-qidir input{
+  flex:1; min-width:0; height:100%; border:0; outline:0; background:none;
+  color:var(--ink); font-size:16px; font-weight:700; letter-spacing:.06em;
+  font-variant-numeric:tabular-nums;
+}
+.ak-qidir input::placeholder{ color:var(--faint); font-weight:600; letter-spacing:0; }
+.ak-tozala{
+  width:32px; height:32px; border-radius:10px; border:0; display:grid; place-items:center;
+  background:var(--card-2); color:var(--text-2); cursor:pointer;
+}
+.ak-sort{ display:flex; gap:7px; overflow-x:auto; scrollbar-width:none; }
+.ak-sort::-webkit-scrollbar{ display:none; }
+.ak-sort .chip{ flex:0 0 auto; }
+.ak-sort .chip.on,
+html[data-theme="dark"] .ak-sort .chip.on{
+  background:linear-gradient(135deg, var(--ak-2), var(--ak)); border-color:transparent; color:#fff;
+}
+/* Tanlangan operator — aksiya rangida (VIP katalogdagi ko'k emas) */
+#akOps .op.on,
+html[data-theme="dark"] #akOps .op.on{
+  background:linear-gradient(135deg, var(--ak-2), var(--ak)); border-color:transparent; color:#fff;
+  box-shadow:0 8px 18px -10px var(--ak);
+}
+#akOps .op.on .av:not(.logo){ background:rgba(255,255,255,.22) !important; }
+/* `hidden` atributi `display:grid` dan ustun tursin */
+.ak-tozala[hidden]{ display:none !important; }
+
+/* ---- Menyu: Aksiya bandi ozgina ajralib tursin ---- */
+#nav a.nav-ak:not(.on){ color:var(--ak); }
+.dh-nav a.dh-ak:not(.on){ color:var(--ak); }
+.dh-nav a.dh-ak.on{ background:var(--ak-tint); color:var(--ak-ink); }
+
+/* ---- Kompyuter ---- */
+@media (min-width:900px){
+  .ak-banner{ padding:30px 34px 28px; border-radius:26px; margin-bottom:20px; }
+  .ak-b-narx b{ font-size:52px; }
+  .ak-b-izoh{ font-size:14.5px; }
+  .ak-bar{ flex-direction:row; align-items:center; gap:14px; }
+  .ak-qidir{ flex:0 1 380px; height:52px; }
+  .ak-sort{ flex:1; justify-content:flex-end; }
+  .ak-sort .chip{ padding:12px 16px; font-size:13.5px; }
+}
+/* Aksiya sahifasida yon panel yo'q — kartochkalar butun kenglikda.
+   Ko'payib ketmasin, kattalashsin (V208 qoidasi): 3 -> 4 -> 5 */
+@media (min-width:1400px){
+  #akList{ grid-template-columns:repeat(4, minmax(0,1fr)) !important; }
+}
+@media (min-width:2100px){
+  #akList{ grid-template-columns:repeat(5, minmax(0,1fr)) !important; }
+}
+
+/* ==================================================================
+   26. AVTO RAQAMGA MOS  (V212)
+   ------------------------------------------------------------------
+   Mashina raqamidagi sonlar qatnashgan telefon raqamlari.
+   Ranglar:  --avm — topilgan sonlar (iliq oltin, ko'z darhol tushadi)
+             --avr — hudud kodi (sovuq ko'k, ikkinchi darajali)
+   Kiritish maydoni O'zbekiston davlat raqami shaklida — mijoz nima
+   yozish kerakligini tushuntirishsiz anglaydi.
+   ================================================================== */
+:root{
+  --avm:#B7791F; --avm-bg:rgba(183,121,31,.14);
+  --avr:#1C6FC2; --avr-bg:rgba(28,111,194,.12);
+  --av-acc:#0E8F86; --av-acc-2:#3CC6B6;
+}
+html[data-theme="dark"]{
+  --avm:#FFC94D; --avm-bg:rgba(255,201,77,.16);
+  --avr:#6CC8FF; --avr-bg:rgba(108,200,255,.14);
+  --av-acc:#2FD3C0; --av-acc-2:#7FF0E2;
+}
+
+/* ---------- Davlat raqami ---------- */
+.plate{
+  --pl-h:56px;
+  position:relative; display:flex; align-items:stretch;
+  height:var(--pl-h); border-radius:9px;
+  background:linear-gradient(180deg,#FFFFFF 0%,#EEF0EC 100%);
+  border:2.5px solid #0D0F12;
+  box-shadow:0 0 0 1.5px rgba(255,255,255,.65) inset, 0 10px 26px -14px rgba(0,0,0,.65);
+  color:#0D0F12;
+  font-family:"Arial Narrow","Roboto Condensed","Barlow Condensed","Helvetica Neue",Arial,sans-serif;
+  font-stretch:condensed; font-weight:800; letter-spacing:.02em;
+}
+.plate .pl-reg{
+  flex:0 0 auto; display:flex; align-items:center; justify-content:center;
+  min-width:calc(var(--pl-h) * .95); padding:0 6px;
+  border-right:2.5px solid #0D0F12; font-size:calc(var(--pl-h) * .56); line-height:1;
+}
+.plate .pl-main{
+  flex:1 1 auto; min-width:0; display:flex; align-items:center; justify-content:center; gap:.32em;
+  padding:0 8px; font-size:calc(var(--pl-h) * .6); line-height:1; white-space:nowrap;
+}
+.plate .pl-uz{
+  flex:0 0 auto; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px;
+  width:calc(var(--pl-h) * .62); padding-right:4px;
+}
+.plate .pl-uz em{ font-style:normal; font-size:calc(var(--pl-h) * .2); color:#0B3D91; letter-spacing:.04em; }
+/* bayroq: ko'k / oq / yashil, oraliqda ingichka qizil chiziq */
+.pl-flag{
+  display:block; width:calc(var(--pl-h) * .42); height:calc(var(--pl-h) * .27); border-radius:2px;
+  background:linear-gradient(180deg,#1EB5E6 0 31%,#CE1126 31% 34%,#FFFFFF 34% 66%,#CE1126 66% 69%,#1EAA39 69% 100%);
+  box-shadow:0 0 0 .5px rgba(0,0,0,.35);
+}
+.plate.sm{ --pl-h:38px; border-width:2px; border-radius:7px; }
+.plate.sm .pl-reg{ border-right-width:2px; }
+.plate.sm .pl-main b{ color:inherit; background:var(--avm-bg); border-radius:4px; padding:0 2px;
+  box-shadow:0 0 0 1.5px color-mix(in srgb, #E6A400 70%, transparent) inset; }
+
+/* Kiritish varianti */
+.plate.lg{ --pl-h:66px; max-width:460px; margin:18px auto 0; transition:box-shadow .2s, transform .2s; }
+.plate.lg:focus-within{
+  box-shadow:0 0 0 1.5px rgba(255,255,255,.65) inset, 0 0 0 4px color-mix(in srgb, var(--av-acc) 45%, transparent),
+             0 16px 34px -14px rgba(0,0,0,.7);
+}
+.plate input{
+  width:100%; min-width:0; height:100%; border:0; outline:0; padding:0; margin:0;
+  background:none; color:#0D0F12; text-align:center;
+  font:inherit; font-size:inherit; letter-spacing:.04em; caret-color:#0D0F12;
+}
+.plate input::placeholder{ color:rgba(13,15,18,.24); }
+.plate .pl-reg input{ width:2.1ch; }
+.plate .pl-main input{ width:3.4ch; flex:0 1 auto; }
+.plate .pl-harf{ color:rgba(13,15,18,.24); user-select:none; }
+.plate.toldi .pl-harf{ color:rgba(13,15,18,.42); }
+.plate .pl-x{
+  /* plastinka burchagida, raqam harflarini to'smaydi */
+  position:absolute; right:-11px; top:-11px; z-index:2;
+  width:28px; height:28px; border-radius:50%; border:2px solid var(--card); display:none; place-items:center;
+  background:#0D0F12; color:#fff; cursor:pointer; box-shadow:0 4px 10px -4px rgba(0,0,0,.6);
+}
+.plate.toldi .pl-x{ display:grid; }
+
+/* ---------- Bosh sahifa kartochkasi ---------- */
+.avto-kirish{
+  position:relative; display:flex; flex-direction:column; gap:16px; overflow:hidden; isolation:isolate;
+  margin-top:18px; padding:18px; border-radius:22px; color:var(--ink); text-decoration:none;
+  background:
+    radial-gradient(260px 160px at 100% 0%, color-mix(in srgb, var(--av-acc) 26%, transparent), transparent 72%),
+    radial-gradient(220px 140px at 0% 100%, color-mix(in srgb, var(--avm) 14%, transparent), transparent 70%),
+    var(--card);
+  border:1px solid color-mix(in srgb, var(--av-acc) 30%, var(--line));
+  box-shadow:var(--sh-1), inset 0 1px 0 var(--nc-edge);
+  transition:transform .18s var(--ez-y), box-shadow .18s;
+}
+.avto-kirish:active{ transform:scale(.985); }
+@media (hover:hover){ .avto-kirish:hover{ transform:translateY(-2px); box-shadow:var(--sh-2), inset 0 1px 0 var(--nc-edge); } }
+/* fara nuri — sekin o'tib turadi */
+.avk-nur, .avh-nur{
+  position:absolute; inset:-40% auto -40% -60%; width:55%; z-index:-1; pointer-events:none;
+  background:linear-gradient(100deg, transparent 0%, color-mix(in srgb, var(--av-acc-2) 16%, transparent) 50%, transparent 100%);
+  transform:skewX(-18deg); animation:avNur 6.5s ease-in-out infinite;
+}
+@keyframes avNur{ 0%,18%{ left:-60%; } 62%,100%{ left:120%; } }
+.avk-teg{
+  display:inline-flex; align-items:center; height:22px; padding:0 9px; border-radius:99px;
+  background:linear-gradient(135deg, var(--av-acc-2), var(--av-acc)); color:#04201D;
+  font-size:10.5px; font-weight:850; letter-spacing:.1em; text-transform:uppercase;
+}
+.avk-matn h3{ margin-top:10px; font-size:19px; line-height:1.22; font-weight:800; letter-spacing:-.015em; }
+.avk-matn p{ margin-top:6px; font-size:12.5px; line-height:1.5; font-weight:600; color:var(--muted); max-width:420px; }
+.avk-cta{
+  margin-top:12px; display:inline-flex; align-items:center; gap:6px; height:36px; padding:0 14px;
+  border-radius:12px; background:var(--av-acc); color:#04201D; font-size:13.5px; font-weight:800;
+}
+html:not([data-theme="dark"]) .avk-cta, html:not([data-theme="dark"]) .avk-teg{ color:#fff; }
+.avk-namuna{
+  display:flex; align-items:center; gap:10px; padding:12px; border-radius:16px;
+  background:color-mix(in srgb, var(--ground) 55%, transparent);
+  border:1px solid var(--line);
+  transition:opacity .26s ease, transform .26s ease;
+}
+.avk-namuna.almash{ opacity:0; transform:translateY(4px); }
+.avk-namuna .plate{ flex:0 0 auto; }
+.avk-ulan{ display:flex; gap:4px; flex:0 0 auto; }
+.avk-ulan i{ width:5px; height:5px; border-radius:50%; background:var(--av-acc); opacity:.25; animation:avUlan 1.4s infinite; }
+.avk-ulan i:nth-child(2){ animation-delay:.18s; } .avk-ulan i:nth-child(3){ animation-delay:.36s; }
+@keyframes avUlan{ 0%,100%{ opacity:.2; transform:scale(.8); } 40%{ opacity:1; transform:scale(1.15); } }
+.avk-tel{ flex:1 1 auto; min-width:0; font-size:19px; font-weight:750; white-space:nowrap; letter-spacing:.01em; }
+@media (max-width:899px){
+  .avk-namuna{ flex-direction:column; gap:7px; padding:14px 12px; }
+  .avk-ulan{ flex-direction:column; gap:3px; }
+  .avk-tel{ flex:0 0 auto; font-size:24px; }
+}
+
+/* ---------- Sahifa ---------- */
+.avto-hero{
+  position:relative; overflow:hidden; isolation:isolate; text-align:center;
+  padding:22px 16px 18px; border-radius:24px; margin-bottom:16px;
+  background:
+    radial-gradient(320px 200px at 50% -10%, color-mix(in srgb, var(--av-acc) 24%, transparent), transparent 72%),
+    var(--card);
+  border:1px solid color-mix(in srgb, var(--av-acc) 26%, var(--line));
+  box-shadow:var(--sh-1), inset 0 1px 0 var(--nc-edge);
+}
+.avh-sarl h2{ font-size:21px; line-height:1.2; font-weight:800; letter-spacing:-.02em; }
+.avh-sarl p{ margin:7px auto 0; max-width:440px; font-size:13px; line-height:1.5; font-weight:600; color:var(--muted); }
+.av-misol{ margin-top:14px; display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:7px; min-height:34px; }
+.av-misol-l{ font-size:12px; font-weight:700; color:var(--muted); }
+.av-misol .chip{ padding:7px 13px; font-size:14px; font-weight:800; letter-spacing:.06em; font-variant-numeric:tabular-nums; }
+
+.av-sarl{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:2px 0 12px; }
+.av-sarl > span{ font-size:12.5px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
+.av-q, .av-qr{ padding:3px 9px; border-radius:8px; font-size:14px; font-weight:800; letter-spacing:.06em; }
+.av-q{ background:var(--avm-bg); color:var(--avm); }
+.av-qr{ background:var(--avr-bg); color:var(--avr); }
+.av-izl{ font-style:normal; font-size:12px; font-weight:650; color:var(--muted); animation:avUlan 1.4s infinite; }
+
+.av-bosh{ display:flex; gap:12px; align-items:flex-start; padding:14px; border-radius:16px; background:var(--card); border:1px dashed var(--line-2); }
+.av-bosh-ic{ flex:0 0 auto; width:40px; height:40px; border-radius:12px; display:grid; place-items:center; background:color-mix(in srgb, var(--av-acc) 16%, transparent); color:var(--av-acc); }
+.av-bosh b{ font-size:14px; font-weight:800; }
+.av-bosh p{ margin-top:3px; font-size:12.5px; line-height:1.5; font-weight:600; color:var(--muted); }
+
+/* Topilgan sonlar — kartochkada ham, namunada ham */
+.av-num b, .avk-tel b{ font-weight:inherit; border-radius:5px; padding:0 1px; }
+b.av-m{
+  color:var(--avm); background:var(--avm-bg);
+  text-shadow:0 0 18px color-mix(in srgb, var(--avm) 45%, transparent);
+  box-shadow:0 -2px 0 color-mix(in srgb, var(--avm) 70%, transparent) inset;
+}
+b.av-r{ color:var(--avr); background:var(--avr-bg); }
+.numcard .av-num{ letter-spacing:.01em; }
+
+.tag.av-teg{ font-weight:800; letter-spacing:.02em; }
+.av-teg-oxir, .av-teg-ikki{ background:var(--avm-bg) !important; color:var(--avm) !important; border-color:transparent !important; }
+.av-teg-hudud{ background:var(--avr-bg) !important; color:var(--avr) !important; border-color:transparent !important; }
+.av-teg-bosh, .av-teg-orta{ background:color-mix(in srgb, var(--av-acc) 14%, transparent) !important; color:var(--av-acc) !important; border-color:transparent !important; }
+
+@media (prefers-reduced-motion:reduce){
+  .avk-nur, .avh-nur, .avk-ulan i, .av-izl{ animation:none !important; }
+  .avk-namuna{ transition:none; }
+}
+html.low .avk-nur, html.low .avh-nur{ display:none; }
+
+/* ---------- Kompyuter ---------- */
+@media (min-width:900px){
+  .avto-kirish{ flex-direction:row; align-items:center; justify-content:space-between; gap:28px; padding:26px 30px; border-radius:26px; margin-top:26px; }
+  .avk-matn h3{ font-size:24px; }
+  .avk-matn p{ font-size:14px; }
+  .avk-namuna{ padding:16px 18px; gap:14px; }
+  .avk-namuna .plate.sm{ --pl-h:46px; }
+  .avk-tel{ font-size:24px; }
+  .avto-hero{ padding:36px 32px 26px; border-radius:28px; margin-bottom:22px; }
+  .avh-sarl h2{ font-size:30px; }
+  .avh-sarl p{ font-size:15px; }
+  .plate.lg{ --pl-h:84px; max-width:560px; }
+}
+@media (min-width:1400px){ #avList{ grid-template-columns:repeat(4, minmax(0,1fr)) !important; } }
+@media (min-width:2100px){ #avList{ grid-template-columns:repeat(5, minmax(0,1fr)) !important; } }

@@ -2289,7 +2289,7 @@ let INS_SHOWN = PAGE_SIZE;
 
 function bolibRoyxat(){
   return NUMBERS
-    .filter(n => !n.reserved && installmentAllowed(n))
+    .filter(n => !n.reserved && installmentAllowed(n) && !(typeof aksiyami === 'function' && aksiyami(n)))
     .sort((a,b) => (a.price || 0) - (b.price || 0));
 }
 
