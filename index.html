@@ -211,8 +211,8 @@ try{
      assets/app.js boshidagi izoh). Yo'l ILDIZDAN boshlanadi —
      `/raqam/...` kabi chuqur manzillarda ham to'g'ri topilsin
      (ilgari shriftlarda aynan shu xato bo'lgan edi). -->
-<link rel="prefetch" as="style" href="/assets/sayt.css?v=206">
-<link rel="preload" as="script" href="/assets/app.js?v=206">
+<link rel="prefetch" as="style" href="/assets/sayt.css?v=212">
+<link rel="preload" as="script" href="/assets/app.js?v=212">
 <!-- V145: `preload` -> `prefetch`.
      `preload` brauzerga "bu fayl SHU SAHIFA uchun darhol kerak" deydi
      va uni birinchi chizish bilan RAQOBATLASHTIRADI. Firebase esa
@@ -832,12 +832,12 @@ html.low .screen.on { animation: auto ease 0s 1 normal none running none; }
      (brauzer uni darhol kerak emas deb biladi), kelgach `onload`
      uni `all` ga o'tkazadi va uslublar qo'llanadi. JS o'chiq
      bo'lsa `noscript` zaxirasi ishlaydi. -->
-<link rel="stylesheet" href="/assets/sayt.css?v=206" media="print" onload="this.media='all';this.onload=null">
+<link rel="stylesheet" href="/assets/sayt.css?v=212" media="print" onload="this.media='all';this.onload=null">
 <!-- V156: rang va zichlik qatlami. sayt.css dan KEYIN yuklanadi —
      u faqat tokenlarni va bir nechta o'lchamni qayta belgilaydi. -->
-<link rel="stylesheet" href="/assets/sayt-dizayn.css?v=206" media="print" onload="this.media='all';this.onload=null">
-<noscript><link rel="stylesheet" href="/assets/sayt-dizayn.css?v=206"></noscript>
-<noscript><link rel="stylesheet" href="/assets/sayt.css?v=206"></noscript>
+<link rel="stylesheet" href="/assets/sayt-dizayn.css?v=212" media="print" onload="this.media='all';this.onload=null">
+<noscript><link rel="stylesheet" href="/assets/sayt-dizayn.css?v=212"></noscript>
+<noscript><link rel="stylesheet" href="/assets/sayt.css?v=212"></noscript>
 </head>
 <body>
 <!-- V159: jonli fon. Ikkita yumshoq dog' juda sekin suriladi.
@@ -864,6 +864,7 @@ html.low .screen.on { animation: auto ease 0s 1 normal none running none; }
     <nav class="dh-nav">
       <a href="#/" data-nav="home" data-t="Bosh sahifa">Bosh sahifa</a>
       <a href="#/katalog" data-nav="catalog" data-t="Katalog">Katalog</a>
+      <a href="#/aksiya" data-nav="aksiya" class="dh-ak" data-t="Aksiya">Aksiya</a>
       <a href="#/sevimlilar" data-nav="fav" data-t="Sevimlilar">Sevimlilar</a>
       <a href="#/profil" data-nav="more" data-t="Profil">Profil</a>
     </nav>
@@ -918,6 +919,30 @@ html.low .screen.on { animation: auto ease 0s 1 normal none running none; }
          (qarang: renderStories()). -->
     <div class="stories on" id="homeStories" aria-label="Toifalar"><span class="story st-sk" aria-hidden="true"><span class="story-ring"><span class="story-in"></span></span><b></b></span><span class="story st-sk" aria-hidden="true"><span class="story-ring"><span class="story-in"></span></span><b></b></span><span class="story st-sk" aria-hidden="true"><span class="story-ring"><span class="story-in"></span></span><b></b></span><span class="story st-sk" aria-hidden="true"><span class="story-ring"><span class="story-in"></span></span><b></b></span><span class="story st-sk" aria-hidden="true"><span class="story-ring"><span class="story-in"></span></span><b></b></span></div>
 
+
+    <!-- ===== AVTO RAQAMGA MOS (V212) =====
+         Mijoz so'rovi: "Avtomobil raqamingizga moslab raqam oling" —
+         bosilsa alohida bo'lim ochiladi. O'ng tomondagi namuna bazadagi
+         HAQIQIY raqamlardan olinadi va almashib turadi (avtoKirishYangila). -->
+    <a class="avto-kirish" href="#/avto" data-go="avto">
+      <span class="avk-nur" aria-hidden="true"></span>
+      <div class="avk-matn">
+        <span class="avk-teg" data-t="Yangi">Yangi</span>
+        <h3 data-t="Avtomobil raqamingizga moslab raqam oling">Avtomobil raqamingizga moslab raqam oling</h3>
+        <p data-t="Mashinangiz raqamini yozing — o'sha sonlar qatnashgan telefon raqamini topamiz">Mashinangiz raqamini yozing — o'sha sonlar qatnashgan telefon raqamini topamiz</p>
+        <span class="avk-cta"><span data-t="Topish">Topish</span>
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></span>
+      </div>
+      <div class="avk-namuna" id="avkNamuna" aria-hidden="true">
+        <div class="plate sm">
+          <span class="pl-reg" id="avkReg">01</span>
+          <span class="pl-main" id="avkPlate">A <b>782</b> BC</span>
+          <span class="pl-uz"><i class="pl-flag"></i><em>UZ</em></span>
+        </div>
+        <span class="avk-ulan"><i></i><i></i><i></i></span>
+        <div class="avk-tel sg" id="avkTel">90 500 0<b class="av-m">7</b> <b class="av-m">82</b></div>
+      </div>
+    </a>
 
     <div class="sect">
       <div class="sect-h"><h2 data-t="Tavsiya etiladi">Tavsiya etiladi</h2></div>
@@ -984,6 +1009,15 @@ html.low .screen.on { animation: auto ease 0s 1 normal none running none; }
           <div class="eyebrow" data-t="Saralash">Saralash</div>
           <div style="margin-top:11px;display:flex;flex-direction:column;gap:7px" id="deskSort"></div>
         </div>
+
+        <!-- NARX FILTRI (V208). Telefonda u filtr oynasida bor edi,
+             kompyuterda esa umuman ko'rinmasdi — mijoz shuni so'radi.
+             Ichidagi tugmalar `[data-narx]` bo'lgani uchun mavjud
+             umumiy ishlov beruvchi ularni o'zi tushunadi. -->
+        <div class="card deskonly" id="deskNarxCard">
+          <div class="eyebrow" data-t="Narx">Narx</div>
+          <div id="deskNarx" style="margin-top:11px"></div>
+        </div>
       </aside>
 
       <div class="catmain">
@@ -993,6 +1027,82 @@ html.low .screen.on { animation: auto ease 0s 1 normal none running none; }
         <button class="btn ghost" id="catMore" style="margin-top:16px;display:none"></button>
       </div>
     </div>
+  </div>
+</section>
+
+<!-- =====================  AVTO RAQAMGA MOS (V212)  =====================
+     Mashina raqamidagi sonlar qatnashgan telefon raqamlarini topadi.
+     Mantiq: assets/app.js -> avtoMos() izohida. -->
+<section class="screen" id="sc-avto" data-route="avto">
+  <header class="apbar">
+    <button class="iconbtn" data-go="home" aria-label="Orqaga">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg>
+    </button>
+    <div style="flex:1;min-width:0"><h1 data-t="Avto raqamga mos">Avto raqamga mos</h1></div>
+  </header>
+  <div class="pad wrap" style="padding-top:14px">
+    <div class="avto-hero">
+      <span class="avh-nur" aria-hidden="true"></span>
+      <div class="avh-sarl">
+        <h2 data-t="Avtomobil raqamingizga mos telefon raqami">Avtomobil raqamingizga mos telefon raqami</h2>
+        <p data-t="Mashinangiz raqamidagi sonlarni yozing — ular qatnashgan telefon raqamlarini darhol topamiz.">Mashinangiz raqamidagi sonlarni yozing — ular qatnashgan telefon raqamlarini darhol topamiz.</p>
+      </div>
+
+      <!-- Davlat raqami ko'rinishidagi kiritish maydoni.
+           Harflar bezak — qidiruv faqat SONLAR bo'yicha. -->
+      <div class="plate lg" id="avPlate">
+        <label class="pl-reg" title="Hudud kodi (ixtiyoriy)">
+          <input id="avReg" type="text" inputmode="numeric" maxlength="2" autocomplete="off" placeholder="01" aria-label="Hudud kodi (ixtiyoriy)">
+        </label>
+        <span class="pl-main">
+          <span class="pl-harf" aria-hidden="true">A</span>
+          <input id="avRaqam" type="text" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="782" aria-label="Avtomobil raqamidagi sonlar">
+          <span class="pl-harf" aria-hidden="true">BC</span>
+        </span>
+        <span class="pl-uz" aria-hidden="true"><i class="pl-flag"></i><em>UZ</em></span>
+        <button type="button" class="pl-x" id="avTozala" aria-label="Tozalash">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+        </button>
+      </div>
+      <!-- "Masalan" tugmalari olib tashlandi (mijoz so'rovi, V212) -->
+    </div>
+
+    <div id="avInfo"></div>
+    <div class="list" id="avList"></div>
+    <button class="btn ghost" id="avMore" style="margin-top:16px;display:none"></button>
+  </div>
+</section>
+
+<!-- =====================  AKSIYA (V210)  =====================
+     Arzon raqamlar — 99 000 so'mdan. Ular VIP katalogga aralashmaydi,
+     faqat shu bo'limda turadi. Qaysi raqam bu yerga tushishi:
+     assets/app.js → aksiyami() izohida. -->
+<section class="screen" id="sc-aksiya" data-route="aksiya">
+  <header class="apbar">
+    <div style="flex:1;min-width:0"><h1 data-t="Aksiya">Aksiya</h1></div>
+  </header>
+  <div class="pad wrap" style="padding-top:14px">
+    <div class="ak-banner" id="akBanner">
+      <span class="ak-b-teg"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2c1 3-3 4-3 8a3 3 0 0 0 6 0c1.5 1 2 3 2 4.5A5.5 5.5 0 0 1 6 14.5C6 9 12 7 12 2z"></path></svg><span data-t="Aksiya">Aksiya</span></span>
+      <div class="ak-b-narx" id="akNarx"></div>
+      <div class="ak-b-izoh" data-t="Hamyonbop narxdagi chiroyli raqamlar">Hamyonbop narxdagi chiroyli raqamlar</div>
+    </div>
+
+    <div class="ak-bar">
+      <label class="ak-qidir">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg>
+        <input id="akQidir" type="text" inputmode="numeric" autocomplete="off" maxlength="9"
+               placeholder="Raqam bo'yicha qidirish" aria-label="Raqam bo'yicha qidirish">
+        <button type="button" class="ak-tozala" id="akTozala" aria-label="Tozalash" hidden>
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+        </button>
+      </label>
+      <div class="ak-sort" id="akSort" role="group" aria-label="Saralash"></div>
+    </div>
+
+    <div class="oprow"><div class="oprow-in" id="akOps"></div></div>
+    <div class="list" id="akList"></div>
+    <button class="btn ghost" id="akMore" style="margin-top:16px;display:none"></button>
   </div>
 </section>
 
@@ -1222,6 +1332,8 @@ html.low .screen.on { animation: auto ease 0s 1 normal none running none; }
     <svg class="ic-o" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"></path><path d="M5.5 10v9.5h13V10"></path></svg><svg class="ic-f" viewBox="0 0 24 24" width="21" height="21" fill="currentColor" stroke="none" aria-hidden="true"><path d="M3.2 10.6 12 3.6l8.8 7v8.5a1.6 1.6 0 0 1-1.6 1.6h-3.6v-5.8H8.4v5.8H4.8a1.6 1.6 0 0 1-1.6-1.6z"></path></svg><span class="lbl" data-t="Bosh sahifa">Bosh sahifa</span></a>
   <a href="#/katalog" data-nav="catalog"><span class="pill"></span>
     <svg class="ic-o" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg><svg class="ic-f" viewBox="0 0 24 24" width="21" height="21" fill="currentColor" stroke="none" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M11 3a8 8 0 1 0 4.72 14.46l3.37 3.37a1.25 1.25 0 0 0 1.77-1.77l-3.37-3.37A8 8 0 0 0 11 3zm0 2.5a5.5 5.5 0 1 1 0 11 5.5 5.5 0 0 1 0-11z"></path></svg><span class="lbl" data-t="Katalog">Katalog</span></a>
+  <a href="#/aksiya" data-nav="aksiya" class="nav-ak"><span class="pill"></span>
+    <svg class="ic-o" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"></path><circle cx="8" cy="8" r="1.6"></circle></svg><svg class="ic-f" viewBox="0 0 24 24" width="21" height="21" fill="currentColor" stroke="none" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M2 3a1 1 0 0 1 1-1h10a1 1 0 0 1 .7.3l7.6 7.6a3 3 0 0 1 0 4.2l-7.2 7.2a3 3 0 0 1-4.2 0L2.3 13.7A1 1 0 0 1 2 13zm6 7a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"></path></svg><span class="lbl" data-t="Aksiya">Aksiya</span></a>
   <a href="#/sevimlilar" data-nav="fav"><span class="pill"></span>
     <svg class="ic-o" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.6-7-9.4A3.9 3.9 0 0 1 12 8a3.9 3.9 0 0 1 7 2.6c0 4.8-7 9.4-7 9.4z"></path></svg><svg class="ic-f" viewBox="0 0 24 24" width="21" height="21" fill="currentColor" stroke="none" aria-hidden="true"><path d="M12 20.3s-7.3-4.8-7.3-9.7A4.1 4.1 0 0 1 12 7.8a4.1 4.1 0 0 1 7.3 2.8c0 4.9-7.3 9.7-7.3 9.7z"></path></svg><span class="lbl" data-t="Sevimli">Sevimli</span></a>
   <a href="#/profil" data-nav="more"><span class="pill"></span>
@@ -1363,7 +1475,7 @@ html.low .screen.on { animation: auto ease 0s 1 normal none running none; }
      izoh). Sabab: uch fayl sekin telefonda 793 ms asosiy oqimni band
      qilardi, holbuki katalog ular bilan emas, `api-index` funksiyasi
      bilan keladi. -->
-<script defer src="/assets/app.js?v=206"></script>
+<script defer src="/assets/app.js?v=212"></script>
 <!-- ==================================================================
      "JONSIZ SAYT" QALQONI (V138)
      ------------------------------------------------------------------
