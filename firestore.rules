@@ -813,6 +813,13 @@ service cloud.firestore {
       allow read: if isAdmin();
       allow write: if false;
     }
+    // V213: "Avto raqamga mos" qidiruvlari (api-track.js yozadi).
+    // Admin panel uni admin-avto.js orqali o'qiydi; bu blok faqat
+    // to'g'ridan-to'g'ri o'qishni ham shu darajada yopiq tutish uchun.
+    match /stats_avto/{id} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
 
     // MUHIM: quyidagi kolleksiyalar faqat Netlify funksiyalari (Telegram
     // botlar, admin AI yordamchisi, admin-manage-admins.js) orqali,

@@ -14,7 +14,8 @@
 //   id | 9ta raqam | operatorIndeksi | narx | eskiNarx | bayroqlar | toifa | qo'shimcha
 //
 //   bayroqlar — bitlar: 1=band, 2=bo'lib to'lash, 4=tanlangan, 8=kun tavsiyasi,
-//               16=Aksiya bo'limiga qo'lda qo'yilgan (V210)
+//               16=Aksiya bo'limiga qo'lda qo'yilgan (V210),
+//               32=faqat "Avto raqamga mos" bo'limida (V213)
 //   toifa     — ro'yxatdagi indeks ('' , premium, gold, vip, silver)
 //   qo'shimcha — faqat KERAK BO'LGANDA to'ldiriladi: m6/m12/m24 (oylik),
 //                d6/d12/d24 (kun tavsiyasi oyligi), c (valyuta),
@@ -36,6 +37,7 @@ function packRow(id, x, opIdx) {
   if (x.featured) flags |= 4;
   if (x.dailyDeal) flags |= 8;
   if (x.aksiya) flags |= 16;              // V210: qo'lda Aksiya bo'limiga qo'yilgan
+  if (x.avto) flags |= 32;                // V213: faqat "Avto raqamga mos" bo'limida
 
   const extra = [];
   const put = (k, v) => { if (v != null && v !== '' && v !== 0 && v !== false) extra.push(k + '=' + ESC(v)); };

@@ -11,8 +11,8 @@
      boshlasin (fayl <body> oxirida turadi, preload bo'lmasa brauzer
      uni faqat o'sha yerga yetganda ko'radi). Firebase serveriga
      ulanish ham oldindan ochiladi — birinchi so'rov tezroq ketadi. -->
-<link rel="preload" as="style" href="assets/panel.css?v=217">
-<link rel="preload" as="script" href="assets/panel.js?v=217">
+<link rel="preload" as="style" href="assets/panel.css?v=224">
+<link rel="preload" as="script" href="assets/panel.js?v=224">
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
 <link rel="dns-prefetch" href="https://www.gstatic.com">
 <!-- KIRISH EKRANINING ZAXIRA USLUBI (shu faylning ICHIDA).
@@ -52,16 +52,16 @@
   .login-pastki{margin-top:18px;padding-top:14px;border-top:1px solid rgba(255,255,255,.1);color:#8A8F99;font-size:11px}
   .login-pastki svg,.login-pastki i{display:none}
 </style>
-<link rel="stylesheet" href="assets/panel.css?v=217">
+<link rel="stylesheet" href="assets/panel.css?v=224">
 <!-- TELEFON KO'RINISHI (V148) — mijoz sayti shablonida.
      `panel.css` dan KEYIN turishi shart: u faqat 899px dan tor
      ekranda ishlaydi va asosiy uslublar ustiga yoziladi.
      Kompyuterda bu fayl bitta ham qoida bermaydi. -->
-<link rel="stylesheet" href="assets/panel-mobil.css?v=217">
+<link rel="stylesheet" href="assets/panel-mobil.css?v=224">
 <!-- YANGI DIZAYN QATLAMI (V151). panel.css VA panel-mobil.css dan
      KEYIN turishi SHART: u ikkisining ko'rinish qoidalarini qayta
      belgilaydi. Tuzilma va funksiya o'zgarmaydi — faqat ko'rinish. -->
-<link rel="stylesheet" href="assets/panel-dizayn.css?v=217">
+<link rel="stylesheet" href="assets/panel-dizayn.css?v=224">
 
 </head>
 <body>
@@ -536,6 +536,13 @@
           <option value="1">Bor (6, 12, 24 oy)</option>
         </select>
       </div>
+      <!-- V224: qayerga joylanadi — "Aksiya katalogi" tanlansa, raqamlar
+           aksiya:true bilan yoziladi va saytda FAQAT Aksiya bo'limida chiqadi -->
+      <div class="bulk-joy faqat-katalog" id="bulkJoy" role="radiogroup" aria-label="Qayerga joylanadi">
+        <button type="button" class="on" data-bulkjoy="katalog">📋 Oddiy katalog</button>
+        <button type="button" data-bulkjoy="aksiya">🏷 Aksiya katalogi</button>
+      </div>
+      <p class="bulk-joy-izoh faqat-katalog" id="bulkJoyIzoh" hidden>🏷 Bu ro'yxatdagi raqamlar saytda <b>faqat «Aksiya» bo'limida</b> ko'rinadi — VIP katalog, bosh sahifa va Mashhurda chiqmaydi.</p>
       <textarea id="bulkText" rows="6" placeholder="998907777777, 1500000&#10;998911234567, 80000, vip&#10;998332121212, 1200, usd"></textarea>
       <button id="bulkPreviewBtn">Tahlil qilish</button>
       <div class="bulk-preview" id="bulkPreview"></div>
@@ -2673,7 +2680,7 @@
 <script defer src="https://www.gstatic.com/firebasejs/10.13.2/firebase-auth-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/10.13.2/firebase-storage-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/10.13.2/firebase-app-check-compat.js"></script>
-<script defer src="assets/hujjat-oqish.js?v=217"></script>
-<script defer src="assets/panel.js?v=217"></script>
+<script defer src="assets/hujjat-oqish.js?v=224"></script>
+<script defer src="assets/panel.js?v=224"></script>
 </body>
 </html>

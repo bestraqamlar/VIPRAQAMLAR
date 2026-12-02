@@ -41,7 +41,7 @@ function openOrder(id){
      faqat yozuv muvaffaqiyatli bo'lgandan keyin (pastda). */
   try{ trackFormaOchildi(item); }catch(e){}
   Object.assign(ORD, { item, step:1, paymentType: ((item.installment && installmentAllowed(item)) || naqdsizmi(item)) ? 'installment' : 'cash',
-    months:6, monthly:0, down:0, location:null, orderId:null, sorovId:null });
+    _ozOldin:null, months:6, monthly:0, down:0, location:null, orderId:null, sorovId:null });
   try{
     ORD.name = localStorage.getItem('vip_name') || '';
     ORD.phoneRaw = localStorage.getItem('vip_phone') || '';
@@ -57,7 +57,178 @@ function recalcMonthly(){
 }
 function finalPrice(){ return Math.max(0, (ORD.item.price||0)); }
 
+/* ==================================================================
+   V218: "TO'LOV USULI" KARTOCHKASI — zamonaviy ko'rinish
+   ------------------------------------------------------------------
+   - To'lov turi: siljuvchi ko'rsatkichli segment (naqdsiz Avto
+     raqamda — bitta "Bo'lib to'lash" lentasi).
+   - Muddat: har katakda oylik summa ham; tanlangan katak yorishadi.
+   - Oylik to'lov: katta raqam, almashganda sanab o'zgaradi, ostida
+     oylar chizig'i (necha oy — shuncha bo'lak).
+   Muddat bosilganda butun oyna qayta chizilmaydi (ozMuddat) — shu
+   sabab animatsiyalar silliq ishlaydi.
+   ================================================================== */
+const OZ_ICO = {
+  cash: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10h18M7 15h3"/></svg>',
+  installment: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h2M12 14h2M16 14h.5M8 17h2"/></svg>'
+};
+function ozTolovKarta(it, months){
+  const naqdsiz = naqdsizmi(it);
+  const ins = ORD.paymentType === 'installment';
+  const oldin = ORD._ozOldin; ORD._ozOldin = ORD.paymentType;
+  const kochdi = oldin && oldin !== ORD.paymentType;
+  const oraliq = months.length ? months[0] + '–' + months[months.length - 1] + ' ' + t('oy') : '';
+  const seg = naqdsiz
+    ? `<div class="oz-lenta"><span class="oz-lenta-ic">${OZ_ICO.installment}</span>
+         <span><b>${t("Bo'lib to'lash")}</b><i>${oraliq} · ${LANG === 'ru' ? 'без первого взноса' : 'oldindan to‘lovsiz'}</i></span>
+         <span class="oz-lenta-ok" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4 10-10"/></svg></span></div>`
+    : `<div class="oz-seg${ins ? ' is-ins' : ''}${kochdi ? ' kochdi' : ''}" role="tablist">
+         <span class="oz-seg-k" aria-hidden="true"></span>
+         ${['cash', 'installment'].map(p => `<button type="button" role="tab" aria-selected="${ORD.paymentType === p}" data-pay="${p}" class="${ORD.paymentType === p ? 'on' : ''}">
+           <span class="oz-seg-ic">${OZ_ICO[p]}</span>
+           <span class="oz-seg-m"><b>${p === 'cash' ? t("To'liq to'lov") : t("Bo'lib to'lash")}</b><i>${p === 'cash' ? t('Bir martada') : oraliq}</i></span>
+         </button>`).join('')}
+       </div>`;
+  return `<div class="card oz-karta${naqdsiz ? ' naqdsiz' : ''}" style="margin-top:12px">
+    <div class="eyebrow">${t("To'lov usuli")}</div>
+    ${seg}
+    ${ins ? `<div class="oz-ins${kochdi ? ' ochildi' : ''}">
+      <div class="eyebrow oz-eb">${t('Muddat')}</div>
+      <div class="oz-oylar" style="--n:${months.length}">
+        ${months.map((m, i) => `<button type="button" data-mon="${m}" class="oz-oy${ORD.months === m ? ' on' : ''}" style="--i:${i}">
+          <b class="sg">${m}</b><span>${t('oy')}</span><i class="sg">${formatPrice(oylikTolov(it, m))}</i>
+        </button>`).join('')}
+      </div>
+      <div class="oz-natija">
+        <div class="oz-nur" aria-hidden="true"></div>
+        <div class="oz-n-qator">
+          <span class="oz-n-l">${t("Oylik to'lov")}</span>
+          <span class="oz-n-s sg"><b id="ozOylik" data-v="${ORD.monthly}">${formatPrice(ORD.monthly)}</b> <small>${SUM()}</small></span>
+        </div>
+        <div class="oz-bolak" id="ozBolak" aria-hidden="true">${ozBolaklar(ORD.months)}</div>
+        <div class="oz-n-izoh" id="ozIzoh">${ozIzohMatn()}</div>
+      </div>
+    </div>` : ''}
+  </div>`;
+}
+function ozBolaklar(n){
+  let h = '';
+  for(let i = 0; i < n; i++) h += `<i style="--i:${i}"></i>`;
+  return h;
+}
+function ozIzohMatn(){
+  const m = ORD.months;
+  const asos = LANG === 'ru' ? `${m} платежей` : `${m} oy davomida`;
+  return ORD.down
+    ? `${asos} · ${t("Bosh to'lov")} <b class="sg">${formatPrice(ORD.down)} ${SUM()}</b>`
+    : `${asos} · ${LANG === 'ru' ? 'без первого взноса' : 'oldindan to‘lovsiz'}`;
+}
+/* Raqam sanab o'zgaradi (harakat kamaytirilgan qurilmada — darhol) */
+function ozSana(el, dan, ga){
+  if(!el) return;
+  cancelAnimationFrame(el._oz || 0);
+  let kam = false;
+  try{ kam = window.matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){}
+  if(kam || !dan || dan === ga){ el.textContent = formatPrice(ga); return; }
+  const t0 = performance.now(), dav = 420;
+  const qad = (now) => {
+    const k = Math.min(1, (now - t0) / dav), e = 1 - Math.pow(1 - k, 3);
+    el.textContent = formatPrice(Math.round((dan + (ga - dan) * e) / 1000) * 1000);
+    if(k < 1) el._oz = requestAnimationFrame(qad); else el.textContent = formatPrice(ga);
+  };
+  el._oz = requestAnimationFrame(qad);
+}
+/* Muddat almashganda — faqat kerakli joylar yangilanadi */
+function ozMuddat(m){
+  const kar = document.querySelector('#ordBody .oz-karta');
+  if(!kar || ORD.step !== 1 || ORD.paymentType !== 'installment') return false;
+  const eski = ORD.monthly;
+  ORD.months = m; recalcMonthly();
+  kar.querySelectorAll('.oz-oy').forEach(b => b.classList.toggle('on', Number(b.dataset.mon) === m));
+  const o = document.getElementById('ozOylik');
+  ozSana(o, eski, ORD.monthly);
+  const j = document.getElementById('ozJami'); ozSana(j, eski, ORD.monthly);
+  const b = document.getElementById('ozBolak'); if(b) b.innerHTML = ozBolaklar(m);
+  const iz = document.getElementById('ozIzoh'); if(iz) iz.innerHTML = ozIzohMatn();
+  const nat = kar.querySelector('.oz-natija');
+  if(nat){ nat.classList.remove('yondi'); void nat.offsetWidth; nat.classList.add('yondi'); }
+  try{ if(navigator.vibrate) navigator.vibrate(8); }catch(e){}
+  return true;
+}
+
+/* ==================================================================
+   V220: RAQAM — 3D "SIM-KARTA" KARTOCHKASI
+   ------------------------------------------------------------------
+   Operator rangidagi chuqur gradient, oltin SIM chip, operator logosi,
+   raqam guruhlari navbat bilan aylanib chiqadi, ustidan yaltirash
+   o'tadi. Barmoq/sichqoncha bilan qiyshaytirilsa 3D da egiladi
+   (ozEgil), tinch turganda sekin "suzadi". Harakat kamaytirilgan
+   qurilmada va tejamkor rejimda (html.low) — qimirlamaydi.
+   ================================================================== */
+function ozRaqamKarta(it){
+  const m = opMeta(it.operator);
+  const guruh = String(shortNumber(it.number) || '').split(' ').filter(Boolean);
+  /* Tarif: raqamga aniq tarif biriktirilgan bo'lsa — o'sha, aks holda mijoz tanlaydi */
+  const tarif = Number(it.monthlyTariff) || 0;
+  const tarifMatn = tarif
+    ? esc(formatPrice(tarif) + ' ' + SUM() + (LANG === 'ru' ? '/мес' : '/oy'))
+    : (LANG === 'ru' ? 'На ваш выбор' : 'Siz xohlagan');
+  return `<div class="oz-sim-sahna"><div class="oz-sim-suz">
+    <div class="oz-sim" style="--opc:${m.color}" data-ozsim>
+      <div class="oz-sim-fon" aria-hidden="true"></div>
+      <div class="oz-sim-yalt" aria-hidden="true"></div>
+      <div class="oz-sim-tepa">
+        <span class="oz-sim-belgi"><b>VIP RAQAMLAR</b></span>
+        <span class="oz-sim-op">${m.logo ? `<img src="${esc(m.logo)}" alt="" loading="lazy" onerror="this.remove()">` : ''}<b>${esc(it.operator || '')}</b></span>
+      </div>
+      <div class="oz-sim-raqam sg" aria-label="${esc(shortNumber(it.number))}">${guruh.map((g, i) => `<span style="--i:${i}">${esc(g)}</span>`).join('')}</div>
+      <div class="oz-sim-info">
+        <div class="oz-sim-i">
+          <span class="oz-sim-ii" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20v-3M9 20v-7M14 20v-11M19 20V5"/></svg></span>
+          <span><small>${LANG === 'ru' ? 'Тариф' : 'Tarif'}</small><b>${tarifMatn}</b></span>
+        </div>
+        <div class="oz-sim-i">
+          <span class="oz-sim-ii" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 14.5l2 2 4-4"/></svg></span>
+          <span><small>${LANG === 'ru' ? 'Договор' : 'Shartnoma'}</small><b>${LANG === 'ru' ? 'Официальный' : 'Rasmiy'}</b></span>
+        </div>
+      </div>
+      <div class="oz-sim-past">
+        <span class="oz-sim-izoh">${LANG === 'ru' ? 'Номер вашего заказа' : 'Buyurtma raqamingiz'}</span>
+        <span class="oz-holo" aria-hidden="true"></span>
+      </div>
+    </div>
+  </div></div>`;
+}
+/* 3D egilish — bitta tinglovchi butun hujjat uchun */
+(function ozEgil(){
+  let kam = false;
+  try{ kam = window.matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){}
+  if(kam) return;
+  const yoq = () => document.documentElement.classList.contains('low');
+  document.addEventListener('pointermove', (e) => {
+    const k = e.target.closest && e.target.closest('[data-ozsim]');
+    if(!k || yoq()) return;
+    const r = k.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
+    k.classList.add('egil');
+    k.style.setProperty('--ry', (x * 16).toFixed(2) + 'deg');
+    k.style.setProperty('--rx', (-y * 12).toFixed(2) + 'deg');
+    k.style.setProperty('--mx', ((x + .5) * 100).toFixed(1) + '%');
+    k.style.setProperty('--my', ((y + .5) * 100).toFixed(1) + '%');
+  }, { passive: true });
+  const qoy = (e) => {
+    const k = e.target.closest && e.target.closest('[data-ozsim]');
+    if(!k) return;
+    k.classList.remove('egil');
+    k.style.removeProperty('--rx'); k.style.removeProperty('--ry');
+  };
+  document.addEventListener('pointerleave', qoy, true);
+  document.addEventListener('pointerup', qoy, true);
+  document.addEventListener('pointercancel', qoy, true);
+})();
+
 function setSteps(n){
+  const st = document.getElementById('ordSteps'); if(st) st.dataset.q = n;
   $$('#ordSteps .s').forEach((s,i)=>{
     s.classList.toggle('on', i === n-1); s.classList.toggle('ok', i < n-1);
     s.querySelector('b').innerHTML = i < n-1
@@ -80,49 +251,16 @@ function renderOrder(){
     const canIns = installmentAllowed(it);
     const months = oylikMuddatlar(it);
     body.innerHTML = `
-      <div class="card">
-        <div style="display:flex;align-items:flex-start;gap:12px">
-          <span style="width:46px;height:46px;border-radius:14px;background:var(--navy-grad);display:flex;align-items:center;justify-content:center;flex:none">
-            <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="#E6C877" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h10a1.5 1.5 0 0 1 1.5 1.5v15A1.5 1.5 0 0 1 17 21H7a1.5 1.5 0 0 1-1.5-1.5v-15A1.5 1.5 0 0 1 7 3z"></path><path d="M10.5 18h3"></path></svg>
-          </span>
-          <div style="flex:1;min-width:0">
-            <div class="sg" style="font-size:21px;font-weight:700">${esc(shortNumber(it.number))}</div>
-            <div style="margin-top:7px;display:flex;align-items:center;gap:8px">
-              ${it.featured?`<span class="tag vip">${t('VIP')}</span>`:''}
-              <span class="nc-op"><i style="background:${opMeta(it.operator).color}"></i>${esc(it.operator||'')}</span>
-            </div>
-          </div>
-        </div>
-      </div>
+      ${ozRaqamKarta(it)}
 
-      ${!canIns ? '' : `
-      <div class="card" style="margin-top:12px">
-        <div class="eyebrow">${t("To'lov usuli")}</div>
-        <div style="margin-top:12px;display:flex;gap:9px">
-          ${(naqdsizmi(it) ? ['installment'] : ['cash','installment']).map(p => `<button data-pay="${p}" style="flex:1;padding:13px 10px;border-radius:14px;border:1.5px solid ${ORD.paymentType===p?'var(--blue)':'var(--line-2)'};background:${ORD.paymentType===p?'var(--blue-tint)':'var(--card)'};text-align:center">
-            <span style="display:block;font-size:13.5px;font-weight:${ORD.paymentType===p?'800':'700'};color:${ORD.paymentType===p?'var(--blue-ink)':'var(--text-2)'}">${p==='cash'?t("To'liq to'lov"):t("Bo'lib to'lash")}</span>
-            <span style="display:block;margin-top:3px;font-size:10.5px;font-weight:650;color:var(--muted-2)">${p==='cash'?t('Bir martada'):months[0]+'–'+months[months.length-1]+' '+t('oy')}</span>
-          </button>`).join('')}
-        </div>
-        ${(ORD.paymentType==='installment') ? `
-        <div style="margin-top:14px">
-          <div class="eyebrow">${t('Muddat')}</div>
-          <div style="margin-top:10px;display:grid;grid-template-columns:repeat(${months.length},minmax(0,1fr));gap:8px">
-            ${months.map(m => `<button data-mon="${m}" style="padding:11px 4px;border-radius:12px;border:1.5px solid ${ORD.months===m?'var(--blue)':'var(--line-2)'};background:${ORD.months===m?'var(--blue-tint)':'var(--card)'};font-size:13px;font-weight:${ORD.months===m?'800':'650'};color:${ORD.months===m?'var(--blue-ink)':'var(--text-2)'}">${m} ${t('oy')}</button>`).join('')}
-          </div>
-          <div style="margin-top:13px;background:var(--card-2);border-radius:13px;padding:13px 14px">
-            <div style="display:flex;align-items:baseline"><span style="flex:1;font-size:12.5px;color:var(--text-3);font-weight:650">${t("Oylik to'lov")}</span><span class="sg" style="font-size:17px;font-weight:700;color:var(--blue-text)">${formatPrice(ORD.monthly)} ${SUM()}</span></div>
-            ${ORD.down?`<div style="margin-top:8px;display:flex;align-items:baseline"><span style="flex:1;font-size:12.5px;color:var(--text-3);font-weight:650">${t("Bosh to'lov")}</span><span class="sg" style="font-size:14px;font-weight:700">${formatPrice(ORD.down)} ${SUM()}</span></div>`:''}
-          </div>
-        </div>` : ''}
-      </div>`}
+      ${!canIns ? '' : ozTolovKarta(it, months)}
 
 
-      <div class="card" style="margin-top:12px">
+      <div class="card oz-xulosa${(canIns && ORD.paymentType === 'installment') ? ' yashir' : ''}" style="margin-top:12px">
         <div style="display:flex;flex-direction:column;gap:10px">
           ${ORD.paymentType === 'installment' ? '' : `<div style="display:flex"><span style="flex:1;font-size:13px;color:var(--text-3);font-weight:600">${t('Raqam narxi')}</span><span class="sg" style="font-size:13.5px;font-weight:700">${formatPrice(it.price)}${isUsd(it)?' $':''}</span></div>`}
           <div style="height:1px;background:var(--line-3)"></div>
-          <div style="display:flex;align-items:baseline"><span style="flex:1;font-size:14.5px;font-weight:800">${ORD.paymentType==='installment'?t('Oyiga'):t('Jami')}</span><span class="sg" style="font-size:20px;font-weight:700">${ORD.paymentType==='installment'?formatPrice(ORD.monthly):formatPrice(finalPrice())} ${(ORD.paymentType!=='installment'&&isUsd(ORD.item))?'<span class="cur-usd">$</span>':`<span style="font-family:'Plus Jakarta Sans';font-size:12px;color:var(--muted-2);font-weight:600">${SUM()}</span>`}</span></div>
+          <div style="display:flex;align-items:baseline"><span style="flex:1;font-size:14.5px;font-weight:800">${ORD.paymentType==='installment'?t('Oyiga'):t('Jami')}</span><span class="sg" style="font-size:20px;font-weight:700"><b id="ozJami" style="font-weight:inherit">${ORD.paymentType==='installment'?formatPrice(ORD.monthly):formatPrice(finalPrice())}</b> ${(ORD.paymentType!=='installment'&&isUsd(ORD.item))?'<span class="cur-usd">$</span>':`<span style="font-family:'Plus Jakarta Sans';font-size:12px;color:var(--muted-2);font-weight:600">${SUM()}</span>`}</span></div>
         </div>
       </div>`;
     foot.innerHTML = `<button class="btn" data-ostep="2">${t('Davom etish')}

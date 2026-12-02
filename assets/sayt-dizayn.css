@@ -2567,3 +2567,285 @@ html.low .avk-nur, html.low .avh-nur{ display:none; }
 }
 @media (min-width:1400px){ #avList{ grid-template-columns:repeat(4, minmax(0,1fr)) !important; } }
 @media (min-width:2100px){ #avList{ grid-template-columns:repeat(5, minmax(0,1fr)) !important; } }
+
+/* V213: admin "Avto raqam" bo'limiga joylagan raqamlar belgisi */
+.tag.av-maxsus{
+  background:linear-gradient(135deg, var(--av-acc-2), var(--av-acc)) !important;
+  color:#04201D !important; border-color:transparent !important; font-weight:850; letter-spacing:.02em;
+}
+html:not([data-theme="dark"]) .tag.av-maxsus{ color:#fff !important; }
+.av-sarl.av-tanl{ margin-top:18px; }
+
+html.avk-yoq .avto-kirish{ display:none !important; }
+
+/* =====================================================================
+   27. V218 — AVTO RO'YXATI ANIMATSIYASI VA "TO'LOV USULI" KARTOCHKASI
+   ===================================================================== */
+@keyframes avKel{ from{ opacity:0; transform:translateY(14px) scale(.985); } to{ opacity:1; transform:none; } }
+.numcard.av-kel{ animation:avKel .46s cubic-bezier(.2,.8,.2,1) both; animation-delay:calc(var(--i, 0) * 38ms); }
+.av-sarl.av-tanl{ display:flex; align-items:center; gap:8px; }
+.av-jami{ font-style:normal; font-size:11.5px; font-weight:700; padding:2px 8px; border-radius:99px; background:var(--blue-tint); color:var(--blue-text); }
+.av-aralash{ margin-left:auto; display:inline-flex; align-items:center; gap:6px; height:32px; padding:0 12px; border-radius:99px;
+  border:1px solid var(--line-2); background:var(--card); color:var(--text-2); font:inherit; font-size:12px; font-weight:700; cursor:pointer;
+  transition:transform .15s, border-color .2s, color .2s; }
+.av-aralash:hover{ border-color:var(--blue-cta-line-2); color:var(--blue-text); }
+.av-aralash:active{ transform:scale(.95); }
+.av-aralash:active svg{ transform:rotate(180deg); }
+.av-aralash svg{ transition:transform .35s cubic-bezier(.2,.8,.2,1); }
+
+/* --- 27.1 To'lov turi: siljuvchi segment --- */
+.oz-karta{ position:relative; overflow:hidden; }
+.oz-seg{ position:relative; margin-top:12px; display:grid; grid-template-columns:1fr 1fr; gap:0; padding:5px; border-radius:16px;
+  background:var(--card-2); border:1px solid var(--line-3); }
+.oz-seg-k{ position:absolute; top:5px; bottom:5px; left:5px; width:calc(50% - 5px); border-radius:12px;
+  background:linear-gradient(140deg, var(--blue) 0%, #5B8CFF 100%); box-shadow:var(--sh-blue), inset 0 1px 0 rgba(255,255,255,.25);
+  transform:translateX(0); transition:transform .38s cubic-bezier(.3,1.3,.4,1); }
+.oz-seg.is-ins .oz-seg-k{ transform:translateX(100%); }
+@keyframes ozSegO{ from{ transform:translateX(0); } to{ transform:translateX(100%); } }
+@keyframes ozSegC{ from{ transform:translateX(100%); } to{ transform:translateX(0); } }
+.oz-seg.kochdi.is-ins .oz-seg-k{ animation:ozSegO .42s cubic-bezier(.3,1.3,.4,1); }
+.oz-seg.kochdi:not(.is-ins) .oz-seg-k{ animation:ozSegC .42s cubic-bezier(.3,1.3,.4,1); }
+.oz-seg button{ position:relative; z-index:1; display:flex; align-items:center; gap:9px; padding:11px 10px; border:0; background:none;
+  border-radius:12px; color:var(--text-2); text-align:left; cursor:pointer; font:inherit; transition:color .25s; min-width:0; }
+.oz-seg button.on{ color:#fff; }
+.oz-seg-ic{ flex:none; width:32px; height:32px; border-radius:10px; display:grid; place-items:center; background:var(--card); color:var(--blue-text);
+  transition:background .25s, color .25s; }
+.oz-seg button.on .oz-seg-ic{ background:rgba(255,255,255,.2); color:#fff; }
+.oz-seg-m{ display:flex; flex-direction:column; min-width:0; }
+.oz-seg-m b{ font-size:13.5px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.oz-seg-m i{ font-style:normal; font-size:11px; font-weight:600; opacity:.75; margin-top:1px; }
+
+/* Naqdsiz (Avto) — bitta lenta */
+.oz-lenta{ margin-top:12px; display:flex; align-items:center; gap:12px; padding:12px 14px; border-radius:16px;
+  background:linear-gradient(135deg, var(--blue) 0%, #5B8CFF 70%, #7AA2FF 100%); color:#fff; box-shadow:var(--sh-blue);
+  position:relative; overflow:hidden; }
+.oz-lenta::after{ content:''; position:absolute; inset:0; background:linear-gradient(105deg, transparent 30%, rgba(255,255,255,.28) 48%, transparent 66%);
+  transform:translateX(-120%); animation:ozYalt 3.6s ease-in-out 0.4s infinite; }
+@keyframes ozYalt{ 0%{ transform:translateX(-120%); } 45%,100%{ transform:translateX(120%); } }
+.oz-lenta-ic{ flex:none; width:38px; height:38px; border-radius:12px; display:grid; place-items:center; background:rgba(255,255,255,.2); }
+.oz-lenta > span:nth-child(2){ display:flex; flex-direction:column; flex:1; min-width:0; }
+.oz-lenta b{ font-size:15px; font-weight:800; }
+.oz-lenta i{ font-style:normal; font-size:11.5px; font-weight:600; opacity:.85; margin-top:2px; }
+.oz-lenta-ok{ flex:none; width:26px; height:26px; border-radius:50%; display:grid; place-items:center; background:#fff; color:var(--blue);
+  animation:ozPop .5s cubic-bezier(.3,1.6,.5,1) .15s both; }
+@keyframes ozPop{ from{ transform:scale(0); } to{ transform:scale(1); } }
+
+/* --- 27.2 Muddat kataklari --- */
+.oz-ins.ochildi{ animation:ozOch .4s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes ozOch{ from{ opacity:0; transform:translateY(-8px); } to{ opacity:1; transform:none; } }
+.oz-eb{ margin-top:16px; }
+.oz-oylar{ margin-top:10px; display:grid; grid-template-columns:repeat(var(--n, 3), minmax(0, 1fr)); gap:8px; }
+.oz-oy{ position:relative; display:flex; flex-direction:column; align-items:center; gap:1px; padding:11px 4px 10px; border-radius:14px;
+  border:1.5px solid var(--line-2); background:var(--card); color:var(--text-2); font:inherit; cursor:pointer;
+  transition:transform .2s cubic-bezier(.3,1.4,.5,1), border-color .2s, background .25s, box-shadow .25s;
+  animation:avKel .4s cubic-bezier(.2,.8,.2,1) both; animation-delay:calc(var(--i, 0) * 50ms); }
+.oz-oy b{ font-size:22px; font-weight:700; line-height:1.05; color:var(--ink); transition:color .2s; }
+.oz-oy span{ font-size:11px; font-weight:700; color:var(--muted); }
+.oz-oy i{ font-style:normal; margin-top:5px; font-size:11px; font-weight:700; color:var(--text-3); padding:2px 7px; border-radius:99px; background:var(--card-2);
+  max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; transition:background .25s, color .25s; }
+.oz-oy:active{ transform:scale(.95); }
+.oz-oy.on{ border-color:var(--blue); background:var(--blue-tint); box-shadow:0 0 0 4px rgba(61,123,255,.14), var(--sh-blue); transform:translateY(-2px); }
+.oz-oy.on b{ color:var(--blue-text); }
+.oz-oy.on i{ background:var(--blue); color:#fff; }
+.oz-oy.on::after{ content:''; position:absolute; top:-7px; right:-7px; width:18px; height:18px; border-radius:50%;
+  background:var(--blue) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 13l4 4 10-10'/%3E%3C/svg%3E") center/11px no-repeat;
+  box-shadow:0 0 0 2.5px var(--card); animation:ozPop .35s cubic-bezier(.3,1.6,.5,1) both; }
+
+/* --- 27.3 Oylik to'lov natijasi --- */
+.oz-natija{ position:relative; overflow:hidden; margin-top:14px; padding:15px 16px 14px; border-radius:16px;
+  background:var(--navy-grad); color:#fff; box-shadow:var(--sh-2); }
+.oz-nur{ position:absolute; width:220px; height:220px; right:-70px; top:-110px; border-radius:50%;
+  background:radial-gradient(circle, rgba(91,140,255,.55), transparent 65%); pointer-events:none; animation:ozNur 6s ease-in-out infinite alternate; }
+@keyframes ozNur{ from{ transform:translate(0,0) scale(1); } to{ transform:translate(-40px,20px) scale(1.15); } }
+.oz-natija.yondi .oz-nur{ animation:ozNur 6s ease-in-out infinite alternate, ozYon .6s ease-out; }
+@keyframes ozYon{ 0%{ opacity:1; filter:brightness(1.9); } 100%{ filter:none; } }
+.oz-n-qator{ position:relative; display:flex; align-items:baseline; gap:10px; }
+.oz-n-l{ flex:1; font-size:12.5px; font-weight:650; color:rgba(214,225,243,.8); }
+.oz-n-s{ font-size:26px; font-weight:700; letter-spacing:-.01em; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.oz-n-s b{ font-weight:inherit; }
+.oz-n-s small{ font-family:'Plus Jakarta Sans', sans-serif; font-size:12.5px; font-weight:600; color:rgba(214,225,243,.75); }
+.oz-bolak{ position:relative; margin-top:12px; display:flex; gap:3px; height:6px; }
+.oz-bolak i{ flex:1; border-radius:99px; background:linear-gradient(90deg, #5B8CFF, #9EBCFF); transform-origin:left;
+  animation:ozBolak .35s cubic-bezier(.2,.8,.2,1) both; animation-delay:calc(var(--i, 0) * 14ms); }
+@keyframes ozBolak{ from{ transform:scaleX(0); opacity:0; } to{ transform:none; opacity:1; } }
+.oz-n-izoh{ position:relative; margin-top:9px; font-size:11.5px; font-weight:600; color:rgba(214,225,243,.78); }
+.oz-n-izoh b{ color:#fff; }
+html:not([data-theme="dark"]) .oz-natija{ background:linear-gradient(150deg,#0F2347 0%,#2446D6 140%); }
+
+@media (prefers-reduced-motion:reduce){
+  .numcard.av-kel, .oz-oy, .oz-bolak i, .oz-ins.ochildi, .oz-lenta-ok, .oz-oy.on::after{ animation:none !important; }
+  .oz-lenta::after, .oz-nur{ animation:none !important; }
+  .oz-seg-k{ transition:none; }
+  .oz-seg.kochdi .oz-seg-k{ animation:none !important; }
+}
+html.low .oz-lenta::after, html.low .oz-nur{ animation:none !important; }
+.av-sarl.av-tanl{ flex-wrap:nowrap; }
+.av-sarl.av-tanl > span{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+@media (max-width:480px){ .av-aralash{ width:34px; height:34px; padding:0; justify-content:center; flex:none; } .av-aralash span{ display:none; } }
+
+/* =====================================================================
+   28. V220 — BUYURTMA: 3D SIM-KARTA, IXCHAM TO'LOV, BOSQICHLAR
+   ===================================================================== */
+/* --- 28.1 3D raqam kartochkasi --- */
+.oz-sim-sahna{ perspective:900px; padding:2px 2px 6px; }
+.oz-sim{
+  -webkit-font-smoothing:antialiased; backface-visibility:hidden;
+  --rx:0deg; --ry:0deg; --mx:30%; --my:20%;
+  position:relative; isolation:isolate; overflow:hidden; border-radius:20px; padding:15px 16px 14px;
+  color:#fff; transform-style:preserve-3d;
+  transform:rotateX(var(--rx)) rotateY(var(--ry));
+  background:
+    radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--opc) 75%, transparent) 0%, transparent 60%),
+    radial-gradient(90% 80% at 0% 100%, rgba(61,123,255,.45) 0%, transparent 60%),
+    linear-gradient(150deg, #0B1530 0%, #142650 55%, #0A1226 100%);
+  box-shadow:0 22px 40px -22px rgba(2,8,24,.85), 0 2px 0 rgba(255,255,255,.08) inset, 0 0 0 1px rgba(255,255,255,.1) inset;
+  transition:transform .45s cubic-bezier(.2,.8,.2,1), box-shadow .3s;
+}
+.oz-sim-suz{ transform-style:preserve-3d; animation:ozSimKir .7s cubic-bezier(.2,.9,.25,1.15) both, ozSimSuz 6s ease-in-out .8s infinite; }
+.oz-sim.egil{ transition:transform .12s ease-out, box-shadow .3s; box-shadow:0 30px 50px -24px rgba(2,8,24,.9), 0 0 0 1px rgba(255,255,255,.14) inset; }
+@keyframes ozSimKir{ from{ opacity:0; transform:rotateX(28deg) translateY(18px) scale(.94); } to{ opacity:1; transform:rotateX(0) rotateY(0); } }
+@keyframes ozSimSuz{ 0%,100%{ transform:translateY(0); } 50%{ transform:translateY(-3px); } }
+.oz-sim-fon{ position:absolute; inset:0; z-index:-1; opacity:.5;
+  background:repeating-linear-gradient(115deg, rgba(255,255,255,.045) 0 2px, transparent 2px 9px);
+  -webkit-mask:linear-gradient(90deg, transparent, #000 45%, #000 70%, transparent); mask:linear-gradient(90deg, transparent, #000 45%, #000 70%, transparent); }
+.oz-sim-yalt{ position:absolute; inset:0; z-index:2; pointer-events:none;
+  background:radial-gradient(circle at var(--mx) var(--my), rgba(255,255,255,.22), transparent 45%); mix-blend-mode:screen; transition:background .1s; }
+.oz-sim::after{ content:''; position:absolute; inset:0; z-index:2; pointer-events:none;
+  background:linear-gradient(105deg, transparent 35%, rgba(255,255,255,.22) 48%, transparent 60%);
+  transform:translateX(-130%); animation:ozSimYalt 4.5s ease-in-out 1s infinite; }
+@keyframes ozSimYalt{ 0%{ transform:translateX(-130%); } 40%,100%{ transform:translateX(130%); } }
+.oz-sim-tepa{ display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.oz-chip svg{ display:block; width:38px; height:28px; filter:drop-shadow(0 2px 3px rgba(0,0,0,.35)); }
+.oz-sim-op{ display:inline-flex; align-items:center; gap:6px; height:28px; padding:0 10px 0 5px; border-radius:99px;
+  background:rgba(255,255,255,.95); color:#0B1530; box-shadow:0 4px 12px -4px rgba(0,0,0,.4); }
+.oz-sim-op img{ width:20px; height:20px; border-radius:50%; object-fit:contain; background:#fff; }
+.oz-sim-op b{ font-size:12px; font-weight:800; }
+.oz-sim-raqam{ margin:14px 0 12px; display:flex; flex-wrap:wrap; gap:0 .32em; font-size:clamp(25px, 8.2vw, 31px); font-weight:700;
+  letter-spacing:.02em; line-height:1.1; text-shadow:0 2px 14px rgba(0,0,0,.45), 0 0 1px rgba(255,255,255,.4); }
+.oz-sim-raqam span{ display:inline-block; background:linear-gradient(180deg, #FFFFFF 30%, #C9D8F5 100%); -webkit-background-clip:text; background-clip:text; color:transparent;
+  animation:ozGuruh .55s cubic-bezier(.2,.9,.3,1.3) both; animation-delay:calc(.25s + var(--i) * 90ms); }
+@keyframes ozGuruh{ from{ opacity:0; transform:rotateX(-80deg) translateY(10px); } to{ opacity:1; transform:none; } }
+.oz-sim-past{ display:flex; flex-wrap:wrap; gap:6px; }
+.oz-sim-teg{ display:inline-flex; align-items:center; height:22px; padding:0 9px; border-radius:99px; font-size:11px; font-weight:750;
+  background:rgba(255,255,255,.12); color:#E4ECFB; border:1px solid rgba(255,255,255,.14); backdrop-filter:blur(4px); }
+.oz-sim-teg.oltin{ background:linear-gradient(135deg,#F7E3A1,#D4A94A); color:#3B2A06; border:0; }
+.oz-sim-teg.avto{ background:#2DD4BF; color:#042F2A; border:0; }
+
+/* --- 28.2 To'lov kartochkasi: ixchamroq va aniqroq --- */
+.oz-karta{ padding:14px !important; }
+.oz-karta .eyebrow{ font-size:10.5px; }
+.oz-lenta{ margin-top:10px; padding:9px 12px; gap:10px; border-radius:14px; }
+.oz-lenta-ic{ width:32px; height:32px; border-radius:10px; }
+.oz-lenta b{ font-size:14px; }
+.oz-lenta-ok{ width:22px; height:22px; }
+.oz-seg{ margin-top:10px; }
+.oz-seg button{ padding:8px 8px; }
+.oz-seg-ic{ width:28px; height:28px; border-radius:9px; }
+.oz-eb{ margin-top:13px; }
+.oz-oylar{ margin-top:8px; gap:7px; }
+.oz-oy{ flex-direction:row; flex-wrap:wrap; justify-content:center; align-items:baseline; gap:0 4px; padding:9px 4px 8px; border-radius:13px; }
+.oz-oy b{ font-size:19px; }
+.oz-oy span{ font-size:11.5px; }
+.oz-oy i{ flex-basis:100%; margin-top:5px; text-align:center; font-size:11.5px; padding:2px 6px; color:var(--text-2); }
+html[data-theme="dark"] .oz-oy{ background:rgba(255,255,255,.03); border-color:rgba(165,198,255,.2); }
+html[data-theme="dark"] .oz-oy i{ background:rgba(255,255,255,.08); color:#E4ECFB; }
+html[data-theme="dark"] .oz-oy b{ color:#FFFFFF; }
+html[data-theme="dark"] .oz-oy.on{ background:rgba(61,123,255,.2); }
+html[data-theme="dark"] .oz-oy.on i, .oz-oy.on i{ background:var(--blue); color:#fff; }
+.oz-oy.on::after{ top:-6px; right:-6px; width:17px; height:17px; }
+.oz-natija{ margin-top:11px; padding:12px 14px 11px; border-radius:14px; }
+.oz-n-s{ font-size:24px; }
+.oz-n-s small{ color:#C9D8F5; }
+.oz-n-l{ color:#C9D8F5; }
+.oz-n-izoh{ color:#C9D8F5; margin-top:7px; }
+.oz-bolak{ margin-top:10px; height:5px; }
+.oz-xulosa.yashir{ display:none; }
+
+/* --- 28.3 Bosqichlar: to'lib boruvchi chiziq --- */
+#ordSteps::after{ content:''; position:absolute; left:16%; top:13px; height:2px; width:0; border-radius:2px;
+  background:linear-gradient(90deg, var(--blue), #7AA2FF); box-shadow:0 0 10px rgba(61,123,255,.6); transition:width .5s cubic-bezier(.3,.9,.3,1); }
+#ordSteps[data-q="2"]::after{ width:34%; }
+#ordSteps[data-q="3"]::after, #ordSteps[data-q="4"]::after, #ordSteps[data-q="5"]::after{ width:68%; }
+#ordSteps .s b{ position:relative; z-index:1; transition:background .3s, transform .3s; }
+#ordSteps .s.on b{ background:linear-gradient(140deg, var(--blue), #6E98FF); animation:ozNuqta 2.2s ease-out infinite; }
+#ordSteps .s.ok b{ background:var(--green); color:#fff; }
+@keyframes ozNuqta{ 0%{ box-shadow:0 0 0 0 rgba(61,123,255,.55); } 70%{ box-shadow:0 0 0 9px rgba(61,123,255,0); } 100%{ box-shadow:0 0 0 0 rgba(61,123,255,0); } }
+
+@media (prefers-reduced-motion:reduce){
+  .oz-sim-suz, .oz-sim::after, .oz-sim-raqam span, #ordSteps .s.on b{ animation:none !important; }
+  .oz-sim{ transform:none !important; }
+}
+html.low .oz-sim-suz{ animation:ozSimKir .5s both; }
+html.low .oz-sim::after, html.low #ordSteps .s.on b{ animation:none; }
+
+/* --- 28.4 V221: chip va teglar o'rniga — nafis belgi va gologramma --- */
+.oz-sim-belgi{ display:inline-flex; align-items:center; gap:8px; }
+.oz-sim-belgi b{ font-size:10.5px; font-weight:800; letter-spacing:.24em;
+  background:linear-gradient(90deg, #F3DFA2, #C9A24D 55%, #F3DFA2); -webkit-background-clip:text; background-clip:text; color:transparent; }
+.oz-sim-belgi i{ font-style:normal; font-size:10px; font-weight:800; letter-spacing:.2em; color:#F3DFA2;
+  padding-left:8px; border-left:1px solid rgba(243,223,162,.4); }
+.oz-sim-past{ display:flex; align-items:center; justify-content:space-between; gap:10px;
+  padding-top:10px; border-top:1px solid rgba(255,255,255,.1); }
+.oz-sim-izoh{ font-size:10.5px; font-weight:650; letter-spacing:.16em; text-transform:uppercase; color:rgba(214,225,243,.62); }
+.oz-holo{ position:relative; flex:none; width:30px; height:20px; border-radius:6px; overflow:hidden;
+  background:conic-gradient(from var(--hg, 0deg), #9EE7FF, #C7A6FF, #FFC6E0, #FFE7A3, #A8FFD8, #9EE7FF);
+  box-shadow:0 0 0 1px rgba(255,255,255,.35) inset, 0 2px 8px -2px rgba(0,0,0,.5); opacity:.85;
+  animation:ozHolo 6s linear infinite; }
+.oz-holo::after{ content:''; position:absolute; inset:0;
+  background:repeating-linear-gradient(135deg, rgba(255,255,255,.35) 0 1px, transparent 1px 4px); mix-blend-mode:overlay; }
+@property --hg{ syntax:'<angle>'; inherits:false; initial-value:0deg; }
+@keyframes ozHolo{ to{ --hg:360deg; } }
+@media (prefers-reduced-motion:reduce){ .oz-holo{ animation:none; } }
+html.low .oz-holo{ animation:none; }
+
+/* --- 28.5 V222: aniq raqam, tarif va shartnoma bloklari --- */
+.oz-sim-raqam{ margin:12px 0 12px; font-size:clamp(28px, 9vw, 34px); font-weight:700; letter-spacing:.03em;
+  text-shadow:0 1px 0 rgba(0,0,0,.35), 0 4px 18px rgba(0,0,0,.45); }
+.oz-sim-raqam span{ background:none; -webkit-background-clip:border-box; background-clip:border-box; color:#FFFFFF; }
+.oz-sim-info{ display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:0 0 12px; }
+.oz-sim-i{ display:flex; align-items:center; gap:9px; min-width:0; padding:8px 10px; border-radius:12px;
+  background:linear-gradient(180deg, rgba(255,255,255,.1), rgba(255,255,255,.04));
+  border:1px solid rgba(255,255,255,.12); box-shadow:inset 0 1px 0 rgba(255,255,255,.08); backdrop-filter:blur(6px);
+  animation:avKel .5s cubic-bezier(.2,.8,.2,1) .55s both; }
+.oz-sim-i + .oz-sim-i{ animation-delay:.65s; }
+.oz-sim-ii{ flex:none; width:28px; height:28px; border-radius:9px; display:grid; place-items:center;
+  background:rgba(243,223,162,.14); color:#F3DFA2; box-shadow:inset 0 0 0 1px rgba(243,223,162,.25); }
+.oz-sim-i > span:last-child{ display:flex; flex-direction:column; min-width:0; }
+.oz-sim-i small{ font-size:9.5px; font-weight:700; letter-spacing:.16em; text-transform:uppercase; color:rgba(214,225,243,.6); }
+.oz-sim-i b{ font-size:13px; font-weight:750; color:#FFFFFF; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:1px; }
+.oz-sim-izoh{ color:rgba(214,225,243,.72); }
+@media (prefers-reduced-motion:reduce){ .oz-sim-i{ animation:none; } }
+
+/* =====================================================================
+   29. V228 — AKSIYA BANNERI: LED TABLO (bitta raqam + o'z narxi) va
+       Telegram kanal havolasi. Kartochkaning o'zi avvalgidek.
+   ===================================================================== */
+.ak-led{
+  position:relative; display:flex; align-items:center; justify-content:space-between; gap:12px;
+  width:100%; margin-top:14px; padding:11px 14px; border:0; border-radius:12px; cursor:pointer; overflow:hidden;
+  font:inherit; text-align:left;
+  background:radial-gradient(circle, rgba(255,150,60,.12) 1px, transparent 1.5px) 0 0/4px 4px, #07090E;
+  box-shadow:inset 0 0 0 1px rgba(255,150,70,.18), inset 0 0 16px rgba(0,0,0,.85), 0 8px 18px -12px rgba(0,0,0,.6);
+}
+.ak-led[hidden]{ display:none; }
+.ak-led::after{ content:''; position:absolute; inset:0; pointer-events:none;
+  background:repeating-linear-gradient(0deg, rgba(0,0,0,.25) 0 1px, transparent 1px 3px); }
+.ak-led-r{ font-family:'Space Grotesk', ui-monospace, monospace; font-size:clamp(19px, 5.6vw, 24px); font-weight:700; letter-spacing:.07em;
+  color:#FFC170; text-shadow:0 0 4px rgba(255,170,70,.85), 0 0 12px rgba(255,120,30,.5); white-space:nowrap; }
+.ak-led-n{ font-family:'Space Grotesk', ui-monospace, monospace; font-size:13.5px; font-weight:700; color:#FF8A55;
+  text-shadow:0 0 6px rgba(255,100,50,.6); white-space:nowrap; }
+.ak-led.almash .ak-led-r, .ak-led.almash .ak-led-n{ animation:akLedAlm .36s steps(4) both; }
+.ak-led.almash .ak-led-n{ animation-delay:.05s; }
+@keyframes akLedAlm{ 0%{ opacity:1; } 45%{ opacity:0; } 55%{ opacity:0; } 100%{ opacity:1; } }
+.ak-led:active{ transform:scale(.99); }
+
+.ak-tg{ position:absolute; top:18px; right:18px; display:inline-flex; align-items:center; gap:6px; height:28px; padding:0 10px;
+  border-radius:99px; text-decoration:none; font-size:11.5px; font-weight:700;
+  color:#1E7FB0; background:rgba(34,158,217,.1); border:1px solid rgba(34,158,217,.3); transition:background .2s; }
+.ak-tg:hover{ background:rgba(34,158,217,.18); }
+html[data-theme="dark"] .ak-tg{ color:#8FD0F0; }
+@media (min-width:900px){ .ak-tg{ top:28px; right:32px; } .ak-led{ max-width:520px; } }
+@media (prefers-reduced-motion:reduce){ .ak-led.almash .ak-led-r, .ak-led.almash .ak-led-n{ animation:none; } }
+/* V229: bannerda katta "… so'mdan" narxi ko'rsatilmaydi */
+#akBanner .ak-b-narx{ display:none; }
+#akBanner .ak-b-izoh{ margin-top:12px; }

@@ -265,6 +265,7 @@ async function storedDocs() {
         featured: !!(flags & 4),
         dailyDeal: !!(flags & 8),
         aksiya: !!(flags & 16),
+        avto: !!(flags & 32),
         tier: TIERS[Number(f[6]) || 0] || '',
         currency: extra.c || '',
         monthly6: Number(extra.m6) || 0,
@@ -315,11 +316,14 @@ async function yigib(cap, aksiyaChegara) {
      katalog 8000 dan oshganda ular "eng yangi" so'rovlariga sig'may,
      Aksiya bo'limi bo'sh qolib ketardi. Ikkalasi ham bitta maydon
      bo'yicha so'rov — qo'shimcha indeks kerak emas. */
-  const [akQolda, akArzon] = await Promise.all([
+  /* V213: admin "Avto raqam" bo'limiga joylagan raqamlar ham ALBATTA
+     indeksga tushsin — ular faqat saytdagi Avto bo'limida ko'rinadi. */
+  const [akQolda, akArzon, avtoJoy] = await Promise.all([
     C().where('aksiya', '==', true).limit(1500).get().catch(() => bosh),
     aksiyaChegara > 0
       ? C().where('price', '<=', aksiyaChegara).limit(1500).get().catch(() => bosh)
-      : Promise.resolve(bosh)
+      : Promise.resolve(bosh),
+    C().where('avto', '==', true).limit(1500).get().catch(() => bosh)
   ]);
   const [tanlangan, toifali, aksiya, bolib, yangi1, yangi2, zaxira] = await Promise.all([
     C().where('featured', '==', true).limit(2000).get().catch(() => bosh),
@@ -342,7 +346,7 @@ async function yigib(cap, aksiyaChegara) {
     }
   };
   // Tartib muhim: eng qimmatli raqamlar indeksga ALBATTA tushsin
-  qoy(tanlangan); qoy(toifali); qoy(aksiya); qoy(akQolda); qoy(akArzon); qoy(bolib);
+  qoy(tanlangan); qoy(toifali); qoy(avtoJoy); qoy(aksiya); qoy(akQolda); qoy(akArzon); qoy(bolib);
   qoy(yangi1); qoy(yangi2); qoy(zaxira);
   return Array.from(seen, ([id, data]) => ({ id, data }));
 }

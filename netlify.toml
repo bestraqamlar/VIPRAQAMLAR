@@ -81,7 +81,11 @@
   schedule = "*/30 * * * *"
 
 [functions."check-credit-payments"]
-  schedule = "0 */6 * * *"
+  # V215 — KREDIT BOTI: 6 soatdan HAR SOATGA. Mijozga eslatma faqat
+  #    kunduzi (09:00–20:00 Toshkent) ketishi kerak; 6 soatlik oraliqda
+  #    ishga tushish 05:00 va 23:00 ga to'g'ri kelardi. Har bosqich
+  #    baribir bir marta yuboriladi (lib/kreditXabar.js).
+  schedule = "7 * * * *"
 
 [functions."credit-excel-report"]
   schedule = "0 4 * * *"

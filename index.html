@@ -214,8 +214,8 @@ try{ if(localStorage.getItem('vip_avto_k') === '0') document.documentElement.cla
      assets/app.js boshidagi izoh). Yo'l ILDIZDAN boshlanadi —
      `/raqam/...` kabi chuqur manzillarda ham to'g'ri topilsin
      (ilgari shriftlarda aynan shu xato bo'lgan edi). -->
-<link rel="prefetch" as="style" href="/assets/sayt.css?v=217">
-<link rel="preload" as="script" href="/assets/app.js?v=217">
+<link rel="prefetch" as="style" href="/assets/sayt.css?v=229">
+<link rel="preload" as="script" href="/assets/app.js?v=229">
 <!-- V145: `preload` -> `prefetch`.
      `preload` brauzerga "bu fayl SHU SAHIFA uchun darhol kerak" deydi
      va uni birinchi chizish bilan RAQOBATLASHTIRADI. Firebase esa
@@ -835,12 +835,12 @@ html.low .screen.on { animation: auto ease 0s 1 normal none running none; }
      (brauzer uni darhol kerak emas deb biladi), kelgach `onload`
      uni `all` ga o'tkazadi va uslublar qo'llanadi. JS o'chiq
      bo'lsa `noscript` zaxirasi ishlaydi. -->
-<link rel="stylesheet" href="/assets/sayt.css?v=217" media="print" onload="this.media='all';this.onload=null">
+<link rel="stylesheet" href="/assets/sayt.css?v=229" media="print" onload="this.media='all';this.onload=null">
 <!-- V156: rang va zichlik qatlami. sayt.css dan KEYIN yuklanadi —
      u faqat tokenlarni va bir nechta o'lchamni qayta belgilaydi. -->
-<link rel="stylesheet" href="/assets/sayt-dizayn.css?v=217" media="print" onload="this.media='all';this.onload=null">
-<noscript><link rel="stylesheet" href="/assets/sayt-dizayn.css?v=217"></noscript>
-<noscript><link rel="stylesheet" href="/assets/sayt.css?v=217"></noscript>
+<link rel="stylesheet" href="/assets/sayt-dizayn.css?v=229" media="print" onload="this.media='all';this.onload=null">
+<noscript><link rel="stylesheet" href="/assets/sayt-dizayn.css?v=229"></noscript>
+<noscript><link rel="stylesheet" href="/assets/sayt.css?v=229"></noscript>
 </head>
 <body>
 <!-- V159: jonli fon. Ikkita yumshoq dog' juda sekin suriladi.
@@ -939,7 +939,7 @@ html.low .screen.on { animation: auto ease 0s 1 normal none running none; }
       <div class="avk-namuna" id="avkNamuna" aria-hidden="true">
         <div class="plate sm">
           <span class="pl-reg" id="avkReg">01</span>
-          <span class="pl-main" id="avkPlate">A <b>782</b> BC</span>
+          <span class="pl-main" id="avkPlate">A <b>782</b> AA</span>
           <span class="pl-uz"><i class="pl-flag"></i><em>UZ</em></span>
         </div>
         <span class="avk-ulan"><i></i><i></i><i></i></span>
@@ -1089,6 +1089,16 @@ html.low .screen.on { animation: auto ease 0s 1 normal none running none; }
       <span class="ak-b-teg"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2c1 3-3 4-3 8a3 3 0 0 0 6 0c1.5 1 2 3 2 4.5A5.5 5.5 0 0 1 6 14.5C6 9 12 7 12 2z"></path></svg><span data-t="Aksiya">Aksiya</span></span>
       <div class="ak-b-narx" id="akNarx"></div>
       <div class="ak-b-izoh" data-t="Hamyonbop narxdagi chiroyli raqamlar">Hamyonbop narxdagi chiroyli raqamlar</div>
+      <!-- V228: LED tablo — aksiyadagi raqamlar BITTADAN, o'z narxi bilan
+           almashib turadi (bosilsa raqam ochiladi). app.js → akLed*() -->
+      <button type="button" class="ak-led" id="akLed" hidden>
+        <span class="ak-led-r sg" id="akLedR"></span>
+        <span class="ak-led-n sg" id="akLedN"></span>
+      </button>
+      <a class="ak-tg" id="akTg" href="https://t.me/vip_raqamlar_uz" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M21.6 4.3 2.9 11.5c-.9.35-.88 1.63.03 1.95l4.6 1.6 1.78 5.3c.23.68 1.1.86 1.58.33l2.5-2.75 4.7 3.45c.6.44 1.45.11 1.6-.62l3.2-15c.17-.78-.6-1.44-1.3-1.16zM9.5 14.3l-.3 3.2-1.2-3.6 8.9-5.6-7.4 6z"></path></svg>
+        <span data-t="Telegram kanalimiz">Telegram kanalimiz</span>
+      </a>
     </div>
 
     <div class="ak-bar">
@@ -1478,7 +1488,7 @@ html.low .screen.on { animation: auto ease 0s 1 normal none running none; }
      izoh). Sabab: uch fayl sekin telefonda 793 ms asosiy oqimni band
      qilardi, holbuki katalog ular bilan emas, `api-index` funksiyasi
      bilan keladi. -->
-<script defer src="/assets/app.js?v=217"></script>
+<script defer src="/assets/app.js?v=229"></script>
 <!-- ==================================================================
      "JONSIZ SAYT" QALQONI (V138)
      ------------------------------------------------------------------

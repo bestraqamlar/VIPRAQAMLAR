@@ -207,6 +207,7 @@ const RU = {
   'Yangi': 'Новое',
   'Hudud': 'Регион',
   'Hamyonbop narxdagi chiroyli raqamlar': 'Красивые номера по доступной цене',
+  'Telegram kanalimiz': 'Наш Telegram-канал',
   "Raqam bo'yicha qidirish": 'Поиск по номеру',
   "Hozircha aksiyada raqam yo'q": 'Сейчас нет номеров по акции',
   "Yangi aksiya raqamlari tez orada qo'shiladi.": 'Новые номера по акции скоро появятся.',
@@ -1714,6 +1715,7 @@ async function sozlamalarniYukla(){
   const tgA = $('#moreTg');
   const tgUrl = tidyLink(s.telegramLink, 't.me', 'vip_raqamlar_uz');
   if(tgA && tgUrl) tgA.href = tgUrl;
+  const akTg = $('#akTg'); if(akTg && tgUrl) akTg.href = tgUrl;   /* V228: Aksiya bannerida ham */
 
   /* Instagram — HAR DOIM rasmiy kanal. Admin paneldagi qiymat qanday
      bo'lishidan qat'i nazar, boshqa sahifaga olib ketmaydi. */
@@ -3812,6 +3814,45 @@ function aksiyaKorinadi(){
 }
 /* "99 000 so'mdan" — bo'limdagi ENG ARZON raqamdan hisoblanadi,
    ya'ni yozuv hech qachon yolg'on bo'lmaydi. */
+/* ==================================================================
+   V228: LED TABLO — aksiyadagi raqamlar bittadan, O'Z NARXI bilan,
+   har 2.8 soniyada almashadi (tasodifiy tartib, takrorlanmasdan).
+   Faqat Aksiya sahifasi ochiq bo'lsa ishlaydi.
+   ================================================================== */
+let AK_LED_NAVBAT = [], AK_LED_TM = 0, AK_LED_JORIY = null;
+function akLedKeyingi(){
+  const el = $('#akLed'); if(!el) return;
+  const ro = aksiyaRoyxati();
+  if(!ro.length){ el.hidden = true; return; }
+  el.hidden = false;
+  if(!AK_LED_NAVBAT.length) AK_LED_NAVBAT = shuffled(ro.map(n => n.id));
+  let n = null;
+  while(AK_LED_NAVBAT.length && !n){ const id = AK_LED_NAVBAT.pop(); n = ro.find(x => x.id === id) || null; }
+  if(!n) n = ro[0];
+  AK_LED_JORIY = n.id;
+  el.dataset.card = n.id;
+  el.setAttribute('aria-label', shortNumber(n.number) + ' — ' + formatPrice(n.price));
+  const r = $('#akLedR'), p = $('#akLedN');
+  const yoz = () => {
+    if(r) r.textContent = shortNumber(n.number);
+    if(p) p.textContent = formatPrice(n.price) + (isUsd(n) ? ' $' : (LANG === 'ru' ? ' сум' : " so'm"));
+  };
+  if(r && r.textContent && !document.documentElement.classList.contains('low')){
+    el.classList.remove('almash'); void el.offsetWidth; el.classList.add('almash');
+    setTimeout(yoz, 180);
+  }else yoz();
+}
+function akLedBoshla(){
+  if(AK_LED_TM && $('#akLedR') && $('#akLedR').textContent) return;   /* allaqachon aylanmoqda */
+  clearInterval(AK_LED_TM);
+  akLedKeyingi();
+  let kam = false;
+  try{ kam = window.matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){}
+  AK_LED_TM = setInterval(() => {
+    if(currentRoute !== 'aksiya' || document.hidden) return;
+    akLedKeyingi();
+  }, kam ? 5000 : 2800);
+}
 function aksiyaEngArzon(){
   let m = 0;
   for(const n of aksiyaRoyxati()){
@@ -3840,6 +3881,7 @@ function renderAksiya(){
         : `<b class="sg">${formatPrice(eng)}</b> <span>so'mdan</span>`)
     : '';
   const nb = $('#akNarx'); if(nb) nb.innerHTML = narxHtml;
+  akLedBoshla();
   /* Sarlavha ostidagi qator bo'sh qoladi: narx pastdagi bannerda katta
      qilib yozilgan — ikki marta takrorlash ortiqcha. */
 
@@ -4070,9 +4112,9 @@ function avtoNatijalar(){
   return out;
 }
 
-function avtoKarta(x){
+function avtoKarta(x, i){
   const n = x.n, m = x.m;
-  let h = numCard(n);
+  let h = numCard(n).replace('<article class="numcard', `<article style="--i:${(i || 0) % PAGE_SIZE}" class="av-kel numcard`);
   const eski = `<div class="nc-num sg">${esc(shortNumber(n.number))}</div>`;
   h = h.replace(eski, `<div class="nc-num sg av-num">${avtoBelgila(avD9(n), m)}</div>`);
   h = h.replace('<div class="nc-meta">',
@@ -4114,19 +4156,31 @@ function renderAvto(){
   /* Hali yozilmagan */
   if(q.length < 2){
     /* V213: admin Avto bo'limiga joylagan raqamlar — yozmasdan ham ko'rinadi */
-    const tanlangan = NUMBERS.filter(n => !n.reserved && avtomi(n))
-      .sort((a, b) => (Number(b.addedAt) || 0) - (Number(a.addedAt) || 0));
+    /* V218: bo'lim har ochilganda TASODIFIY tartib (avtoOch da
+       aralashtiriladi) — mijoz har safar boshqa raqamlarni ko'radi.
+       15 tadan ko'rsatiladi, "Yana ko'rsatish" keyingi 15 tasini
+       QO'SHADI (ro'yxat qayta chizilmaydi, joyidan sakramaydi). */
+    const tanlangan = NUMBERS.filter(n => !n.reserved && avtomi(n));
+    avtoAralashTartib(tanlangan);
+    tanlangan.sort((a, b) => AV_TARTIB.o[a.id] - AV_TARTIB.o[b.id]);
     const kes = tanlangan.slice(0, AV_SHOWN);
-    box.dataset.sig = 'tanlangan|' + tanlangan.length + '|' + AV_SHOWN + '|' + LANG;
-    box.innerHTML = kes.map(n => {
-      let h = numCard(n);
-      return h.replace('<div class="nc-meta">',
-        `<div class="nc-meta"><span class="tag av-maxsus">${LANG === 'ru' ? 'Для авто' : 'Avto uchun'}</span>`);
-    }).join('');
+    const karta = (n, i) => numCard(n)
+      .replace('<div class="nc-meta">', `<div class="nc-meta"><span class="tag av-maxsus">${LANG === 'ru' ? 'Для авто' : 'Avto uchun'}</span>`)
+      .replace('<article class="numcard', `<article style="--i:${i % PAGE_SIZE}" class="av-kel numcard`);
+    const sig = 'tanlangan|' + AV_TARTIB.k + '|' + tanlangan.length + '|' + LANG;
+    if(box.dataset.sig === sig && box.children.length && kes.length > box.children.length){
+      const vaqt = document.createElement('div');
+      const bosh = box.children.length;
+      vaqt.innerHTML = kes.slice(bosh).map((n, i) => karta(n, i)).join('');
+      while(vaqt.firstElementChild) box.appendChild(vaqt.firstElementChild);
+    }else if(box.dataset.sig !== sig || box.children.length !== kes.length){
+      box.dataset.sig = sig;
+      box.innerHTML = kes.map(karta).join('');
+    }
     if(more){
-      const qoldi = tanlangan.length > AV_SHOWN;
-      more.style.display = qoldi ? '' : 'none';
-      if(qoldi) more.textContent = t("Yana ko'rsatish");
+      const qoldi = tanlangan.length - AV_SHOWN;
+      more.style.display = qoldi > 0 ? '' : 'none';
+      if(qoldi > 0) more.textContent = t("Yana ko'rsatish") + ' (' + Math.min(qoldi, PAGE_SIZE) + ' / ' + qoldi + ')';
     }
     if(info) info.innerHTML = `<div class="av-bosh">
         <span class="av-bosh-ic" aria-hidden="true">
@@ -4136,7 +4190,7 @@ function renderAvto(){
         <p>${LANG === 'ru'
             ? 'Например, 782 — найдём телефонные номера, где после кода оператора есть 782.'
             : "Masalan 782 — operator kodidan keyin 782 qatnashgan telefon raqamlarini topamiz."}</p></div>
-      </div>${kes.length ? `<div class="av-sarl av-tanl"><span>${LANG === 'ru' ? 'Номера для авто' : 'Avto uchun tanlangan raqamlar'}</span></div>` : ''}`;
+      </div>${kes.length ? `<div class="av-sarl av-tanl"><span>${LANG === 'ru' ? 'Номера для авто' : 'Avto uchun tanlangan raqamlar'}</span><i class="av-jami sg">${tanlangan.length}</i><button type="button" class="av-aralash" data-avaralash aria-label="${LANG === 'ru' ? 'Перемешать' : 'Aralashtirish'}"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg><span>${LANG === 'ru' ? 'Перемешать' : 'Aralashtirish'}</span></button></div>` : ''}`;
     return;
   }
 
@@ -4171,7 +4225,7 @@ function renderAvto(){
   const imzo = [q, AV_R, list.length, LANG].join('|');
   if(box.dataset.sig === imzo && box.children.length && kesim.length > box.children.length){
     const vaqt = document.createElement('div');
-    vaqt.innerHTML = kesim.slice(box.children.length).map(avtoKarta).join('');
+    vaqt.innerHTML = kesim.slice(box.children.length).map((x, i) => avtoKarta(x, i)).join('');
     while(vaqt.firstElementChild) box.appendChild(vaqt.firstElementChild);
   }else{
     box.dataset.sig = imzo;
@@ -4233,6 +4287,11 @@ document.addEventListener('click', (e) => {
     return;
   }
   if(e.target.closest('#avMore')){ AV_SHOWN += PAGE_SIZE; renderAvto(); return; }
+  if(e.target.closest('[data-avaralash]')){
+    avtoAralash(); renderAvto();
+    const l = $('#avList'); if(l && l.scrollIntoView) try{ $('#avInfo').scrollIntoView({ behavior: 'smooth', block: 'start' }); }catch(_){}
+    return;
+  }
   if(e.target.closest('#avTozala')){
     ['#avRaqam', '#avReg'].forEach(s => { const el = $(s); if(el) el.value = ''; });
     avtoYozildi();
@@ -4277,7 +4336,19 @@ function avtoKartochkaHolati(yoqiq){
 }
 
 /* Sahifa ochilganda */
+/* V218: tasodifiy tartib — bo'lim ochilganda (yoki "Aralashtirish"
+   bosilganda) yangilanadi; keyin qo'shilgan raqam oxiriga tushadi. */
+const AV_TARTIB = { k: 0, o: {}, n: 0 };
+function avtoAralash(){
+  AV_TARTIB.k++; AV_TARTIB.o = {}; AV_TARTIB.n = 0; AV_SHOWN = PAGE_SIZE;
+}
+function avtoAralashTartib(ro){
+  const yangi = ro.filter(n => AV_TARTIB.o[n.id] === undefined);
+  for(let i = yangi.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); const x = yangi[i]; yangi[i] = yangi[j]; yangi[j] = x; }
+  yangi.forEach(n => { AV_TARTIB.o[n.id] = AV_TARTIB.n++; });
+}
 function avtoOch(){
+  avtoAralash();
   avtoMisollar();
   const v = avtoQiymat(); AV_Q = v.q; AV_R = v.r;
   renderAvto();
@@ -4291,7 +4362,21 @@ function avtoOch(){
    "90 500 07 82". Har 3.4 soniyada boshqasiga almashadi. Harakat
    kamaytirilgan qurilmada (reduced-motion) almashmaydi. */
 const AV_HUDUD = ['01','10','20','25','30','40','50','60','70','75','80','85','90','95'];
-const AV_HARF = 'ABDEFHKLMNOPQRSTUVXYZ';
+/* V223: namunada harflar — UCHALASI BIR XIL (Z 242 ZZ). "I" dan
+   boshqa barcha lotin harflari navbat bilan, tasodifiy tartibda keladi:
+   to'plam aralashtiriladi va tugaguncha takrorlanmaydi. */
+const AV_HARF = 'ABCDEFGHJKLMNOPQRSTUVWXYZ';
+let AVK_HARF_NAVBAT = [];
+function avkKeyingiHarf(oldingi){
+  if(!AVK_HARF_NAVBAT.length){
+    AVK_HARF_NAVBAT = AV_HARF.split('');
+    for(let i = AVK_HARF_NAVBAT.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); const x = AVK_HARF_NAVBAT[i]; AVK_HARF_NAVBAT[i] = AVK_HARF_NAVBAT[j]; AVK_HARF_NAVBAT[j] = x; }
+    /* yangi aylana avvalgisining oxirgi harfi bilan boshlanmasin */
+    if(AVK_HARF_NAVBAT[AVK_HARF_NAVBAT.length - 1] === oldingi) AVK_HARF_NAVBAT.unshift(AVK_HARF_NAVBAT.pop());
+  }
+  return AVK_HARF_NAVBAT.pop();
+}
+let AVK_HARF = '';
 let AVK_ROYXAT = [], AVK_I = 0, AVK_TM = 0;
 function avtoKirishYangila(){
   const el = $('#avkTel'); if(!el) return;
@@ -4304,13 +4389,13 @@ function avtoKirishYangila(){
   if(!AVK_ROYXAT.length) return;
   const n = AVK_ROYXAT[AVK_I % AVK_ROYXAT.length]; AVK_I++;
   const d9 = avD9(n), u = d9.slice(6);
-  const harf = (k) => AV_HARF[(parseInt(d9.slice(k, k + 2), 10) || 0) % AV_HARF.length];
+  const h = AVK_HARF = avkKeyingiHarf(AVK_HARF);
   const hudud = AV_HUDUD[(parseInt(d9.slice(2, 4), 10) || 0) % AV_HUDUD.length];
   const m = { joylar: [6], uz: 3, rj: -1 };
   const ish = () => {
     const a = $('#avkReg'), b = $('#avkPlate');
     if(a) a.textContent = hudud;
-    if(b) b.innerHTML = `${harf(2)} <b>${u}</b> ${harf(4)}${harf(6)}`;
+    if(b) b.innerHTML = `${h} <b>${u}</b> ${h}${h}`;
     el.innerHTML = avtoBelgila(d9, m);
   };
   const k = $('#avkNamuna');
@@ -4629,7 +4714,7 @@ function ikkinchiQism(){
   if(IKKINCHI_QISM) return IKKINCHI_QISM;
   IKKINCHI_QISM = new Promise((bajarildi, xato)=>{
     const s = document.createElement('script');
-    s.src = '/assets/app2.js?v=217';   /* V202: sw.js dagi V bilan BIR XIL bo'lishi SHART — aks holda oflayn rejimda bu fayl umuman yuklanmaydi */
+    s.src = '/assets/app2.js?v=229';   /* V202: sw.js dagi V bilan BIR XIL bo'lishi SHART — aks holda oflayn rejimda bu fayl umuman yuklanmaydi */
     s.async = true;
     s.onload = ()=> bajarildi(true);
     s.onerror = ()=>{ IKKINCHI_QISM = null; xato(new Error('app2 yuklanmadi')); };
@@ -5253,7 +5338,7 @@ document.addEventListener('click', (e)=>{
   const pay = e.target.closest('[data-pay]');
   if(pay){ ORD.paymentType = pay.dataset.pay; recalcMonthly(); renderOrder(); return; }
   const mon = e.target.closest('[data-mon]');
-  if(mon){ ORD.months = Number(mon.dataset.mon); recalcMonthly(); renderOrder(); return; }
+  if(mon){ if(ozMuddat(Number(mon.dataset.mon))) return; ORD.months = Number(mon.dataset.mon); recalcMonthly(); renderOrder(); return; }
 
   if(e.target.closest('#geoBtn')){ useMyLocation(); return; }
 

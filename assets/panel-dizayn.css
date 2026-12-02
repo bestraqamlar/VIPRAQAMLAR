@@ -2564,3 +2564,47 @@ html[data-theme="dark"] .kb-j, html[data-theme="dark"] .kb-btn{ background:rgba(
 html[data-theme="dark"] .oy-panel, html[data-theme="dark"] .op-tez button, html[data-theme="dark"] .op-sana{ background:rgba(255,255,255,.04) !important; }
 html[data-theme="dark"] .iz-q, html[data-theme="dark"] .op-matn{ background:rgba(255,255,255,.05); }
 .bp-tag.bp-bolib{ flex:none; color:#067647; font-weight:700; white-space:nowrap; }
+
+/* ================= 41. V219 — AVTO: BELGILAB / HAMMASINI O'CHIRISH ================= */
+#paneAvto .av-adm-asbob{ display:flex; flex-wrap:wrap; align-items:center; gap:8px 10px; margin:0 0 10px; padding:10px 12px;
+  border-radius:14px; background:var(--card-2, #F9FAFB); border:1px solid var(--line, #EAECF0); position:sticky; top:62px; z-index:3; }
+#paneAvto label.av-adm-hamma{ display:inline-flex !important; align-items:center; gap:8px; margin:0 !important; padding:0 !important;
+  font-size:13px !important; font-weight:750 !important; color:inherit !important; cursor:pointer; background:none !important; border:0 !important; }
+#paneAvto .av-adm-asbob input[type="checkbox"], #paneAvto .av-adm-cb{ width:19px !important; height:19px !important; margin:0 !important;
+  flex:none; accent-color:#D92D20; cursor:pointer; }
+.av-adm-tsoni{ font-size:12.5px; font-weight:700; color:#B42318; }
+#paneAvto .av-adm-asbob button{ display:inline-flex !important; align-items:center; width:auto !important; height:34px !important;
+  padding:0 12px !important; margin:0 !important; border-radius:10px !important; font-size:12.5px !important; font-weight:750 !important;
+  border:1px solid rgba(217,45,32,.35) !important; background:var(--card, #fff) !important; color:#D92D20 !important; box-shadow:none !important; cursor:pointer; }
+#paneAvto .av-adm-asbob #avtoTanlOchir{ margin-left:auto !important; }
+#paneAvto .av-adm-asbob #avtoTanlOchir:not(:disabled){ background:#D92D20 !important; color:#fff !important; border-color:#D92D20 !important; }
+#paneAvto .av-adm-asbob button:disabled{ opacity:.45; cursor:default; }
+#paneAvto .av-adm-asbob button.to{ border-style:dashed !important; }
+#paneAvto label.av-adm-raqam{ display:flex !important; align-items:center; gap:12px; margin:0 !important; padding:0 !important; cursor:pointer;
+  font-size:inherit !important; font-weight:inherit !important; color:inherit !important; background:none !important; border:0 !important; }
+.av-adm-rm{ min-width:0; }
+.av-adm-rm b{ display:block; color:var(--ink, #101828); font-size:16px; font-weight:800; letter-spacing:.02em; font-variant-numeric:tabular-nums; }
+.av-adm-rm > span{ font-size:12px; color:var(--muted, #667085); font-weight:600; }
+.av-adm-row.tanl{ border-color:rgba(217,45,32,.45); background:rgba(217,45,32,.05); }
+html[data-theme="dark"] #paneAvto .av-adm-asbob{ background:rgba(255,255,255,.03); }
+html[data-theme="dark"] #paneAvto .av-adm-asbob button{ background:rgba(255,255,255,.04) !important; }
+@media (max-width:600px){
+  #paneAvto .av-adm-asbob{ position:static; }
+  .av-adm-rm b{ font-size:14.5px; }
+  #paneAvto .av-adm-asbob #avtoTanlOchir{ margin-left:0 !important; }
+  #paneAvto .av-adm-asbob button{ flex:1 1 auto; justify-content:center; }
+}
+html[data-theme="dark"] .av-adm-rm b{ color:#E6EAF2; }
+
+/* ================= 42. V224 — KO'P RAQAM: "AKSIYA KATALOGI" ================= */
+.bulk-joy{ display:flex; gap:6px; margin:0 0 9px; padding:4px; border-radius:12px; background:var(--panel-2, #F2F4F7); border:1px solid var(--line, #EAECF0); width:max-content; max-width:100%; }
+.bulk-joy button{ width:auto !important; height:34px !important; margin:0 !important; padding:0 14px !important; border-radius:9px !important; border:0 !important;
+  background:transparent !important; color:var(--muted, #667085) !important; font-size:12.5px !important; font-weight:750 !important; box-shadow:none !important; cursor:pointer; white-space:nowrap; }
+.bulk-joy button.on{ background:var(--card, #fff) !important; color:var(--ink, #101828) !important; box-shadow:0 1px 3px rgba(16,24,40,.12) !important; }
+.bulk-joy button[data-bulkjoy="aksiya"].on{ background:#F04438 !important; color:#fff !important; }
+.bulk-joy-izoh{ margin:-2px 0 9px; padding:8px 11px; border-radius:10px; background:rgba(240,68,56,.08); color:#B42318; font-size:12px; font-weight:600; line-height:1.45; }
+.bulk-joy-izoh[hidden]{ display:none; }
+.bp-tag.bp-aksiya{ flex:none; color:#D92D20; font-weight:750; white-space:nowrap; }
+html[data-theme="dark"] .bulk-joy{ background:rgba(255,255,255,.04); }
+html[data-theme="dark"] .bulk-joy button.on{ background:rgba(255,255,255,.1) !important; color:#fff !important; }
+@media (max-width:480px){ .bulk-joy{ width:100%; } .bulk-joy button{ flex:1; padding:0 8px !important; } }

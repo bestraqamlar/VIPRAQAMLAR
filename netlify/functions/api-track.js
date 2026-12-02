@@ -68,6 +68,7 @@ exports.handler = async function (event) {
   // Firestore'ga BITTA yozuv ketadi.
   const nums = {};       // id -> {views, clicks, orders, number}
   const misses = {};     // kalit -> {q, count}
+  const avto = {};       // V213: "Avto raqamga mos" qidiruvlari — kalit -> {q, jami, topilmadi, hudud}
   const day = { views: 0, clicks: 0, orders: 0, misses: 0, forma: 0, urinish: 0, xato: 0 };
 
   for (const e of events) {
@@ -86,6 +87,18 @@ exports.handler = async function (event) {
            urinish — "Yuborish" bosildi
            xato    — yuborish ishlamadi (raqam yo'qotildi) */
       day[t] = (day[t] || 0) + 1;
+    } else if (t === 'avto') {
+      /* V213: mijoz Avto bo'limida mashina raqamidagi sonlarni qidirdi.
+         Faqat SONLAR saqlanadi (2-4 xona va ixtiyoriy 2 xonali hudud
+         kodi) — hech qanday shaxsiy ma'lumot yo'q. */
+      const q = String(e.q || '').replace(/\D/g, '').slice(0, 4);
+      if (q.length < 2) continue;
+      const r = String(e.r || '').replace(/\D/g, '');
+      const k = 'a' + q;
+      const a = avto[k] || (avto[k] = { q, jami: 0, topilmadi: 0, hudud: {} });
+      a.jami += 1;
+      if (Number(e.n) === 0) a.topilmadi += 1;
+      if (r.length === 2) a.hudud[r] = (a.hudud[r] || 0) + 1;
     } else if (t === 'miss') {
       const q = String(e.q || '').replace(/[^0-9*]/g, '').slice(0, 12);
       if (q.length < 2) continue;
@@ -114,6 +127,18 @@ exports.handler = async function (event) {
   for (const k of Object.keys(misses)) {
     const m = misses[k];
     batch.set(db.collection('stats_searches').doc(k), { q: m.q, count: INC(m.count), lastAt: now }, { merge: true });
+    writes++;
+  }
+  for (const k of Object.keys(avto)) {
+    const a = avto[k];
+    const patch = { q: a.q, jami: INC(a.jami), lastAt: now };
+    if (a.topilmadi) { patch.topilmadi = INC(a.topilmadi); patch.topilmadiAt = now; }
+    else patch.topildiAt = now;
+    /* set(..., {merge:true}) da nuqtali kalit ("hudud.01") yo'l emas, oddiy
+       nom bo'lib qoladi — shuning uchun ichma-ich obyekt beriladi */
+    const hk = Object.keys(a.hudud);
+    if (hk.length) { patch.hudud = {}; for (const r of hk) patch.hudud[r] = INC(a.hudud[r]); }
+    batch.set(db.collection('stats_avto').doc(k), patch, { merge: true });
     writes++;
   }
   if (day.views || day.clicks || day.orders || day.misses || day.forma || day.urinish || day.xato) {
