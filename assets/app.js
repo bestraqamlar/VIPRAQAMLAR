@@ -450,7 +450,14 @@ function aksiyami(n){
   const narx = Number(n.price) || 0;
   return AKSIYA_CHEGARA > 0 && narx > 0 && narx <= AKSIYA_CHEGARA && !isUsd(n);
 }
-const vipmi = (n) => !aksiyami(n);
+/* V213: admin "Avto raqam" bo'limiga joylagan raqam — FAQAT saytdagi
+   "Avto raqamga mos" bo'limida ko'rinadi (mijoz tanlovi): VIP katalog,
+   bosh sahifa, karusel, Aksiya va bo'lib to'lash ro'yxatida yo'q. */
+const avtomi = (n) => !!(n && n.avto === true);
+const vipmi = (n) => !aksiyami(n) && !avtomi(n);
+/* V217: Avto bo'limiga joylangan, bo'lib to'lashli raqamda NAQD summa
+   umuman ko'rsatilmaydi — faqat oylik to'lov (6/12/24 oy). */
+const naqdsizmi = (n) => avtomi(n) && !isUsd(n) && installmentAllowed(n) && oylikMuddatlar(n).length > 0;
 
 function hasActiveDiscount(i){
   if(!i || !i.oldPrice || !(i.oldPrice > i.price)) return false;
@@ -527,7 +534,8 @@ function oylikBoshTolov(item, months){
 /* Qaysi muddatlar mavjud */
 function oylikMuddatlar(item){
   if(!item || isUsd(item)) return [];
-  const aniq = [6,12,24,36].filter(m => insAniqSumma(item, m));
+  /* V217: muddatlar faqat 6, 12, 24 oy (36 oy olib tashlandi) */
+  const aniq = [6,12,24].filter(m => insAniqSumma(item, m));
   if(aniq.length) return aniq;
   const fin = installmentFinancingFor(item);
   if(fin) return [6,12,24].filter(m => fin.monthly[m]);
@@ -535,7 +543,7 @@ function oylikMuddatlar(item){
     const l = [6,12,24].filter(m => Number(item['dealMonthly' + m]) > 0);
     if(l.length) return l;
   }
-  if(item.installment === true) return [6,12,24,36];
+  if(item.installment === true) return [6,12,24];
   return [];
 }
 /* Kartochkada ko'rsatiladigan ASOSIY variant: 24 oy bo'lsa o'sha,
@@ -1382,7 +1390,7 @@ function favSnapshot(id){
     id: it.id, number: it.number, operator: it.operator || '',
     price: it.price || 0, oldPrice: it.oldPrice || 0,
     installment: !!it.installment, featured: !!it.featured,
-    reserved: !!it.reserved, live: !!it.live, aksiya: !!it.aksiya,
+    reserved: !!it.reserved, live: !!it.live, aksiya: !!it.aksiya, avto: !!it.avto,
     dealMonthly6: it.dealMonthly6, dealMonthly12: it.dealMonthly12, dealMonthly24: it.dealMonthly24,
     dailyDeal: !!it.dailyDeal, monthly6: it.monthly6, monthly12: it.monthly12, monthly24: it.monthly24
   };
@@ -1593,6 +1601,7 @@ function indeksniOch(pack){
           featured:    !!(fl & 4),
           dailyDeal:   !!(fl & 8),
           aksiya:      !!(fl & 16),          /* V210: qo'lda Aksiyaga qo'yilgan */
+          avto:        !!(fl & 32),          /* V213: faqat "Avto raqamga mos" bo'limida */
           tier: IDX_TIERS[+rows.slice(q[5] + 1, q[6]) || 0] || ''
         };
         /* qo'shimcha maydonlar — raqamlarning ozchiligida bo'ladi */
@@ -1691,6 +1700,9 @@ async function sozlamalarniYukla(){
   /* V210: Aksiya chegarasi o'zgargan bo'lsa — bosh sahifa tanlovi ham
      qayta tuziladi (unda endi Aksiyaga o'tgan raqam qolib ketmasin). */
   if(aksiyaChegarasiniQoy(s.aksiyaChegara)){ try{ pickHome(true); }catch(e){} }
+  /* V213: bosh sahifadagi "Avto raqamga mos" kartochkasi yoqilganmi */
+  try{ localStorage.setItem('vip_avto_k', s.avtoKartochka === false ? '0' : '1'); }catch(e){}
+  avtoKartochkaHolati(s.avtoKartochka !== false);
   if(s.installmentRates){
     installmentRates = {
       6:Number(s.installmentRates[6])||installmentRates[6], 12:Number(s.installmentRates[12])||installmentRates[12],
@@ -2436,6 +2448,8 @@ function renderStories(){
 
 function renderHome(){
   renderStories();
+  /* V213: kartochka admin paneldan yoqiladi/o'chiriladi */
+  avtoKartochkaHolati();
   /* V212: "Avto raqamga mos" kartochkasidagi jonli namuna */
   if(numbersLoaded && !AVK_TM && NUMBERS.length){ try{ avtoKirishBoshla(); }catch(e){} }
   const avail = NUMBERS.filter(n => !n.reserved && vipmi(n));
@@ -3511,7 +3525,7 @@ function narxDomen(){
   if(NARX_DOM_KESH && NARX_DOM_N === NUMBERS.length && NARX_DOM_AK === AKSIYA_CHEGARA) return NARX_DOM_KESH;
   let min = Infinity, max = 0;
   for(const n of NUMBERS){
-    if(isUsd(n) || aksiyami(n)) continue;
+    if(isUsd(n) || aksiyami(n) || avtomi(n)) continue;
     const v = Number(n.price) || 0;
     if(v <= 0) continue;
     if(v < min) min = v;
@@ -3781,7 +3795,7 @@ const AK_SORTS = [['cheap','Avval arzoni'],['expensive','Avval qimmati'],['defau
 let akOp = '', akSort = 'cheap', akQidir = '', akShown = PAGE_SIZE;
 
 function aksiyaRoyxati(){
-  return NUMBERS.filter(n => !n.reserved && aksiyami(n));
+  return NUMBERS.filter(n => !n.reserved && aksiyami(n) && !avtomi(n));
 }
 function aksiyaKorinadi(){
   let list = aksiyaRoyxati();
@@ -4000,8 +4014,10 @@ function avtoMos(n, q, r){
       }
     }
   }
+  /* V213: admin Avto bo'limiga atayin joylagan raqam — doim tepada */
+  if(avtomi(n)) ball += 200;
   /* d9 dagi o'rinlar (operator kodi 2 xona) */
-  return { ball, teg, joylar: joylar.map(j => j + 2), uz: q.length, rj: rj > -1 ? rj + 2 : -1 };
+  return { ball, teg, joylar: joylar.map(j => j + 2), uz: q.length, rj: rj > -1 ? rj + 2 : -1, avto: avtomi(n) };
 }
 
 /* "90 500 07 82" — topilgan xonalar <b> ichida.
@@ -4060,7 +4076,7 @@ function avtoKarta(x){
   const eski = `<div class="nc-num sg">${esc(shortNumber(n.number))}</div>`;
   h = h.replace(eski, `<div class="nc-num sg av-num">${avtoBelgila(avD9(n), m)}</div>`);
   h = h.replace('<div class="nc-meta">',
-    `<div class="nc-meta"><span class="tag av-teg av-teg-${m.teg}">${esc(avTeg(m.teg))}</span>`);
+    `<div class="nc-meta">${m.avto ? `<span class="tag av-maxsus">${LANG === 'ru' ? 'Для авто' : 'Avto uchun'}</span>` : ''}<span class="tag av-teg av-teg-${m.teg}">${esc(avTeg(m.teg))}</span>`);
   return h;
 }
 
@@ -4097,8 +4113,21 @@ function renderAvto(){
 
   /* Hali yozilmagan */
   if(q.length < 2){
-    box.innerHTML = '';
-    if(more) more.style.display = 'none';
+    /* V213: admin Avto bo'limiga joylagan raqamlar — yozmasdan ham ko'rinadi */
+    const tanlangan = NUMBERS.filter(n => !n.reserved && avtomi(n))
+      .sort((a, b) => (Number(b.addedAt) || 0) - (Number(a.addedAt) || 0));
+    const kes = tanlangan.slice(0, AV_SHOWN);
+    box.dataset.sig = 'tanlangan|' + tanlangan.length + '|' + AV_SHOWN + '|' + LANG;
+    box.innerHTML = kes.map(n => {
+      let h = numCard(n);
+      return h.replace('<div class="nc-meta">',
+        `<div class="nc-meta"><span class="tag av-maxsus">${LANG === 'ru' ? 'Для авто' : 'Avto uchun'}</span>`);
+    }).join('');
+    if(more){
+      const qoldi = tanlangan.length > AV_SHOWN;
+      more.style.display = qoldi ? '' : 'none';
+      if(qoldi) more.textContent = t("Yana ko'rsatish");
+    }
     if(info) info.innerHTML = `<div class="av-bosh">
         <span class="av-bosh-ic" aria-hidden="true">
           <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 16l1.5-5.5A2 2 0 0 1 8.4 9h7.2a2 2 0 0 1 1.9 1.5L19 16"/><path d="M4 16h16v3H4z"/><circle cx="7.5" cy="19" r="1.4"/><circle cx="16.5" cy="19" r="1.4"/></svg>
@@ -4107,7 +4136,7 @@ function renderAvto(){
         <p>${LANG === 'ru'
             ? 'Например, 782 — найдём телефонные номера, где после кода оператора есть 782.'
             : "Masalan 782 — operator kodidan keyin 782 qatnashgan telefon raqamlarini topamiz."}</p></div>
-      </div>`;
+      </div>${kes.length ? `<div class="av-sarl av-tanl"><span>${LANG === 'ru' ? 'Номера для авто' : 'Avto uchun tanlangan raqamlar'}</span></div>` : ''}`;
     return;
   }
 
@@ -4155,6 +4184,25 @@ function renderAvto(){
   }
 }
 
+/* V213: QIDIRUVNI YOZIB QO'YISH — admin panelda "Mijozlar nimani
+   qidirdi" va "Topilmagan qidiruvlar" uchun. Mijoz yozishni to'xtatib
+   1.5 soniya turgandan keyin (oraliq harflar emas, YAKUNIY so'z) va
+   kamida 3 xona bo'lsa yuboriladi. Bitta seansda bir xil qidiruv bir
+   marta sanaladi. Yuboriladigani faqat SONLAR — shaxsiy ma'lumot yo'q. */
+let AV_LOG_TM = 0;
+function avtoQidiruvniYoz(){
+  clearTimeout(AV_LOG_TM);
+  const q = AV_Q, r = AV_R;
+  if(q.length < 3) return;
+  AV_LOG_TM = setTimeout(() => {
+    if(q !== AV_Q || r !== AV_R || AV_SERVER_BAND) return;
+    const kalit = 'vip_avq_' + q + '_' + r;
+    try{ if(sessionStorage.getItem(kalit)) return; sessionStorage.setItem(kalit, '1'); }catch(e){}
+    const n = avtoNatijalar().length;
+    try{ trackPush({ t: 'avto', q, r, n }); }catch(e){}
+  }, 1500);
+}
+
 /* Yozish — 120 ms jim turgandan keyin qidiradi (har harfda emas) */
 function avtoYozildi(){
   const reg = $('#avReg'), raq = $('#avRaqam');
@@ -4170,6 +4218,7 @@ function avtoYozildi(){
     AV_Q = v.q; AV_R = v.r; AV_SHOWN = PAGE_SIZE;
     renderAvto();
     avtoServerdan();
+    avtoQidiruvniYoz();
   }, 120);
 }
 document.addEventListener('input', (e) => {
@@ -4214,6 +4263,19 @@ function avtoMisollar(){
     : '';
 }
 
+/* V213: bosh sahifa kartochkasi ko'rinadimi (admin paneldan boshqariladi).
+   Sozlama kelguncha oxirgi ma'lum holat telefonda eslab qolinadi —
+   o'chirilgan kartochka bir lahzaga ham ko'rinib qolmasin. */
+function avtoKartochkaHolati(yoqiq){
+  if(yoqiq === undefined){
+    yoqiq = true;
+    try{ yoqiq = localStorage.getItem('vip_avto_k') !== '0'; }catch(e){}
+  }
+  document.documentElement.classList.toggle('avk-yoq', !yoqiq);
+  const k = $('.avto-kirish');
+  if(k) k.style.display = yoqiq ? '' : 'none';
+}
+
 /* Sahifa ochilganda */
 function avtoOch(){
   avtoMisollar();
@@ -4235,7 +4297,9 @@ function avtoKirishYangila(){
   const el = $('#avkTel'); if(!el) return;
   if(!AVK_ROYXAT.length){
     const bor = NUMBERS.filter(n => !n.reserved && avD9(n).length === 9);
-    AVK_ROYXAT = shuffled(bor).slice(0, 6);
+    /* V213: admin Avto bo'limiga joylaganlari bo'lsa — namuna o'shalardan */
+    const maxsus = bor.filter(avtomi);
+    AVK_ROYXAT = shuffled(maxsus.length >= 2 ? maxsus : bor).slice(0, 6);
   }
   if(!AVK_ROYXAT.length) return;
   const n = AVK_ROYXAT[AVK_I % AVK_ROYXAT.length]; AVK_I++;
@@ -4565,7 +4629,7 @@ function ikkinchiQism(){
   if(IKKINCHI_QISM) return IKKINCHI_QISM;
   IKKINCHI_QISM = new Promise((bajarildi, xato)=>{
     const s = document.createElement('script');
-    s.src = '/assets/app2.js?v=212';   /* V202: sw.js dagi V bilan BIR XIL bo'lishi SHART — aks holda oflayn rejimda bu fayl umuman yuklanmaydi */
+    s.src = '/assets/app2.js?v=217';   /* V202: sw.js dagi V bilan BIR XIL bo'lishi SHART — aks holda oflayn rejimda bu fayl umuman yuklanmaydi */
     s.async = true;
     s.onload = ()=> bajarildi(true);
     s.onerror = ()=>{ IKKINCHI_QISM = null; xato(new Error('app2 yuklanmadi')); };

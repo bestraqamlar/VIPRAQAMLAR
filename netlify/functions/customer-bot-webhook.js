@@ -190,7 +190,7 @@ function tezlikOk(chatId){
    kutayotgan bo'lsa — yozgan raqamini ISM deb qabul qilardi va
    oxirida bo'm-bo'sh buyurtma ("+998 00-000-00-00", narxi noma'lum)
    yozilib qolardi. Shuning uchun bu bosqichlar ESKIRADI. */
-const CHALA_BOSQICHLAR = ['awaiting_name','awaiting_phone','awaiting_region','awaiting_district','confirm','kabinet_bind'];
+const CHALA_BOSQICHLAR = ['awaiting_name','awaiting_phone','awaiting_region','awaiting_district','confirm','kabinet_bind','kr_kontakt','kr_tasdiq'];
 const SEANS_MUDDATI = 30 * 60 * 1000;      // 30 daqiqa
 
 async function getSession(chatId){
@@ -614,7 +614,7 @@ async function showNumberDetail(chatId, item, instOnly){
   }
   // Dollarlik raqam — faqat naqt to'lov (bo'lib to'lash hisob-kitobi so'mda)
   if(item.installment && !isUsd(item)){
-    text += `💰 Raqamni 6,12,24,36 oygacha bo'lib to'lash sharti bilan olish mumkin.\n`;
+    text += `💰 Raqamni 6, 12, 24 oygacha bo'lib to'lash sharti bilan olish mumkin.\n`;
   }
   if(item.reserved){
     text += `\n⚠️ Bu raqam hozir band qilinmoqda.`;
@@ -1057,6 +1057,14 @@ async function handleFreeTextReply(chatId, text, from, control){
 
 /* ---------------- Asosiy handler ---------------- */
 
+/* ============ KREDIT MIJOZLARI (V215) ============
+   "📄 Shartnomalarim": bir marta ulanish, keyin eslatmalar o'zi keladi.
+   Mantiq: lib/kreditBot.js, xabarlar: lib/kreditXabar.js */
+const KB = require('./lib/kreditBot').yaratish({
+  db, send, sendHtml, saveSession, withRetry, mainMenuKeyboard,
+  menyuTugmalari: Object.keys(BTN).map(k => BTN[k]).filter(v => v !== BTN.CANCEL)
+});
+
 exports.handler = async function (event) {
   if (event.httpMethod !== 'POST') return { statusCode: 405, body: 'Method Not Allowed' };
 
@@ -1092,6 +1100,12 @@ exports.handler = async function (event) {
     // Har qanday tugma bosilganda — o'sha xabardagi tugmalarni darhol olib tashlaymiz,
     // shunda mijoz eski tugmalarga chalg'imaydi, faqat oxirgi (joriy) tugmalar ko'rinadi.
     await clearInlineButtons(chatId, cq.message.message_id);
+
+    /* V215: kredit shartnomasi tugmalari (to'lov jadvali) */
+    if(await KB.callback(chatId, data)){
+      await tg('answerCallbackQuery', { callback_query_id: cq.id });
+      return { statusCode: 200, body: 'ok' };
+    }
 
     if(data === 'backmenu' || data === 'cancelview'){
       session = { step: 'menu' };
@@ -1167,7 +1181,7 @@ exports.handler = async function (event) {
       }
       const price = numberDoc.data().price || 0;
       const rates = await getInstallmentRates();
-      const months = [6, 12, 24, 36];
+      const months = [6, 12, 24];   /* V217: 36 oy olib tashlandi */
       const tierButtons = months.map(m => {
         const rate = rates[m] || 0;
         const total = price * (1 + rate / 100);
@@ -1447,6 +1461,13 @@ exports.handler = async function (event) {
      MIJOZ BOTDA BIRON ISH QILAYOTGAN BO'LSA (masalan buyurtma
      berayotgan bo'lsa) — o'sha bosqich SAQLANADI va kod
      yuborilgandan keyin joyiga QAYTARILADI, ya'ni ishi buzilmaydi. */
+  /* V215: kredit mijozining SHAXSIY havolasi — bosishi bilan ulanadi */
+  if(text.indexOf('/start kr_') === 0){
+    await saveSession(chatId, { step: 'menu' });
+    await KB.havola(chatId, message.from || {}, text.slice(7));
+    return { statusCode: 200, body: 'ok' };
+  }
+
   if(text.indexOf('/start k_') === 0 || text.indexOf('/kabinet k_') === 0){
     const nonce = text.split('k_')[1].trim().slice(0, 64);
     /* Mijozning yarim qolgan ishi saqlanadi — lekin kabinet
@@ -1508,6 +1529,19 @@ exports.handler = async function (event) {
     if(session.oldin){
       await send(chatId, "Davom etamiz — to'xtagan joyingizdan.", contactKeyboard());
     }
+    return { statusCode: 200, body: 'ok' };
+  }
+
+  /* V215: kredit shartnomasiga ulanish qadamlari (kontakt -> tasdiq) */
+  if(await KB.qadam(chatId, message, session)) return { statusCode: 200, body: 'ok' };
+  if(text === '/shartnomalarim'){
+    if(await KB.blokmi(chatId, session)) return { statusCode: 200, body: 'ok' };
+    await KB.menyu(chatId, session);
+    return { statusCode: 200, body: 'ok' };
+  }
+  if(text === '/yangi_shartnoma'){
+    if(await KB.blokmi(chatId, session)) return { statusCode: 200, body: 'ok' };
+    await KB.royxatdanOtish(chatId);
     return { statusCode: 200, body: 'ok' };
   }
 
@@ -1737,9 +1771,9 @@ exports.handler = async function (event) {
       return { statusCode: 200, body: 'ok' };
     }
     if(text === BTN.CONTRACTS){
-      session = { step: 'awaiting_contract_id' };
-      await saveSession(chatId, session);
-      await send(chatId, 'Shartnoma raqamini kiriting:', cancelKeyboard());
+      /* V215: ulangan bo'lsa — shartnomalar darhol; aks holda bir martalik ulanish */
+      if(await KB.blokmi(chatId, session)) return { statusCode: 200, body: 'ok' };
+      await KB.menyu(chatId, session);
       return { statusCode: 200, body: 'ok' };
     }
     if(text === BTN.ZAKAZ){
@@ -2024,7 +2058,11 @@ exports.handler = async function (event) {
     // yuborilishi uchun chat ID'sini shartnomaga bog'lab qo'yamiz
     // (agar hali bog'lanmagan bo'lsa).
     if(!cdata.customerChatId){
-      await withRetry(() => db.collection('credit_contracts').doc(contractId).update({ customerChatId: String(chatId) }));
+      /* V215: ulanish vaqti, usuli va jurnal yozuvi bilan (admin ko'radi) */
+      await KB.bogla([{ ref: doc.ref, id: doc.id, data: cdata }], chatId, message.from || {}, 'shartnoma+raqam');
+      await sendHtml(chatId, '✅ Shartnoma shu Telegram\u2018ga ulandi — endi to\u2018lov eslatmalari va tasdiqlar avtomatik keladi.');
+    }else if(String(cdata.customerChatId) !== String(chatId)){
+      await sendHtml(chatId, '⚠️ Bu shartnoma boshqa Telegram hisobiga ulangan. Eslatmalarni shu yerga olish uchun menejerga murojaat qiling: +998878880101');
     }
 
     const now = Date.now();

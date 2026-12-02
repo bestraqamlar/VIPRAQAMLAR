@@ -40,7 +40,7 @@ function openOrder(id){
      Endi bu yerda FORMA OCHILDI qadami sanaladi; haqiqiy buyurtma esa
      faqat yozuv muvaffaqiyatli bo'lgandan keyin (pastda). */
   try{ trackFormaOchildi(item); }catch(e){}
-  Object.assign(ORD, { item, step:1, paymentType: (item.installment && installmentAllowed(item)) ? 'installment' : 'cash',
+  Object.assign(ORD, { item, step:1, paymentType: ((item.installment && installmentAllowed(item)) || naqdsizmi(item)) ? 'installment' : 'cash',
     months:6, monthly:0, down:0, location:null, orderId:null, sorovId:null });
   try{
     ORD.name = localStorage.getItem('vip_name') || '';
@@ -99,7 +99,7 @@ function renderOrder(){
       <div class="card" style="margin-top:12px">
         <div class="eyebrow">${t("To'lov usuli")}</div>
         <div style="margin-top:12px;display:flex;gap:9px">
-          ${['cash','installment'].map(p => `<button data-pay="${p}" style="flex:1;padding:13px 10px;border-radius:14px;border:1.5px solid ${ORD.paymentType===p?'var(--blue)':'var(--line-2)'};background:${ORD.paymentType===p?'var(--blue-tint)':'var(--card)'};text-align:center">
+          ${(naqdsizmi(it) ? ['installment'] : ['cash','installment']).map(p => `<button data-pay="${p}" style="flex:1;padding:13px 10px;border-radius:14px;border:1.5px solid ${ORD.paymentType===p?'var(--blue)':'var(--line-2)'};background:${ORD.paymentType===p?'var(--blue-tint)':'var(--card)'};text-align:center">
             <span style="display:block;font-size:13.5px;font-weight:${ORD.paymentType===p?'800':'700'};color:${ORD.paymentType===p?'var(--blue-ink)':'var(--text-2)'}">${p==='cash'?t("To'liq to'lov"):t("Bo'lib to'lash")}</span>
             <span style="display:block;margin-top:3px;font-size:10.5px;font-weight:650;color:var(--muted-2)">${p==='cash'?t('Bir martada'):months[0]+'–'+months[months.length-1]+' '+t('oy')}</span>
           </button>`).join('')}
@@ -1921,7 +1921,7 @@ const FAQ = [
   ["Raqam qanday nomimga o'tkaziladi?",
    "To'lovlar to'liq yakunlangandan so'ng 5 (besh) ish kuni ichida operator ofisida abonent shartnomasi sizning nomingizga rasmiylashtiriladi. Buning uchun pasportingiz asl nusxasi bilan shaxsan hozir bo'lishingiz shart. Rasmiylashtirilgandan so'ng tomonlar qabul qilish dalolatnomasini imzolaydi."],
   ["Bo'lib to'lash uchun nima kerak?",
-   "Pasportingiz va JSHSHIR raqamingiz yetarli. Menejer siz bilan bog'lanib, muddat (6, 12, 24 yoki 36 oy) va oylik to'lov miqdorini kelishib oladi, so'ng rasmiy shartnoma tuziladi."],
+   "Pasportingiz va JSHSHIR raqamingiz yetarli. Menejer siz bilan bog'lanib, muddat (6, 12 yoki 24 oy) va oylik to'lov miqdorini kelishib oladi, so'ng rasmiy shartnoma tuziladi."],
   ["To'lovni kechiktirsam nima bo'ladi?",
    "To'lov muddatidan 30 (o'ttiz) kun va undan ortiq kechikilsa, shartnoma bir tomonlama tarzda bekor hisoblanadi. Shu sababli to'lov qiyinchiligi tug'ilsa, oldindan menejerga xabar bering — ko'p holatlarda muddatni qayta kelishish mumkin."],
   ["Yetkazib berish qancha turadi?",
@@ -2289,7 +2289,7 @@ let INS_SHOWN = PAGE_SIZE;
 
 function bolibRoyxat(){
   return NUMBERS
-    .filter(n => !n.reserved && installmentAllowed(n) && !(typeof aksiyami === 'function' && aksiyami(n)))
+    .filter(n => !n.reserved && installmentAllowed(n) && !(typeof aksiyami === 'function' && aksiyami(n)) && n.avto !== true)
     .sort((a,b) => (a.price || 0) - (b.price || 0));
 }
 

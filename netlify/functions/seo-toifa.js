@@ -65,7 +65,7 @@ OPERATORLAR.forEach(op => {
 TOIFA['bolib-tolashga-raqamlar'] = {
   h1: 'Bo‘lib to‘lashga VIP raqamlar',
   title: 'Bo‘lib to‘lashga VIP raqamlar — oldindan to‘lovsiz | VIP RAQAMLAR',
-  desc: 'Bo‘lib to‘lashga beriladigan VIP telefon raqamlari. Oldindan to‘lovsiz, 6, 12, 24 va 36 oyga, rasmiy shartnoma bilan.',
+  desc: 'Bo‘lib to‘lashga beriladigan VIP telefon raqamlari. Oldindan to‘lovsiz, 6, 12 va 24 oyga, rasmiy shartnoma bilan.',
   kirish: 'Quyidagi raqamlarni bo‘lib to‘lab olish mumkin — oldindan to‘lovsiz, rasmiy shartnoma asosida. Oylik to‘lov har raqam yonida ko‘rsatilgan.',
   filtr: (n) => n.installment,
   spa: { ins: true }
@@ -161,6 +161,7 @@ function ochish(pack) {
       installment: !!(fl & 2),
       featured: !!(fl & 4),
       aksiya: !!(fl & 16),
+      avto: !!(fl & 32),
       currency: /(?:^|,)c=usd(?:,|$)/i.test(q[7] || '') ? 'USD' : '',
       tier: TIERS[+q[6] || 0] || ''
     });
@@ -198,7 +199,8 @@ exports.handler = async function (event) {
     const host = (event.headers && (event.headers['x-forwarded-host'] || event.headers.host)) || 'vipraqamlar.uz';
     const hammasi = await raqamlar(host);
     /* Aksiya raqamlari faqat Aksiya sahifasida — VIP sahifalarda yo'q */
-    list = hammasi.filter(n => !n.reserved)
+    /* V213: "Avto raqam" bo'limiga joylanganlar hech bir toifa sahifasida yo'q */
+    list = hammasi.filter(n => !n.reserved && !n.avto)
                   .filter(n => t.aksiya ? n.aksiya : !n.aksiya)
                   .filter(t.filtr);
     list.sort((a, b) => t.tartib === 'arzon' ? (a.price - b.price) : (b.price - a.price));

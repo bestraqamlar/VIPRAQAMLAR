@@ -11,8 +11,8 @@
      boshlasin (fayl <body> oxirida turadi, preload bo'lmasa brauzer
      uni faqat o'sha yerga yetganda ko'radi). Firebase serveriga
      ulanish ham oldindan ochiladi — birinchi so'rov tezroq ketadi. -->
-<link rel="preload" as="style" href="assets/panel.css?v=216">
-<link rel="preload" as="script" href="assets/panel.js?v=216">
+<link rel="preload" as="style" href="assets/panel.css?v=217">
+<link rel="preload" as="script" href="assets/panel.js?v=217">
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
 <link rel="dns-prefetch" href="https://www.gstatic.com">
 <!-- KIRISH EKRANINING ZAXIRA USLUBI (shu faylning ICHIDA).
@@ -52,16 +52,16 @@
   .login-pastki{margin-top:18px;padding-top:14px;border-top:1px solid rgba(255,255,255,.1);color:#8A8F99;font-size:11px}
   .login-pastki svg,.login-pastki i{display:none}
 </style>
-<link rel="stylesheet" href="assets/panel.css?v=216">
+<link rel="stylesheet" href="assets/panel.css?v=217">
 <!-- TELEFON KO'RINISHI (V148) — mijoz sayti shablonida.
      `panel.css` dan KEYIN turishi shart: u faqat 899px dan tor
      ekranda ishlaydi va asosiy uslublar ustiga yoziladi.
      Kompyuterda bu fayl bitta ham qoida bermaydi. -->
-<link rel="stylesheet" href="assets/panel-mobil.css?v=216">
+<link rel="stylesheet" href="assets/panel-mobil.css?v=217">
 <!-- YANGI DIZAYN QATLAMI (V151). panel.css VA panel-mobil.css dan
      KEYIN turishi SHART: u ikkisining ko'rinish qoidalarini qayta
      belgilaydi. Tuzilma va funksiya o'zgarmaydi — faqat ko'rinish. -->
-<link rel="stylesheet" href="assets/panel-dizayn.css?v=216">
+<link rel="stylesheet" href="assets/panel-dizayn.css?v=217">
 
 </head>
 <body>
@@ -526,6 +526,14 @@
           <option value="vip">VIP</option>
           <option value="premium">PREMIUM</option>
           <option value="gold">GOLD</option>
+        </select>
+        <!-- V217: bo'lib to'lash ham butun ro'yxat uchun (6/12/24 oy,
+             Sozlamalardagi foizlar bilan hisoblanadi). Dollarlik qatorda
+             baribir o'chiq. -->
+        <label for="bulkInstallment" style="font-size:12px;color:var(--muted);font-weight:700;">Bo'lib to'lash</label>
+        <select id="bulkInstallment" style="padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--panel-2);color:var(--text);font-size:13px;font-weight:700;">
+          <option value="0">Yo'q</option>
+          <option value="1">Bor (6, 12, 24 oy)</option>
         </select>
       </div>
       <textarea id="bulkText" rows="6" placeholder="998907777777, 1500000&#10;998911234567, 80000, vip&#10;998332121212, 1200, usd"></textarea>
@@ -2614,8 +2622,6 @@
       <input type="number" id="installmentRate12" placeholder="10" step="0.1" min="0">
       <label for="installmentRate24">24 oy uchun necha % qo'shilsin</label>
       <input type="number" id="installmentRate24" placeholder="20" step="0.1" min="0">
-      <label for="installmentRate36">36 oy uchun necha % qo'shilsin</label>
-      <input type="number" id="installmentRate36" placeholder="30" step="0.1" min="0">
       <button id="saveInstallmentRatesBtn">Saqlash</button>
       <div class="settings-msg" id="installmentRatesMsg"></div>
     </div>
@@ -2667,7 +2673,7 @@
 <script defer src="https://www.gstatic.com/firebasejs/10.13.2/firebase-auth-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/10.13.2/firebase-storage-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/10.13.2/firebase-app-check-compat.js"></script>
-<script defer src="assets/hujjat-oqish.js?v=216"></script>
-<script defer src="assets/panel.js?v=216"></script>
+<script defer src="assets/hujjat-oqish.js?v=217"></script>
+<script defer src="assets/panel.js?v=217"></script>
 </body>
 </html>

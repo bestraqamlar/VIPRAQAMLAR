@@ -4230,7 +4230,7 @@ function openGroupOfTab(tab){
       if(bolib && narx){
         const f = (id, d) => { const v = Number(V(id)); return Number.isFinite(v) && v > 0 ? v : d; };
         const tarif = [[6, f('installmentRate6', 5)], [12, f('installmentRate12', 10)],
-                       [24, f('installmentRate24', 20)], [36, f('installmentRate36', 30)]];
+                       [24, f('installmentRate24', 20)]];   /* V217: 36 oy yo'q */
         html += '<div class="vms-t">Bo\'lib to\'lash hisobi</div><div class="vms-tbl">';
         tarif.forEach(([oy, foiz]) => {
           const jami = narx * (1 + foiz / 100);
@@ -6429,7 +6429,6 @@ async function loadSiteSettingsForm(){
     document.getElementById('installmentRate6').value = (typeof ir[6] === 'number') ? ir[6] : 5;
     document.getElementById('installmentRate12').value = (typeof ir[12] === 'number') ? ir[12] : 10;
     document.getElementById('installmentRate24').value = (typeof ir[24] === 'number') ? ir[24] : 20;
-    document.getElementById('installmentRate36').value = (typeof ir[36] === 'number') ? ir[36] : 30;
     /* V213: bosh sahifadagi "Avto raqamga mos" kartochkasi */
     const akk = document.getElementById('avtoKartochkaYoq');
     if(akk) akk.checked = s.avtoKartochka !== false;
@@ -6561,8 +6560,7 @@ document.getElementById('saveInstallmentRatesBtn').addEventListener('click', asy
       installmentRates: {
         6: Number(document.getElementById('installmentRate6').value) || 0,
         12: Number(document.getElementById('installmentRate12').value) || 0,
-        24: Number(document.getElementById('installmentRate24').value) || 0,
-        36: Number(document.getElementById('installmentRate36').value) || 0
+        24: Number(document.getElementById('installmentRate24').value) || 0
       }
     }, { merge: true });
     msg.textContent = '✓ Foizlar saqlandi.';
@@ -10561,6 +10559,12 @@ function joylashJoyi(joy){
   if(ab) ab.textContent = avto ? "🚗 Avto bo'limiga qo'shish" : "+ Raqam qo'shish";
   /* Avto rejimida Aksiya/Mashhur belgilari tushib qolmasin */
   if(avto){ ['newAksiya','newFeatured'].forEach(id => { const e = document.getElementById(id); if(e) e.checked = false; }); }
+  /* V217: Avto raqamlar odatda bo'lib to'lashga beriladi — shu rejimga
+     o'tganda "Bo'lib to'lash" o'zi yoqiladi (admin xohlasa o'chiradi). */
+  const bi = document.getElementById('bulkInstallment');
+  if(bi) bi.value = avto ? '1' : '0';
+  const ni = document.getElementById('newInstallment');
+  if(ni && avto && !ni.disabled){ ni.checked = true; ni.dispatchEvent(new Event('change')); }
   if(typeof parsedBulkRows !== 'undefined' && parsedBulkRows.length){ const pb = document.getElementById('bulkPreviewBtn'); if(pb) pb.click(); }
 }
 
@@ -11223,9 +11227,9 @@ document.getElementById('addNumberBtn').addEventListener('click', async ()=>{
     const curEl = document.getElementById('newCurrency');
     curEl.value = 'uzs';
     curEl.dispatchEvent(new Event('change'));
-    document.getElementById('newInstallment').checked = false;
+    document.getElementById('newInstallment').checked = JOYLASH_JOY === 'avto';   /* V217: Avto rejimida yoqiq qoladi */
     ['newM6','newM12','newM24'].forEach(k=>{ const e=document.getElementById(k); if(e) e.value=''; });
-    const insWrap = document.getElementById('newInsWrap'); if(insWrap) insWrap.style.display='none';
+    document.getElementById('newInstallment').dispatchEvent(new Event('change'));
     document.getElementById('newFeatured').checked = false;
     document.getElementById('newTier').value = '';
     document.getElementById('newRecommended').checked = false;
@@ -11303,13 +11307,21 @@ function parseBulkLine(line){
   if(rest.includes('usd') || rest.includes('$') || rest.includes('dollar')) currency = 'USD';
   if(rest.includes('som') || rest.includes("so'm") || rest.includes('uzs')) currency = 'UZS';
 
-  return { number, operator, price, tag, currency, raw, tier };
+  /* V217: bo'lib to'lash — umumiy tanlov; dollarlikda bo'lmaydi */
+  const installment = currency !== 'USD' && (document.getElementById('bulkInstallment') || {}).value === '1';
+
+  return { number, operator, price, tag, currency, raw, tier, installment };
 }
 
 /* V213: umumiy toifa o'zgarsa — tahlil qayta ko'rsatiladi */
 (function(){
   const t = document.getElementById('bulkTier');
   if(t) t.addEventListener('change', ()=>{ if(parsedBulkRows.length) document.getElementById('bulkPreviewBtn').click(); });
+})();
+
+(function(){
+  const b = document.getElementById('bulkInstallment');
+  if(b) b.addEventListener('change', ()=>{ if(parsedBulkRows.length) document.getElementById('bulkPreviewBtn').click(); });
 })();
 
 document.getElementById('bulkCurrency').addEventListener('change', ()=>{
@@ -11332,6 +11344,7 @@ document.getElementById('bulkPreviewBtn').addEventListener('click', ()=>{
       <span class="bp-op ${r.operator ? '' : 'unknown'}">${r.operator || 'Kod topilmadi'}</span>
       <span class="bp-price">${r.price.toLocaleString('ru-RU').replace(/,/g,' ')}${r.currency === 'USD' ? ' $' : " so'm"}</span>
       <span class="bp-tag">${r.tier ? r.tier.toUpperCase() : 'Toifasiz'}</span>
+      ${r.installment ? '<span class="bp-tag bp-bolib">💳 6/12/24 oy</span>' : ''}
     </div>
   `).join('');
   const moreNote = parsedBulkRows.length > PREVIEW_LIMIT
@@ -11409,7 +11422,8 @@ async function saveBulkRows(){
           avto: JOYLASH_JOY === 'avto',
           /* Dollarlik raqamda bo'lib to'lash bo'lmaydi — hisob-kitob
              so'mda yuritiladi (bitta raqam qo'shishdagi qoida bilan bir xil). */
-          installment: false,
+          /* V217: umumiy "Bo'lib to'lash" tanlovidan (dollarlikda — yo'q) */
+          installment: !!row.installment && (row.currency || 'UZS') !== 'USD',
           tag: row.tag,
           /* V79: band/yashirin/sotilgan belgilaringiz ALBATTA yoziladi —
              aks holda mijoz bu raqamga buyurtma bera olmaydi (yuqoridagi
