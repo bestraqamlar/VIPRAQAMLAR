@@ -4270,36 +4270,38 @@ function openGroupOfTab(tab){
 
     /* ---------- KREDIT ---------- */
     ustunQo('kredit', function(){
+      /* V231: serverdagi jadvalQur2 bilan bir xil — 1-oy shartnoma kuni
+         (to'langan), qolganlari keyingi oydan; qisqa oylar hisobga olinadi */
       const oy = Number(V('crMonths')) || 0;
       const oylik = Number(V('crMonthly')) || 0;
-      const kun = Number(V('crPayDay')) || 1;
+      const kun = Math.min(Math.max(Number(V('crPayDay')) || 1, 1), 31);
       const sana = V('crStartDate');
-      const jami = oy * oylik;
+      const pt = document.getElementById('crHasDown');
+      const birinchi = (pt && pt.checked && Number(V('crDown')) > 0) ? Number(V('crDown')) : oylik;
+      const jami = oy ? birinchi + Math.max(0, oy - 1) * oylik : 0;
+      const boshlanish = sana ? new Date(sana + 'T00:00:00') : new Date();
+      const sanaOl = (k) => {
+        const norm = new Date(boshlanish.getFullYear(), boshlanish.getMonth() + k, 1);
+        const oxirgi = new Date(norm.getFullYear(), norm.getMonth() + 1, 0).getDate();
+        return new Date(norm.getFullYear(), norm.getMonth(), Math.min(kun, oxirgi));
+      };
 
       let html = '<div class="vms-t">Shartnoma xulosasi</div><div class="vms-tbl">' +
         '<div class="vms-row"><span>Muddat</span><b>' + (oy ? oy + ' oy' : '—') + '</b></div>' +
-        '<div class="vms-row"><span>Oylik to\'lov</span><b>' + (oylik ? pul(oylik) : '—') + '</b></div>' +
-        '<div class="vms-row is-big"><span>Jami to\'lanadi</span><b>' + (jami ? pul(jami) : '—') + '</b></div>';
-
-      let boshlanish = sana ? new Date(sana + 'T00:00:00') : null;
-      if(boshlanish && oy){
-        const oxiri = new Date(boshlanish);
-        oxiri.setMonth(oxiri.getMonth() + oy);
-        oxiri.setDate(kun);
-        html += '<div class="vms-row"><span>Yakunlanadi</span><b>' + sanaMatn(oxiri.getTime()) + '</b></div>';
-      }
+        '<div class="vms-row"><span>1-oy (shartnoma kuni)</span><b>' + (birinchi ? pul(birinchi) : '—') + '</b></div>' +
+        '<div class="vms-row"><span>Keyingi oylar</span><b>' + (oy > 1 && oylik ? (oy - 1) + ' × ' + pul(oylik) : '—') + '</b></div>' +
+        '<div class="vms-row is-big"><span>Jami shartnoma</span><b>' + (jami ? pul(jami) : '—') + '</b></div>';
+      if(oy > 1) html += '<div class="vms-row"><span>Yakunlanadi</span><b>' + sanaMatn(sanaOl(oy - 1).getTime()) + '</b></div>';
       html += '</div>';
 
-      if(boshlanish && oy && oylik){
+      if(oy && oylik){
         html += '<div class="vms-t">To\'lov jadvali</div><div class="vms-tbl">';
-        const n = Math.min(oy, 5);
-        for(let i = 0; i < n; i++){
-          const d = new Date(boshlanish);
-          d.setMonth(d.getMonth() + i + 1);
-          d.setDate(kun);
-          html += '<div class="vms-row"><span>' + (i + 1) + ' · ' + sanaMatn(d.getTime()) + '</span><b>' + pul(oylik) + '</b></div>';
+        html += '<div class="vms-row"><span>1 · ' + sanaMatn(boshlanish.getTime()) + ' ✓</span><b>' + pul(birinchi) + '</b></div>';
+        const n = Math.min(oy - 1, 4);
+        for(let i = 1; i <= n; i++){
+          html += '<div class="vms-row"><span>' + (i + 1) + ' · ' + sanaMatn(sanaOl(i).getTime()) + '</span><b>' + pul(oylik) + '</b></div>';
         }
-        if(oy > n) html += '<div class="vms-note">yana ' + (oy - n) + ' ta to\'lov</div>';
+        if(oy - 1 > n) html += '<div class="vms-note">yana ' + (oy - 1 - n) + ' ta to\'lov</div>';
         html += '</div>';
       }
       return html;
@@ -4663,17 +4665,12 @@ document.getElementById('addCreditBtn').addEventListener('click', async ()=>{
   /* Ptichka yoqilgan, lekin summa kiritilmagan — yarim holatda
      shartnoma yaratmaymiz, aks holda jadval noto'g'ri quriladi. */
   if(hasDown && downSum <= 0){
-    msg.textContent = "Boshlang'ich to'lov summasini kiriting (yoki ptichkani o'chiring)";
+    msg.textContent = "1-oy to'lovi summasini kiriting (yoki ptichkani o'chiring)";
     msg.className = 'settings-msg bad';
     return;
   }
   /* V146: bosh to'lov birinchi oy O'RNIGA hisoblanadi — shuning uchun
      1 oylik shartnomada oylik to'lov qolmaydi. */
-  if(hasDown && months < 2){
-    msg.textContent = "Boshlang'ich to'lov bilan muddat kamida 2 oy bo'lishi kerak";
-    msg.className = 'settings-msg bad';
-    return;
-  }
 
   /* V120: har bir maydon uzunligi CHEKLANADI. Shartnomaga bundan
      ortig'i baribir sig'maydi (PDF ham, Telegram xabari ham), lekin
@@ -4898,29 +4895,23 @@ function refreshCrLivePreview(){
     return;
   }
 
-  /* BOSH TO'LOV (V143) */
+  /* V231 — YANGI QOIDA (serverdagi jadvalQur2 bilan AYNAN bir xil):
+       1-oy  = shartnoma kuni, o'zi "to'landi" (summasi boshqa bo'lishi mumkin)
+       2..N  = keyingi oydan, to'lov kunida, oylik summa bilan */
   const hasDown = !!(document.getElementById('crHasDown') || {}).checked;
   const downSum = Number(V('crDown')) || 0;
-  const boshBor = hasDown && downSum > 0;
+  const birinchi = (hasDown && downSum > 0) ? downSum : monthly;
+  const jami = months ? birinchi + Math.max(0, months - 1) * monthly : 0;
+  const qolganSum = Math.max(0, months - 1) * monthly;
 
-  /* Jami = oylik to'lovlar soni x oylik summa + bosh to'lov */
-  const jami = (boshBor ? Math.max(0, months - 1) : months) * monthly + (boshBor ? downSum : 0);
   let html = '';
   if(name) html += '<div class="cr-live-row"><span>Mijoz</span><b>' + escapeHtml(name.slice(0, 24)) + '</b></div>';
   html += '<div class="cr-live-row"><span>Muddat</span><b>' + (months ? months + ' oy' : '—') + '</b></div>';
-  if(boshBor) html += '<div class="cr-live-row"><span>Boshlang\'ich to\'lov</span><b>' + pul(downSum) + VAL + '</b></div>';
-  html += '<div class="cr-live-row"><span>Oylik to\'lov</span><b>' + (monthly ? pul(monthly) + VAL : '—') + '</b></div>';
-  html += '<div class="cr-live-row is-big"><span>Jami to\'lanadi</span><b>' + (jami ? pul(jami) + VAL : '—') + '</b></div>';
+  html += '<div class="cr-live-row"><span>1-oy (bugun to\'landi)</span><b>' + (birinchi ? pul(birinchi) + VAL : '—') + '</b></div>';
+  html += '<div class="cr-live-row"><span>Qolgan oylar</span><b>' + (months > 1 ? (months - 1) + ' oy × ' + pul(monthly) + VAL : '—') + '</b></div>';
+  html += '<div class="cr-live-row"><span>Qolgan qarz</span><b>' + pul(qolganSum) + VAL + '</b></div>';
+  html += '<div class="cr-live-row is-big"><span>Jami shartnoma</span><b>' + (jami ? pul(jami) + VAL : '—') + '</b></div>';
 
-  /* JADVALNI SERVERDAGI AYNAN SHU QOIDA BO'YICHA QURAMIZ (V143).
-     MUHIM: bu yerdagi hisob serverdagi `jadvalQur()` bilan BIR XIL
-     bo'lishi shart — aks holda admin ko'rgan jadval saqlangandan
-     keyingisidan farq qilib, ishonch yo'qolardi.
-       * bosh to'lovsiz: 1-to'lov shartnoma sanasida, qolganlari
-         keyingi oydan, to'lov kunida;
-       * bosh to'lov bilan: bosh to'lov shartnoma sanasida, oyliklar
-         to'liq N ta bo'lib keyingi oydan.
-     Qisqa oylar ham hisobga olinadi (31-sana fevralda 28/29 ga). */
   const boshlanish = startVal ? new Date(startVal + 'T00:00:00') : new Date();
   const q = (x) => String(x).padStart(2, '0');
   const fmt = (d) => q(d.getDate()) + '.' + q(d.getMonth() + 1) + '.' + d.getFullYear();
@@ -4930,29 +4921,17 @@ function refreshCrLivePreview(){
     const kun = Math.min(payDay, oyKuni(norm.getFullYear(), norm.getMonth()));
     return new Date(norm.getFullYear(), norm.getMonth(), kun);
   };
-  /* V146 — YANGI QOIDA. Ikkala holatda ham oylik to'lovlar KEYINGI
-     OYDAN boshlanadi; bosh to'lov bo'lsa ular bittaga KAM bo'ladi
-     (bosh to'lov birinchi oy o'rniga hisoblanadi). Bu hisob
-     serverdagi `jadvalQur()` bilan AYNAN bir xil bo'lishi shart. */
-  const oylikSoni = boshBor ? Math.max(0, months - 1) : months;
-  const tolovSana = (i) => sanaOl(i + 1);
-
-  if(boshBor) html += '<div class="cr-live-row"><span>Oylik to\'lovlar</span><b>' + oylikSoni + ' oy</b></div>';
-  if(oylikSoni){
-    html += '<div class="cr-live-row"><span>Yakunlanadi</span><b>' + fmt(tolovSana(oylikSoni - 1)) + '</b></div>';
-  }
+  if(months > 1) html += '<div class="cr-live-row"><span>Yakunlanadi</span><b>' + fmt(sanaOl(months - 1)) + '</b></div>';
 
   if(months && monthly){
-    html += '<div class="cr-live-sched"><div class="cr-live-sched-t">Dastlabki to\'lov jadvali</div>';
-    if(boshBor){
-      html += '<div class="cr-live-sched-row" style="color:var(--amber);font-weight:700"><span>Bosh to\'lov · ' + fmt(boshlanish) + '</span><span>' + pul(downSum) + '</span></div>';
+    html += '<div class="cr-live-sched"><div class="cr-live-sched-t">To\'lov jadvali</div>';
+    html += '<div class="cr-live-sched-row" style="color:var(--green);font-weight:700"><span>1-oy · ' + fmt(boshlanish) + ' ✓ to\'landi</span><span>' + pul(birinchi) + '</span></div>';
+    const n = Math.min(months - 1, 4);
+    for(let i = 1; i <= n; i++){
+      const d = sanaOl(i);
+      html += '<div class="cr-live-sched-row"><span>' + (i + 1) + '-oy · ' + fmt(d) + '</span><span>' + pul(monthly) + '</span></div>';
     }
-    const n = Math.min(oylikSoni, 4);
-    for(let i = 0; i < n; i++){
-      const d = tolovSana(i);
-      html += '<div class="cr-live-sched-row"><span>' + (i + 1) + '-oy · ' + q(d.getDate()) + '.' + q(d.getMonth() + 1) + '</span><span>' + pul(monthly) + '</span></div>';
-    }
-    if(oylikSoni > n) html += '<div class="cr-live-sched-row" style="color:var(--muted);"><span>... yana ' + (oylikSoni - n) + ' ta to\'lov</span><span></span></div>';
+    if(months - 1 > n) html += '<div class="cr-live-sched-row" style="color:var(--muted);"><span>... yana ' + (months - 1 - n) + ' ta to\'lov</span><span></span></div>';
     html += '</div>';
   }
 
@@ -5187,11 +5166,16 @@ function qzShortMoney(n){
 
 /* Bitta shartnomani tahlil qiladi — qaror qabul qilish uchun kerak
    bo'lgan hamma narsa shu yerda bir marta hisoblanadi. */
+/* V231: har to'lovning o'z summasi bo'lishi mumkin (1-oy 300$, qolgani 220$) */
+function crSumma(p, d){ return Number(p && p.amount) > 0 ? Number(p.amount) : (Number(d && d.monthlyPayment) || 0); }
 function qzAnalyze(d){
   const now = Date.now();
   const payments = Array.isArray(d.payments) ? d.payments : [];
   const monthly = Number(d.monthlyPayment) || 0;
-  const total = Number(d.totalMonths) || payments.length || 0;
+  /* V231: yangi qoidada katakchalar soni = muddat (1-oy ham jadval ichida) */
+  const total = d.jadvalV === 2 ? payments.length : (Number(d.totalMonths) || payments.length || 0);
+  const jamiSum = (d.jadvalV === 2 ? 0 : Math.max(0, total - payments.length) * monthly) + payments.reduce((s, p) => s + crSumma(p, d), 0);
+  const paidSum = payments.filter(p => p.status === 'paid').reduce((s, p) => s + crSumma(p, d), 0);
   const paid = payments.filter(p => p.status === 'paid').length;
   const left = Math.max(0, total - paid);
   const pending = payments.filter(p => p.status !== 'paid').sort((a, b) => a.dueDate - b.dueDate);
@@ -5222,9 +5206,11 @@ function qzAnalyze(d){
   return {
     paid, total, left, monthly, next, days, state, closed, archived,
     cancelled: d.contractStatus === 'cancelled',
-    debt: left * monthly,
+    debt: Math.max(0, jamiSum - paidSum),
+    jamiSum, paidSum,
+    nextSum: next ? crSumma(next, d) : monthly,
     overdueCount: overdue.length,
-    overdueSum: overdue.length * monthly,
+    overdueSum: overdue.reduce((s, p) => s + crSumma(p, d), 0),
     pct: total ? Math.round((paid / total) * 100) : 0
   };
 }
@@ -5578,7 +5564,7 @@ function qzRenderStats(contracts){
     /* V199: muammoli ham kechikkan — pul baribir undirilishi kerak,
        shuning uchun tepadagi summadan tushib qolmasligi SHART. */
     if(a.state === 'overdue' || a.state === 'muammoli'){ overdueCount++; overdueSum += a.overdueSum; }
-    else if(a.state === 'soon'){ soonCount++; soonSum += a.monthly; }
+    else if(a.state === 'soon'){ soonCount++; soonSum += a.nextSum; }
   });
 
   box.innerHTML =
@@ -5715,7 +5701,7 @@ function renderCreditList(contracts){
           '<span>' + a.next.month + '-oy to\'lovini tasdiqlash' +
             '<span class="qz-cta-sub">Muddati: ' + formatDate(a.next.dueDate) + (a.state === 'overdue' ? ' · ' + a.days + ' kun kechikkan' : '') + '</span>' +
           '</span>' +
-          '<span class="qz-cta-sum">' + qzMoney(a.monthly) + crVal(d) + '</span>' +
+          '<span class="qz-cta-sum">' + qzMoney(a.nextSum) + crVal(d) + '</span>' +
         '</button>'
       : '<div class="qz-pay-done">✓ Barcha to\'lovlar yakunlangan</div>';
 
@@ -5748,7 +5734,7 @@ function renderCreditList(contracts){
         // 4-ustun: qolgan qarz
         '<span class="qzc qzc-debt' + ((a.state === 'overdue' || a.state === 'muammoli') ? ' is-late' : '') + '">' +
           '<b>' + (a.debt > 0 ? qzMoney(a.debt) : '0') + '</b>' +
-          '<i>' + qzMoney(a.total * a.monthly) + crVal(d) + ' dan</i>' +
+          '<i>' + qzMoney(a.jamiSum) + crVal(d) + ' dan</i>' +
         '</span>' +
         // 5-ustun: oylik to'lov va muddati
         '<span class="qzc qzc-month">' +
@@ -5774,7 +5760,7 @@ function renderCreditList(contracts){
           : payCta) +
 
         '<div class="cr-progress-wrap" style="margin:12px 0 4px;"><div class="cr-progress-bar" style="width:' + a.pct + '%;"></div></div>' +
-        '<p class="qz-hint">To\'langan: <b>' + qzMoney(a.paid * a.monthly) + crVal(d) + '</b> · Qolgan: <b>' + qzMoney(a.debt) + crVal(d) + '</b> · Har oyning ' + d.paymentDay + '-sanasida</p>' +
+        '<p class="qz-hint">To\'langan: <b>' + qzMoney(a.paidSum) + crVal(d) + '</b> · Qolgan: <b>' + qzMoney(a.debt) + crVal(d) + '</b> · Har oyning ' + d.paymentDay + '-sanasida</p>' +
 
         '<div class="qz-section-title">✈️ Telegram bot</div>' + kbBolim(d) +
         '<div class="qz-section-title">Oylar bo\'yicha jadval</div>' +
@@ -5808,6 +5794,7 @@ function renderCreditList(contracts){
               '<div><label class="cr-edit-label">Manzil (viloyat)</label><input type="text" class="cr-edit-region" value="' + escapeHtml(d.region || '') + '"></div>' +
               '<div><label class="cr-edit-label">Kreditga olingan raqam</label><input type="text" class="cr-edit-number" value="' + escapeHtml(d.number || '') + '"></div>' +
               '<div><label class="cr-edit-label">Oylik to\'lov</label><input type="number" class="cr-edit-monthly" value="' + a.monthly + '"></div>' +
+              (d.jadvalV === 2 ? '<div><label class="cr-edit-label">1-oy to\'lovi (shartnoma kuni)</label><input type="number" class="cr-edit-first" value="' + crSumma((d.payments || []).find(p => p.month === 1), d) + '"></div>' : '') +
               '<div><label class="cr-edit-label">Valyuta</label><select class="cr-edit-currency">' +
                 '<option value="uzs"' + (crVal(d) === " so\'m" ? ' selected' : '') + '>so\'m (UZS)</option>' +
                 '<option value="usd"' + (crVal(d) === ' $' ? ' selected' : '') + '>dollar ($)</option>' +
@@ -6035,7 +6022,7 @@ function renderCreditList(contracts){
           });
         }
 
-        await creCall('updateContract', {
+        await creCall('updateContract', Object.assign({
           id,
           customerName: card.querySelector('.cr-edit-name').value.trim(),
           customerPhone: card.querySelector('.cr-edit-phone').value.trim(),
@@ -6048,10 +6035,19 @@ function renderCreditList(contracts){
           birthDate: card.querySelector('.cr-edit-birthdate').value,
           permanentAddress: card.querySelector('.cr-edit-address').value.trim(),
           createdAt: newStartTs,
+          /* V231: sana YUBORILADI — ilgari yuborilmasdi va server
+             tahrirlashda shartnoma sanasini BUGUNGA o'zgartirib qo'yardi */
+          startDate: dateVal,
           paymentDay: payDay,
           totalMonths: newTotalMonths,
           payments
-        });
+        }, (function(){
+          const f = card.querySelector('.cr-edit-first');
+          if(!f) return {};
+          const v = Number(f.value) || 0;
+          const m = Number(card.querySelector('.cr-edit-monthly').value) || 0;
+          return { hasDownPayment: v > 0 && v !== m, downPayment: v };
+        })()));
         vibrate(60);
         loadCreditContracts();
       }catch(err){ alert(xatoOdamcha(err.message)); }
@@ -6814,7 +6810,7 @@ async function confirmCreditPayment(contract, defaultMonth, opts){
         '<h3>' + (opts.isUndo ? "To'lovni bekor qilish" : "To'lovni tasdiqlash") + '</h3>' +
         '<p class="pcm-client">' + escapeHtml(contract.customerName || '') + ' &middot; ' + escapeHtml(contract.number || '') + '</p>' +
         monthField +
-        '<div class="pcm-amount' + (opts.isUndo ? ' is-danger' : '') + '"><span>Oylik to\'lov</span><span>' + qzMoney(contract.monthlyPayment || 0) + crVal(contract) + '</span></div>' +
+        '<div class="pcm-amount' + (opts.isUndo ? ' is-danger' : '') + '"><span>To\'lov summasi</span><span>' + qzMoney(crSumma(chosen, contract)) + crVal(contract) + '</span></div>' +
         (code
           ? '<label class="pcm-label" for="pcmPinInput">Tasdiqlash kodi</label>' +
             '<input type="password" inputmode="numeric" id="pcmPinInput" autocomplete="off">' +
@@ -14939,7 +14935,79 @@ function stChiz(){
        5) baribir bo'lmasa — hujjatning old tomoni deb hisoblanib,
           oddiy matn o'qiladi (ID kartaning oldida MRZ yo'q).
      Jami eng ko'pi 3 ta OCR, odatda 1 ta. */
+  /* ==================================================================
+     V232: ASOSIY YO'L — AI ORQALI O'QISH (netlify/functions/admin-hujjat.js)
+     Telefondagi OCR og'ir kutubxonani yuklay olmasdi va o'zbek
+     hujjatlarini yomon o'qirdi. Endi rasm kichraytirilib (~1600px, JPEG)
+     serverga yuboriladi, Claude ism-familiya, pasport, tug'ilgan sana va
+     manzilni o'qib beradi. Rasm hech qayerda SAQLANMAYDI.
+     Server ishlamasa (internet/sozlama) — eski telefon OCR'iga tushadi.
+     ================================================================== */
+  let QOSHIMCHA = null;      /* "orqa tomonini ham qo'shish" — oldingi natija */
+  function aiRasm(manba){
+    const w0 = manba.naturalWidth || manba.videoWidth || manba.width;
+    const h0 = manba.naturalHeight || manba.videoHeight || manba.height;
+    if(!w0 || !h0) return null;
+    const k = Math.min(1, 1600 / Math.max(w0, h0));
+    const c = document.createElement('canvas');
+    c.width = Math.round(w0 * k); c.height = Math.round(h0 * k);
+    const x = c.getContext('2d');
+    x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
+    x.drawImage(manba, 0, 0, c.width, c.height);
+    let url = '';
+    try{ url = c.toDataURL('image/jpeg', 0.86); }catch(e){}
+    c.width = c.height = 1;
+    return url && url.indexOf('data:image/jpeg') === 0 ? url : null;
+  }
   async function oqi(manba){
+    qadam('oqish');
+    if(!tashxis) tashxisBoshla();
+    holat("O'qilmoqda…", 'Rasm tayyorlanmoqda');
+    natija = null;
+    const url = aiRasm(manba);
+    if(!url){ tz('rasm tayyorlanmadi'); return oqiEski(manba); }
+    tz('AI uchun rasm', Math.round(url.length * 0.75 / 1024) + ' KB');
+    holat("O'qilmoqda…", 'Hujjat AI orqali o‘qilmoqda (5–15 soniya)');
+    let javob = null;
+    try{
+      const tok = await firebase.auth().currentUser.getIdToken();
+      const boshqaruv = new AbortController();
+      const vaqt = setTimeout(() => boshqaruv.abort(), 45000);
+      const res = await fetch('/.netlify/functions/admin-hujjat', {
+        method: 'POST', signal: boshqaruv.signal,
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + tok },
+        body: JSON.stringify({ rasm: url, tur: 'image/jpeg' })
+      });
+      clearTimeout(vaqt);
+      javob = await res.json().catch(() => null);
+      tz('AI javobi', 'HTTP ' + res.status + (javob && javob.error ? ' — ' + javob.error : ''));
+      if(!javob) throw new Error('server javobi tushunarsiz (HTTP ' + res.status + ')');
+      if(!res.ok && res.status >= 500 && !javob.natija) throw new Error(javob.error || ('HTTP ' + res.status));
+    }catch(e){
+      tz('AI ISHLAMADI — telefon OCR ga o‘tildi', e && e.message);
+      if(bekorQilindi) return;
+      return oqiEski(manba);
+    }
+    if(bekorQilindi) return;
+    if(!javob.ok || !javob.natija){
+      natija = QOSHIMCHA; QOSHIMCHA = null;
+      if(natija){ natijaniKorsat(); return; }
+      natijaniKorsat("O'qib bo'lmadi", (javob.error || 'Hujjat aniq ko‘rinmadi.') + ' Hujjat butunlay kadrga sig‘sin, yaltiramasin.');
+      return;
+    }
+    let r = javob.natija;
+    if(QOSHIMCHA){
+      const o = QOSHIMCHA; QOSHIMCHA = null;
+      ['toliqIsm','hujjatRaqami','tugilganSana','manzil','jshshir'].forEach(k => { if(!r[k] && o[k]) r[k] = o[k]; });
+      r.ishonchli = !!(r.ishonchli || o.ishonchli);
+    }
+    r.ai = true;
+    natija = r;
+    natijaniKorsat();
+  }
+
+  /* ESKI YO'L (V193) — telefonning o'zidagi OCR, faqat zaxira uchun */
+  async function oqiEski(manba){
     qadam('oqish');
     if(!tashxis) tashxisBoshla();
     if(!tahlilBormi()) return;
@@ -15074,6 +15142,22 @@ function stChiz(){
     const qator = (nom, qiymat)=> qiymat
       ? '<div class="sk-q"><span>' + nom + '</span><b>' + String(qiymat).replace(/[<>&]/g, '') + '</b></div>'
       : '';
+    const sanaKor = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v || '') ? v.slice(8, 10) + '.' + v.slice(5, 7) + '.' + v.slice(0, 4) : v;
+    const yana = document.getElementById('skYana');
+    if(yana) yana.style.display = (natija.manzil && natija.toliqIsm && natija.hujjatRaqami && natija.tugilganSana) ? 'none' : '';
+    if(natija.ai){
+      quti.innerHTML =
+        qator('Ism familiya', natija.toliqIsm) +
+        qator('Pasport', natija.hujjatRaqami) +
+        qator("Tug'ilgan sana", sanaKor(natija.tugilganSana)) +
+        qator('Manzil', natija.manzil) +
+        qator('JSHSHIR', natija.jshshir) +
+        (!natija.manzil ? '<p class="sk-izoh">Manzil hujjatning bu tomonida yozilmagan. Bo‘lsa — <b>«Boshqa tomonini qo‘shish»</b> bilan ikkinchi tomonini (yoki propiska sahifasini) suratga oling, yoki qo‘lda yozing.</p>' : '') +
+        '<p class="' + (natija.ishonchli ? 'sk-tasdiq' : 'sk-ogoh') + '">' + (natija.ishonchli
+          ? 'Hujjatdan aniq o‘qildi. Formaga joylashdan oldin bir qarab chiqing.'
+          : 'Ba’zi joylar xira bo‘lishi mumkin — formaga joylagach ko‘z bilan solishtiring.') + '</p>';
+      return;
+    }
     quti.innerHTML =
       qator('Ism familiya', natija.toliqIsm) +
       qator('Hujjat raqami', natija.hujjatRaqami) +
@@ -15096,6 +15180,7 @@ function stChiz(){
     qoy('crName', natija.toliqIsm);
     qoy('crPassport', natija.hujjatRaqami);
     qoy('crBirthDate', natija.tugilganSana);
+    qoy('crAddress', natija.manzil);              /* V232 */
     natija = null;
     yop();
     const n = document.getElementById('crName');
@@ -15122,6 +15207,7 @@ function stChiz(){
       return;
     }
     if(t.closest('#skQabul')){ formagaJoyla(); return; }
+    if(t.closest('#skYana')){ QOSHIMCHA = natija; natija = null; qadam('manba'); return; }   /* V232 */
     if(t.closest('#skOlish')){
       const v = document.getElementById('skVideo');
       if(!v || !v.videoWidth) return;

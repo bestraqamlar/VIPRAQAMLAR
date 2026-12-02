@@ -107,20 +107,24 @@ function jadvalHisobi(shartnoma) {
       oy: Number(p.month) || 0,
       sana: muddat ? sanaUz(muddat) : '',
       sanaMs: muddat || 0,
-      summa: oylik,
+      summa: Number(p.amount) > 0 ? Number(p.amount) : oylik,   /* V231: o'z summasi */
       holat
     };
   });
 
-  const jami = (Number(shartnoma.totalMonths) || jadval.length) * oylik;
+  /* V231: jami va to'langan — har oyning o'z summasidan */
+  const v2 = shartnoma.jadvalV === 2;
+  const jamiOy = v2 ? jadval.length : (Number(shartnoma.totalMonths) || jadval.length);
+  const jami = oylar.reduce((s, o) => s + o.summa, 0) + Math.max(0, jamiOy - jadval.length) * oylik;
+  const tolanganSumma = oylar.filter(o => o.holat === 'tolandi').reduce((s, o) => s + o.summa, 0);
   return {
     oylar,
-    jamiOy: Number(shartnoma.totalMonths) || jadval.length,
+    jamiOy,
     tolanganOy: tolangan,
     kechikkanOy: kechikkan,
     jamiSumma: jami,
-    tolanganSumma: tolangan * oylik,
-    qolganSumma: Math.max(0, jami - tolangan * oylik),
+    tolanganSumma,
+    qolganSumma: Math.max(0, jami - tolanganSumma),
     keyingiSana: keyingi ? sanaUz(keyingi) : '',
     keyingiSanaMs: keyingi || 0
   };

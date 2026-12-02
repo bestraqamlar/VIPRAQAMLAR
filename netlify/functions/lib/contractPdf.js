@@ -380,11 +380,13 @@ function buildContractPdfBuffer(contract){
 
       const now        = Date.now();
       const payments   = contract.payments || [];
-      const months     = contract.totalMonths || payments.length || 0;
+      const months     = contract.jadvalV === 2 ? payments.length : (contract.totalMonths || payments.length || 0);
       const monthly    = contract.monthlyPayment || 0;
-      const total      = monthly * months;
+      /* V231: har to'lovning o'z summasi (1-oy boshqa bo'lishi mumkin) */
+      const pSum       = (p) => Number(p.amount) > 0 ? Number(p.amount) : monthly;
+      const total      = payments.reduce((s, p) => s + pSum(p), 0) + Math.max(0, months - payments.length) * monthly;
       const paidCount  = payments.filter(p => p.status === 'paid').length;
-      const paidSum    = paidCount * monthly;
+      const paidSum    = payments.filter(p => p.status === 'paid').reduce((s, p) => s + pSum(p), 0);
       const leftSum    = Math.max(total - paidSum, 0);
       const overdueCnt = payments.filter(p => paymentState(p, now) === 'overdue').length;
 
@@ -491,7 +493,7 @@ function buildContractPdfBuffer(contract){
         doc.font('Helvetica').fontSize(8.8).fillColor(C.body)
            .text(fmtDate(p.dueDate), col.date, y + 4.6, { width: 120 });
         doc.font('Helvetica-Bold').fontSize(8.8).fillColor(C.ink)
-           .text(fmtNum(monthly), col.sum, y + 4.6, { width: 140, align: 'right' });
+           .text(fmtNum(pSum(p)), col.sum, y + 4.6, { width: 140, align: 'right' });
 
         const stColor = state === 'paid' ? C.paid : (state === 'overdue' ? C.overdue : C.muted);
         doc.font(state === 'upcoming' ? 'Helvetica' : 'Helvetica-Bold').fontSize(8.6).fillColor(stColor)

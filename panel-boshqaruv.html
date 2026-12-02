@@ -11,8 +11,8 @@
      boshlasin (fayl <body> oxirida turadi, preload bo'lmasa brauzer
      uni faqat o'sha yerga yetganda ko'radi). Firebase serveriga
      ulanish ham oldindan ochiladi — birinchi so'rov tezroq ketadi. -->
-<link rel="preload" as="style" href="assets/panel.css?v=224">
-<link rel="preload" as="script" href="assets/panel.js?v=224">
+<link rel="preload" as="style" href="assets/panel.css?v=232">
+<link rel="preload" as="script" href="assets/panel.js?v=232">
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
 <link rel="dns-prefetch" href="https://www.gstatic.com">
 <!-- KIRISH EKRANINING ZAXIRA USLUBI (shu faylning ICHIDA).
@@ -52,16 +52,16 @@
   .login-pastki{margin-top:18px;padding-top:14px;border-top:1px solid rgba(255,255,255,.1);color:#8A8F99;font-size:11px}
   .login-pastki svg,.login-pastki i{display:none}
 </style>
-<link rel="stylesheet" href="assets/panel.css?v=224">
+<link rel="stylesheet" href="assets/panel.css?v=232">
 <!-- TELEFON KO'RINISHI (V148) — mijoz sayti shablonida.
      `panel.css` dan KEYIN turishi shart: u faqat 899px dan tor
      ekranda ishlaydi va asosiy uslublar ustiga yoziladi.
      Kompyuterda bu fayl bitta ham qoida bermaydi. -->
-<link rel="stylesheet" href="assets/panel-mobil.css?v=224">
+<link rel="stylesheet" href="assets/panel-mobil.css?v=232">
 <!-- YANGI DIZAYN QATLAMI (V151). panel.css VA panel-mobil.css dan
      KEYIN turishi SHART: u ikkisining ko'rinish qoidalarini qayta
      belgilaydi. Tuzilma va funksiya o'zgarmaydi — faqat ko'rinish. -->
-<link rel="stylesheet" href="assets/panel-dizayn.css?v=224">
+<link rel="stylesheet" href="assets/panel-dizayn.css?v=232">
 
 </head>
 <body>
@@ -371,7 +371,7 @@
     <!-- 1-qadam: usul tanlash -->
     <div class="sk-qadam on" data-sk-qadam="tanlov">
       <h3>Ma'lumotni qanday kiritamiz?</h3>
-      <p class="sk-izoh">Skaner hujjatdagi ism, raqam va tug'ilgan sanani o'zi o'qib to'ldiradi. To'lov summalarini baribir qo'lda kiritasiz.</p>
+      <p class="sk-izoh">Skaner hujjatdagi ism-familiya, pasport raqami, tug'ilgan sana va manzilni o'zi o'qib to'ldiradi. To'lov summalarini qo'lda kiritasiz.</p>
       <button type="button" class="sk-katta" data-sk-usul="yozma">
         <span class="sk-ic"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></span>
         <span class="sk-matn"><b>Yozma</b><i>Hamma maydonni o'zim kiritaman</i></span>
@@ -385,7 +385,7 @@
     <!-- 2-qadam: manba -->
     <div class="sk-qadam" data-sk-qadam="manba">
       <h3>Hujjat qayerdan?</h3>
-      <p class="sk-izoh">Pasport, ID karta yoki guvohnoma. <b>Rasm saqlanmaydi</b> — faqat o'qiladi.</p>
+      <p class="sk-izoh">Pasport yoki ID karta. Rasm faqat o'qish uchun AI ga yuboriladi — <b>hech qayerda saqlanmaydi</b>.</p>
       <button type="button" class="sk-katta sk-asosiy" data-sk-manba="kamera">
         <span class="sk-ic"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5A2.5 2.5 0 0 1 5.5 6h1.8l1.2-2h6l1.2 2h1.8A2.5 2.5 0 0 1 21 8.5v9A2.5 2.5 0 0 1 18.5 20h-13A2.5 2.5 0 0 1 3 17.5z"/><circle cx="12" cy="13" r="3.6"/></svg></span>
         <span class="sk-matn"><b>Kamera</b><i>Hujjatni hoziroq suratga olaman</i></span>
@@ -404,7 +404,7 @@
         <video id="skVideo" playsinline muted></video>
         <div class="sk-ramka" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
       </div>
-      <p class="sk-izoh sk-markaz">Hujjatni ramka ichiga to'liq joylang. <b>MRZ</b> (pastdagi <code>&lt;&lt;&lt;</code> qatorlar) ko'rinib tursin.</p>
+      <p class="sk-izoh sk-markaz">Hujjatni ramka ichiga to'liq joylang, yaltiramasin. Ism yozilgan tomoni yetarli.</p>
       <button type="button" class="sk-tugma" id="skOlish">Suratga olish</button>
       <button type="button" class="sk-orqaga" data-sk-orqaga="manba">← Orqaga</button>
     </div>
@@ -422,6 +422,7 @@
       <h3 id="skNatijaSarlavha">Topildi</h3>
       <div class="sk-natija" id="skNatija"></div>
       <button type="button" class="sk-tugma" id="skQabul">Formaga joylash</button>
+      <button type="button" class="sk-orqaga sk-yana" id="skYana" style="display:none">＋ Boshqa tomonini qo'shish (manzil uchun)</button>
       <button type="button" class="sk-orqaga" data-sk-orqaga="manba">← Qayta urinish</button>
     </div>
   </div>
@@ -1581,7 +1582,7 @@
           <input type="number" id="crMonths" placeholder="12">
         </div>
         <div class="cr-field">
-          <label for="crMonthly">Oyiga to'lov summasi</label>
+          <label for="crMonthly">Oyiga to'lov summasi (keyingi oylar)</label>
           <input type="number" id="crMonthly" placeholder="150000">
         </div>
         <div class="cr-field">
@@ -1606,12 +1607,12 @@
         <div class="cr-field cr-field-wide">
           <label class="cr-check">
             <input type="checkbox" id="crHasDown">
-            <span>Boshlang'ich to'lov bor</span>
+            <span>1-oy to'lovi boshqa summa (masalan bugun 300$ berdi)</span>
           </label>
         </div>
         <div class="cr-field" id="crDownWrap" hidden>
-          <label for="crDown">Boshlang'ich to'lov summasi</label>
-          <input type="number" id="crDown" min="0" placeholder="3000000">
+          <label for="crDown">1-oy to'lovi — shartnoma kuni berilgan summa</label>
+          <input type="number" id="crDown" min="0" placeholder="300">
         </div>
         <div class="cr-field cr-field-wide">
           <label for="crInfo">Qo'shimcha ma'lumot (ixtiyoriy)</label>
@@ -2680,7 +2681,7 @@
 <script defer src="https://www.gstatic.com/firebasejs/10.13.2/firebase-auth-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/10.13.2/firebase-storage-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/10.13.2/firebase-app-check-compat.js"></script>
-<script defer src="assets/hujjat-oqish.js?v=224"></script>
-<script defer src="assets/panel.js?v=224"></script>
+<script defer src="assets/hujjat-oqish.js?v=232"></script>
+<script defer src="assets/panel.js?v=232"></script>
 </body>
 </html>

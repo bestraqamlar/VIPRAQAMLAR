@@ -134,7 +134,7 @@ async function getSummary(decoded, body) {
     if (!Array.isArray(c.payments)) return;
     c.payments.forEach(p => {
       if (p.status === 'pending' && p.dueDate >= start && p.dueDate < end) {
-        dueThisMonth += Number(c.monthlyPayment) || 0;
+        dueThisMonth += Number(p.amount) > 0 ? Number(p.amount) : (Number(c.monthlyPayment) || 0);   /* V231 */
       }
     });
   });

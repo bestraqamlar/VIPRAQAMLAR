@@ -57,6 +57,8 @@ function chiroyliRaqam(n){
 }
 
 /* ---------------- Shartnoma holati ---------------- */
+/* V231: to'lovning o'z summasi (1-oy boshqa bo'lishi mumkin) */
+function summa(p, d){ return Number(p && p.amount) > 0 ? Number(p.amount) : (Number(d && d.monthlyPayment) || 0); }
 function holat(d, now){
   now = now || Date.now();
   const payments = Array.isArray(d.payments) ? d.payments.slice().sort((a, b) => a.month - b.month) : [];
@@ -72,8 +74,8 @@ function holat(d, now){
   return {
     payments, oylik, jami, tolangan, yopiq,
     qolganOy: Math.max(0, payments.length - tolangan),
-    qarz: kutilmoqda.length * oylik,
-    kechikkan, kechikSumma: kechikkan.length * oylik,
+    qarz: kutilmoqda.reduce((s, p) => s + summa(p, d), 0),
+    kechikkan, kechikSumma: kechikkan.reduce((s, p) => s + summa(p, d), 0),
     kechikKun: eskiKechik ? bugun - kunT(eskiKechik.dueDate) : 0,
     eskiKechik, keyingi,
     keyingiKun: keyingi ? kunT(keyingi.dueDate) - bugun : null,
@@ -97,7 +99,7 @@ function matnOldin(d, p, kunlar){
     : '📅 <b>To‘lov eslatmasi</b>';
   return sarl + '\n\n' + bosh(d) + '\n\n'
     + `${shartRaqam(d)} bo‘yicha <b>${p.month}-oy</b> to‘lovi ${qachon} — <b>${sana(p.dueDate)}</b>.\n\n`
-    + `💰 Summa: <b>${pul(h.oylik, d.currency)}</b>\n`
+    + `💰 Summa: <b>${pul(summa(p, d), d.currency)}</b>\n`
     + `📊 To‘langan: ${h.tolangan} / ${h.payments.length} oy\n\n`
     + (kunlar <= 1
         ? 'Iltimos, to‘lovni o‘z vaqtida amalga oshiring.'
@@ -116,7 +118,7 @@ function matnTolandi(d, p){
       + 'vaqtini menejerimiz siz bilan kelishib oladi.' + pastki();
   }
   return '✅ <b>To‘lov qabul qilindi</b>\n\n' + bosh(d) + '\n\n'
-    + `${shartRaqam(d)} bo‘yicha <b>${p.month}-oy</b> to‘lovi (${pul(h.oylik, d.currency)}) qabul qilindi.\n\n`
+    + `${shartRaqam(d)} bo‘yicha <b>${p.month}-oy</b> to‘lovi (${pul(summa(p, d), d.currency)}) qabul qilindi.\n\n`
     + `📊 To‘langan: <b>${h.tolangan} / ${h.payments.length}</b> oy\n`
     + `💳 Qolgan qarz: <b>${pul(h.qarz, d.currency)}</b>\n`
     + (h.keyingi ? `📅 Keyingi to‘lov: <b>${h.keyingi.month}-oy, ${sana(h.keyingi.dueDate)}</b>\n` : '')
@@ -317,7 +319,7 @@ function tinchGacha(p){
 }
 
 module.exports = {
-  vadaOxiri, tinchGacha,
+  summa, vadaOxiri, tinchGacha,
   KUN, TOSHKENT, OLDIN, KECHIK, BEKOR_KUN, SUPPORT_PHONE, TUR_NOMI,
   kunT, soatT, kunduzmi, sana, pul, esc, chiroyliRaqam,
   holat, kerakliEslatma,

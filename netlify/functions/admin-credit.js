@@ -102,6 +102,65 @@ function calcDueDate(startTs, payDay, oyQoshish) {
   return new Date(norm.getFullYear(), norm.getMonth(), kun).getTime();
 }
 
+/* ==================================================================
+   V231 — YANGI JADVAL QOIDASI (jadvalV: 2)
+   ------------------------------------------------------------------
+   MIJOZ: "24 oyga shartnoma qo'shsam, bugungi sana kiritildimi —
+   1-oyi to'landi deb hisoblansin, keyingi oydan 23 oyi qolsin".
+   Va: "mijoz bugun 300$ berdi, keyingi oy 220$ bersa qutiladi".
+
+   Shuning uchun:
+     * 1-oy = SHARTNOMA KUNI, o'zi "to'landi" bo'ladi (pul shu kuni
+       olinadi). Admin xato bo'lsa katakchani bosib qaytaradi.
+     * 2..N-oy = keyingi oydan, to'lov kunida.
+     * Har to'lovning O'Z summasi bor (`amount`). 1-oy summasi
+       boshqa bo'lishi mumkin (300$), qolganlari — oylik (220$).
+   Jami oylar soni = muddat (24 oy -> 24 ta katakcha: 1 tasi to'langan,
+   23 tasi qolgan).
+   ================================================================== */
+const JADVAL_V = 2;
+function jadvalQur2(startTs, payDay, months, monthly, birinchi, eskiTolovlar) {
+  const eski = eskiTolovlar || [];
+  const payments = [];
+  const bosh = kunBoshi(startTs);
+  for (let i = 0; i < months; i++) {
+    const month = i + 1;
+    const dueDate = i === 0 ? bosh : calcDueDate(startTs, payDay, i);
+    const old = eski.find(p => p.month === month);
+    payments.push({
+      month,
+      dueDate,
+      /* to'langan oyning summasi o'zgarmaydi (oylik keyin o'zgartirilsa ham) */
+      amount: i === 0 ? birinchi : ((old && old.status === 'paid' && Number(old.amount) > 0) ? Number(old.amount) : monthly),
+      status: old ? old.status : (i === 0 ? 'paid' : 'pending'),
+      paidAt: old ? (old.paidAt || null) : (i === 0 ? bosh : null),
+      tg: (old && old.tg) || {},
+      izohlar: (old && Array.isArray(old.izohlar)) ? old.izohlar : []
+    });
+  }
+  return payments;
+}
+/* ESKI (bosh to'lovli) shartnomani yangi qoidaga o'tkazish: bosh to'lov
+   1-oy bo'lib (to'langan) jadval boshiga qo'shiladi, qolgan oylar
+   raqami bittaga suriladi. Bir marta, ro'yxat o'qilganda. */
+function eskiBoshniKochir(c) {
+  if (c.jadvalV === JADVAL_V || !(Number(c.downPayment) > 0) || !Array.isArray(c.payments)) return null;
+  const monthly = Number(c.monthlyPayment) || 0;
+  const bosh = Number(c.downPaymentDueDate) || kunBoshi(Number(c.createdAt) || Date.now());
+  const qolgan = c.payments.slice().sort((a, b) => a.month - b.month).map((p, i) => Object.assign({}, p, {
+    month: i + 2, amount: Number(p.amount) > 0 ? Number(p.amount) : monthly
+  }));
+  const payments = [{
+    month: 1, dueDate: bosh, amount: Number(c.downPayment),
+    status: 'paid', paidAt: Number(c.downPaymentPaidAt) || bosh, tg: { tolandi: bosh }, izohlar: []
+  }].concat(qolgan);
+  return {
+    payments, totalMonths: payments.length, jadvalV: JADVAL_V,
+    eskiBoshTolov: Number(c.downPayment),
+    downPayment: 0, downPaymentDueDate: null, downPaymentStatus: null, downPaymentPaidAt: null
+  };
+}
+
 /* Kunning boshiga keltiradi */
 function kunBoshi(ts) {
   const d = new Date(ts);
@@ -173,7 +232,16 @@ async function listContracts(decoded, body) {
     docs = filterContracts(snap.docs, targetUid, false);
   }
 
-  const contracts = docs.map(d => ({ id: d.id, ...d.data() }));
+  const contracts = [];
+  for (const d of docs) {
+    let c = { id: d.id, ...d.data() };
+    const k = eskiBoshniKochir(c);
+    if (k) {
+      try { await d.ref.update(k); } catch (e) { console.error('Bosh to\'lovni ko\'chirishda xato', d.id, e && e.message); }
+      c = Object.assign(c, k);
+    }
+    contracts.push(c);
+  }
   return { contracts };
 }
 
@@ -232,23 +300,20 @@ async function addContract(body, decoded) {
 
   const startTs = startDateVal ? new Date(startDateVal + 'T00:00:00').getTime() : Date.now();
 
-  /* BOSH TO'LOV (V143). Admin formasidagi ptichka yoqilgan bo'lsa,
+  /* V231: "1-oy to'lovi boshqa summa" — ptichka (eski nomi "bosh to'lov")
+     yoqilgan va summa berilgan bo'lsa 1-oy shu summa, aks holda oylik. */
+  const birinchiSumma = (!!body.hasDownPayment && Number(body.downPayment) > 0)
+    ? Math.min(Number(body.downPayment), 1e12) : monthly;
+  /* (V143 dagi eski bosh to'lov qoidasi endi ishlatilmaydi — pastdagi
+     o'zgaruvchilar faqat moslik uchun.) Admin formasidagi ptichka yoqilgan bo'lsa,
      summa ham kelishi kerak; summa 0 yoki kelmagan bo'lsa — bosh
      to'lov YO'Q deb hisoblanadi (ptichka adashib bosilgan bo'lishi
      mumkin, yarim holat bilan shartnoma yaratmaymiz). */
   const downPayment = Math.min(Math.max(Number(body.downPayment) || 0, 0), 1e12);
-  const boshTolovBor = !!body.hasDownPayment && downPayment > 0;
-  /* CHEKKA HOLAT HIMOYASI (V146). Bosh to'lov birinchi oy o'rniga
-     hisoblanadi, shuning uchun 1 oylik shartnomada oylik to'lov
-     umuman qolmaydi va jadval bo'sh bo'lib qolardi — "qolgan summa",
-     eslatmalar va PDF shunda noto'g'ri ishlardi. */
-  if (boshTolovBor && months < 2) {
-    const err = new Error("Boshlang'ich to'lov bilan muddat kamida 2 oy bo'lishi kerak");
-    err.statusCode = 400;
-    throw err;
-  }
+  const boshTolovBor = false;   /* V231: bosh to'lov endi 1-oyning o'zi */
+  void downPayment;
 
-  const payments = jadvalQur(startTs, payDay, months, boshTolovBor, null);
+  const payments = jadvalQur2(startTs, payDay, months, monthly, birinchiSumma, null);
 
   let customerChatId = null;
   try {
@@ -278,10 +343,8 @@ async function addContract(body, decoded) {
        to'lovlar deb biladi. Bosh to'lovni o'sha ro'yxatga tiqib
        qo'ysak, 24 oylik shartnoma 25 oylik bo'lib ko'rinib, barcha
        hisob-kitob buzilardi. */
-    downPayment: boshTolovBor ? downPayment : 0,
-    downPaymentDueDate: boshTolovBor ? kunBoshi(startTs) : null,
-    downPaymentStatus: boshTolovBor ? 'pending' : null,
-    downPaymentPaidAt: null,
+    downPayment: 0, downPaymentDueDate: null, downPaymentStatus: null, downPaymentPaidAt: null,
+    jadvalV: JADVAL_V,
     additionalInfo: info, createdAt: startTs, payments, contractStatus: 'active',
     customerChatId, passportNumber, birthDate, permanentAddress,
     // Kim qo'shgani — HAR DOIM tekshirilgan tokendan olinadi, mijoz
@@ -371,7 +434,8 @@ async function updateContract(body, decoded) {
   const payDay = Math.min(Math.max(Number(body.paymentDay) || 1, 1), 31);
   const newTotalMonths = Math.min(Math.max(Number(body.totalMonths) || 1, 1), 600);
   const sanaMatn = matn(body, 'startDate');
-  const newStartTs = sanaMatn ? new Date(sanaMatn + 'T00:00:00').getTime() : Date.now();
+  /* V231: sana kelmasa — MAVJUD sana saqlanadi (ilgari bugunga o'zgarib qolardi) */
+  const newStartTs = sanaMatn ? new Date(sanaMatn + 'T00:00:00').getTime() : (Number(existing.createdAt) || Date.now());
 
   /* BOSH TO'LOV — tahrirlashda. `hasDownPayment` yuborilmagan bo'lsa
      (eski panel yoki boshqa chaqiruv) mavjud holat SAQLANADI, aks
@@ -384,7 +448,18 @@ async function updateContract(body, decoded) {
     : Number(existing.downPayment) || 0;
   const boshTolovBor = boshBerilgan ? (!!body.hasDownPayment && yangiBoshSumma > 0) : eskiBoshBor;
 
-  const payments = jadvalQur(newStartTs, payDay, newTotalMonths, boshTolovBor, existing.payments || []);
+  const yangiOylik = Math.min(Math.max(Number(body.monthlyPayment) || 0, 0), 1e12);
+  /* V231: yangi qoidadagi (yoki bosh to'lovdan ko'chirilgan) shartnoma */
+  const v2 = existing.jadvalV === JADVAL_V;
+  let birinchi = yangiOylik;
+  if (v2) {
+    const eski1 = (existing.payments || []).find(p => p.month === 1);
+    if (boshBerilgan) birinchi = (!!body.hasDownPayment && yangiBoshSumma > 0) ? yangiBoshSumma : yangiOylik;
+    else if (eski1 && Number(eski1.amount) > 0 && Number(eski1.amount) !== Number(existing.monthlyPayment)) birinchi = Number(eski1.amount);
+  }
+  const payments = v2
+    ? jadvalQur2(newStartTs, payDay, newTotalMonths, yangiOylik, birinchi, existing.payments || [])
+    : jadvalQur(newStartTs, payDay, newTotalMonths, boshTolovBor, existing.payments || []);
 
   await ref.update({
     customerName: matn(body, 'customerName'),
@@ -402,11 +477,11 @@ async function updateContract(body, decoded) {
     createdAt: newStartTs,
     paymentDay: payDay,
     totalMonths: newTotalMonths,
-    downPayment: boshTolovBor ? yangiBoshSumma : 0,
-    downPaymentDueDate: boshTolovBor ? kunBoshi(newStartTs) : null,
+    downPayment: (!v2 && boshTolovBor) ? yangiBoshSumma : 0,
+    downPaymentDueDate: (!v2 && boshTolovBor) ? kunBoshi(newStartTs) : null,
     /* To'langan bosh to'lov holati saqlanadi */
-    downPaymentStatus: boshTolovBor ? (existing.downPaymentStatus || 'pending') : null,
-    downPaymentPaidAt: boshTolovBor ? (existing.downPaymentPaidAt || null) : null,
+    downPaymentStatus: (!v2 && boshTolovBor) ? (existing.downPaymentStatus || 'pending') : null,
+    downPaymentPaidAt: (!v2 && boshTolovBor) ? (existing.downPaymentPaidAt || null) : null,
     payments
   });
 

@@ -66,7 +66,8 @@ const HOLAT_NOM = { muammoli:'MUAMMOLI', overdue:'KECHIKKAN', soon:'YAQIN', ok:'
 function tahlil(d, now){
   const payments = Array.isArray(d.payments) ? d.payments : [];
   const monthly  = Number(d.monthlyPayment) || 0;
-  const total    = Number(d.totalMonths) || payments.length || 0;
+  const total    = d.jadvalV === 2 ? payments.length : (Number(d.totalMonths) || payments.length || 0);
+  const pSum     = (p) => Number(p.amount) > 0 ? Number(p.amount) : monthly;   /* V231 */
   const paid     = payments.filter(p => p.status === 'paid').length;
   const left     = Math.max(0, total - paid);
   const pending  = payments.filter(p => p.status !== 'paid')
@@ -87,7 +88,7 @@ function tahlil(d, now){
   }
   return {
     state, days, paid, total, left, monthly, next, payments,
-    debt: left * monthly,
+    debt: payments.filter(p => p.status !== 'paid').reduce((s, p) => s + pSum(p), 0) + Math.max(0, total - payments.length) * monthly,
     overdueCount: overdue.length,
     overdueSum: overdue.length * monthly
   };
