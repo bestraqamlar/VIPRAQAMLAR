@@ -1247,6 +1247,7 @@ async function lookupOrders(kirishToken){
 
     /* ---------- SHARTNOMALAR (to'lov jadvali bilan) ---------- */
     if(shartnomalar.length){
+      html += kabReytingHtml(data.profile && data.profile.reyting);   /* V240 */
       html += `<div class="eyebrow" style="padding:0 4px;margin:18px 0 10px">${shartnomalar.length} ${LANG==='ru'?'договор':'ta shartnoma'}</div>`;
       html += shartnomalar.map(c => kabShartnomaHtml(c)).join('');
     }
@@ -1650,6 +1651,39 @@ async function kabAvtoOch(){
 document.addEventListener('click', (e)=>{
   if(e.target.closest('[data-kabchiq]')){ e.preventDefault(); KAB_YUKLANDI = false; kabUnut(); }
 });
+
+/* ==================================================================
+   V240: TO'LOV INTIZOMI — mijoz o'z ichki kredit reytingini ko'radi
+   (server: api-kabinet → profile.reyting, lib/kreditReyting.js)
+   ================================================================== */
+function kabReytingHtml(r){
+  if(!r) return '';
+  const ru = LANG === 'ru';
+  const NOM = ru ? { A:'Отлично', B:'Хорошо', C:'Средне', D:'Рискованно', E:'Проблемно', N:'Новый' } : null;
+  const nom = NOM ? NOM[r.daraja] : r.darajaNom;
+  const foiz = r.kelganOylar ? Math.round(r.vaqtida / r.kelganOylar * 100) : 100;
+  const matn = r.daraja === 'N'
+    ? (ru ? 'Сроки платежей ещё не наступили.' : 'To‘lov muddatlari hali kelmagan.')
+    : (r.hozirgiDpd
+      ? (ru ? `Сейчас просрочка ${r.hozirgiDpd} дн. — оплатите, чтобы рейтинг вырос.` : `Hozir ${r.hozirgiDpd} kun kechikish bor — to‘lasangiz reyting ko‘tariladi.`)
+      : (ru ? `${foiz}% платежей вовремя. Спасибо!` : `To‘lovlarning ${foiz}% o‘z vaqtida. Rahmat!`));
+  const ORN = ru ? { ok:'вовремя', kam:'1–7 дн.', orta:'8–30 дн.', jiddiy:'31–60 дн.', muammo:'60+ дн.', kelmagan:'впереди' }
+                 : { ok:'o‘z vaqtida', kam:'1–7 kun', orta:'8–30 kun', jiddiy:'31–60 kun', muammo:'60+ kun', kelmagan:'oldinda' };
+  const kat = (r.oylar || []).map(o => `<i class="kri o-${o.oraliq}" title="${o.oy}-${ru?'мес.':'oy'} · ${esc(o.sana)} · ${ORN[o.oraliq] || ''}${o.dpd ? ' (' + o.dpd + (ru?' дн.':' kun') + ')' : ''}"></i>`).join('');
+  return `<div class="kab-kr kr-${r.daraja}">
+    <div class="kab-kr-top">
+      <span class="kab-kr-h">${r.daraja === 'N' ? '•' : r.daraja}</span>
+      <div class="kab-kr-m">
+        <small>${ru ? 'Платёжная дисциплина' : 'To‘lov intizomi'}</small>
+        <b>${esc(nom)}${r.ball == null ? '' : ` <em class="sg">${r.ball}/100</em>`}</b>
+        <i>${esc(matn)}</i>
+      </div>
+    </div>
+    ${r.ball == null ? '' : `<div class="kab-kr-bar"><span style="width:${r.ball}%"></span></div>`}
+    ${kat ? `<div class="kab-kr-ch">${kat}</div>` : ''}
+    <div class="kab-kr-l">${['ok','kam','orta','jiddiy','kelmagan'].map(k => `<span><i class="kri o-${k}"></i>${ORN[k]}</span>`).join('')}</div>
+  </div>`;
+}
 
 function kabShartnomaHtml(c){
   const val = c.currency === 'USD' ? ' $' : (' ' + SUM());
@@ -2124,8 +2158,8 @@ function ofisBloki(){
       <div class="ofis-btns">
         <!-- V233: ilova tanlovi (Yandex Xarita / Yandex Go / Google / Uklon) -->
         <button type="button" class="btn" data-ofisochish style="flex:1">
-          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 21 3l-8.5 18-2.2-7.3z"></path></svg>
-          ${LANG === 'ru' ? 'Как добраться' : 'Qanday borish mumkin'}
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4.5 3.5 6.6v13l5.5-2.1 6 2.1 5.5-2.1v-13L15 6.6z"></path><path d="M9 4.5v13M15 6.6v13"></path></svg>
+          ${LANG === 'ru' ? 'Открыть на карте' : 'Xaritada ochish'}
         </button>
       </div>
     </div>`;

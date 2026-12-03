@@ -68,7 +68,7 @@ async function shartnomaniTekshir(data, now, opts){
   /* (1) Admin uchun — "to'lov vaqti keldi" (bir martalik, avvalgidek) */
   for(const p of payments){
     if(p.status !== 'paid' && p.dueDate < now && !p.overdueNotified){
-      await adminga(`⏰ To'lov vaqti keldi!\n\n👤 ${data.customerName}\n📱 ${data.number}\n🗓 ${p.month}-oy to'lovi\n💰 ${(Number(data.monthlyPayment) || 0).toLocaleString('ru-RU')} so'm`
+      await adminga(`⏰ To'lov vaqti keldi!\n\n👤 ${data.customerName}\n📱 ${data.number}\n🗓 ${p.month}-oy to'lovi\n💰 ${K.pul(K.summa(p, data), data.currency)}`
         + (chat ? '\n✈️ Mijoz botga ulangan — unga avtomatik eslatma yuboriladi.' : '\n⚪️ Mijoz botga ulanmagan.'));
       p.overdueNotified = true; changed = true;
     }

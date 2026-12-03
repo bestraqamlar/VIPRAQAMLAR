@@ -1059,20 +1059,23 @@ function ofisProfil(){
       <span class="ofk-pin"><i></i><b>${OFIS_PIN}</b></span>
       <span class="ofk-teg">VIP RAQAMLAR</span>
     </div>
-    <div class="ofk-past">
-      <div class="ofk-matn">
-        <small>${LANG === 'ru' ? 'Наш офис' : 'Bizning ofis'}</small>
-        <b>${esc(o.manzil)}</b>
+    <div class="ofk-tana">
+      <div class="ofk-past">
+        <div class="ofk-matn">
+          <small>${LANG === 'ru' ? 'Наш офис' : 'Bizning ofis'}</small>
+          <b>${esc(o.manzil)}</b>
+          <span class="ofk-izoh">${LANG === 'ru' ? 'Приходите — оформим договор и SIM-карту на месте' : 'Keling — shartnoma va SIM-kartani joyida rasmiylashtiramiz'}</span>
+        </div>
+        <button type="button" class="ofk-nus" data-ofisnusxa aria-label="${LANG === 'ru' ? 'Скопировать адрес' : 'Manzilni nusxalash'}" title="${LANG === 'ru' ? 'Скопировать адрес' : 'Manzilni nusxalash'}">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2.5"></rect><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"></path></svg>
+        </button>
       </div>
-      <button type="button" class="ofk-nus" data-ofisnusxa aria-label="${LANG === 'ru' ? 'Скопировать адрес' : 'Manzilni nusxalash'}">
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2.5"></rect><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"></path></svg>
+      <button type="button" class="ofk-och" data-ofisochish>
+        <span class="ofk-och-ic"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4.5 3.5 6.6v13l5.5-2.1 6 2.1 5.5-2.1v-13L15 6.6z"></path><path d="M9 4.5v13M15 6.6v13"></path></svg></span>
+        <span class="ofk-och-t">${LANG === 'ru' ? 'Открыть на карте' : 'Xaritada ochish'}</span>
+        <svg class="ofk-och-s" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
       </button>
     </div>
-    <button type="button" class="ofk-och" data-ofisochish>
-      <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 21 3l-8.5 18-2.2-7.3z"></path></svg>
-      <span>${LANG === 'ru' ? 'Как добраться' : 'Qanday borish mumkin'}</span>
-      <span class="ofk-ilovalar" aria-hidden="true"><i class="ya"></i><i class="yg"></i><i class="gm"></i><i class="uk"></i></span>
-    </button>
   </div>`;
 }
 /* Ilovalar. https havolalari telefonda ilova o'rnatilgan bo'lsa O'SHA
@@ -4391,15 +4394,16 @@ function avtoYozildi(){
   const reg = $('#avReg'), raq = $('#avRaqam'), h1 = $('#avH1'), h2 = $('#avH2');
   if(reg){ const v = reg.value.replace(/\D/g, '').slice(0, 2); if(reg.value !== v) reg.value = v; }
   if(raq){ const v = raq.value.replace(/\D/g, '').slice(0, 3); if(raq.value !== v) raq.value = v; }
-  /* V236: harflar — faqat lotin, katta */
-  const harf = (el, n) => { if(!el) return; const v = el.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, n); if(el.value !== v) el.value = v; };
-  harf(h1, 1); harf(h2, 2);
-  /* Plastinka bo'ylab o'zi keyingi katakka o'tadi: 01 → A → 123 → BC */
-  const a = document.activeElement;
-  if(a === reg && reg.value.length === 2) (h1 && !h1.value ? h1 : raq).focus();
-  else if(a === h1 && h1.value.length === 1 && raq) raq.focus();
-  else if(a === raq && raq.value.length === 3 && h2 && !h2.value) h2.focus();
-  const pl = $('#avPlate'); if(pl) pl.classList.toggle('toldi', !!((raq && raq.value) || (h1 && h1.value) || (h2 && h2.value) || (reg && reg.value)));
+  /* Hudud 2 xona bo'ldi — o'rtadagi songa o'tamiz */
+  if(reg && document.activeElement === reg && reg.value.length === 2 && raq) raq.focus();
+  /* V238: harflar YOZILMAYDI — son yozilganda o'zi chiqadi (uchalasi bir xil, "I" siz),
+     son o'chirilsa yana xira "O / OO" namunaga qaytadi */
+  const bor = !!(raq && raq.value);
+  if(bor && !AV_PL_HARF) AV_PL_HARF = AV_HARF[Math.floor(Math.random() * AV_HARF.length)];
+  if(!bor) AV_PL_HARF = '';
+  if(h1) h1.textContent = AV_PL_HARF || 'O';
+  if(h2) h2.textContent = AV_PL_HARF ? AV_PL_HARF + AV_PL_HARF : 'OO';
+  const pl = $('#avPlate'); if(pl) pl.classList.toggle('toldi', bor);
   clearTimeout(AV_TM);
   AV_TM = setTimeout(() => {
     const v = avtoQiymat();
@@ -4411,12 +4415,12 @@ function avtoYozildi(){
   }, 120);
 }
 document.addEventListener('input', (e) => {
-  if(e.target && (e.target.id === 'avRaqam' || e.target.id === 'avReg' || e.target.id === 'avH1' || e.target.id === 'avH2')) avtoYozildi();
+  if(e.target && (e.target.id === 'avRaqam' || e.target.id === 'avReg')) avtoYozildi();
 });
 /* V236: bo'sh katakda Backspace — oldingi katakka qaytadi */
 document.addEventListener('keydown', (e) => {
   if(e.key !== 'Backspace' || !e.target || e.target.value) return;
-  const tartib = ['avReg', 'avH1', 'avRaqam', 'avH2'];
+  const tartib = ['avReg', 'avRaqam'];
   const i = tartib.indexOf(e.target.id);
   if(i > 0){ const old = document.getElementById(tartib[i - 1]); if(old){ e.preventDefault(); old.focus(); old.value = old.value.slice(0, -1); avtoYozildi(); } }
 });
@@ -4435,7 +4439,7 @@ document.addEventListener('click', (e) => {
     return;
   }
   if(e.target.closest('#avTozala')){
-    ['#avRaqam', '#avReg', '#avH1', '#avH2'].forEach(s => { const el = $(s); if(el) el.value = ''; });
+    ['#avRaqam', '#avReg'].forEach(s => { const el = $(s); if(el) el.value = ''; });
     avtoYozildi();
     const r = $('#avRaqam'); if(r) r.focus();
   }
@@ -4519,6 +4523,7 @@ function avkKeyingiHarf(oldingi){
   return AVK_HARF_NAVBAT.pop();
 }
 let AVK_HARF = '';
+let AV_PL_HARF = '';   /* V238: kiritish plastinkasidagi avtomatik harf */
 let AVK_ROYXAT = [], AVK_I = 0, AVK_TM = 0;
 function avtoKirishYangila(){
   const el = $('#avkTel'); if(!el) return;
@@ -4856,7 +4861,7 @@ function ikkinchiQism(){
   if(IKKINCHI_QISM) return IKKINCHI_QISM;
   IKKINCHI_QISM = new Promise((bajarildi, xato)=>{
     const s = document.createElement('script');
-    s.src = '/assets/app2.js?v=237';   /* V202: sw.js dagi V bilan BIR XIL bo'lishi SHART — aks holda oflayn rejimda bu fayl umuman yuklanmaydi */
+    s.src = '/assets/app2.js?v=243';   /* V202: sw.js dagi V bilan BIR XIL bo'lishi SHART — aks holda oflayn rejimda bu fayl umuman yuklanmaydi */
     s.async = true;
     s.onload = ()=> bajarildi(true);
     s.onerror = ()=>{ IKKINCHI_QISM = null; xato(new Error('app2 yuklanmadi')); };

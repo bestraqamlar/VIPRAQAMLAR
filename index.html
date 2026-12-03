@@ -27,6 +27,9 @@
      orqaroqda edi va sekin internetda kechikardi. -->
 <link rel="preload" as="font" type="font/woff2" href="/assets/fonts/jakarta.woff2" crossorigin>
 <link rel="preload" as="font" type="font/woff2" href="/assets/fonts/grotesk.woff2" crossorigin>
+<!-- V243: avto raqam shrifti ham oldindan — aks holda bosh sahifadagi plastinka
+     avval Arial bilan chiziladi (keng, yozuvlar markazda emas) -->
+<link rel="preload" as="font" type="font/woff2" href="/assets/fonts/plate.woff2" crossorigin>
 <title>VIP RAQAMLAR — chiroyli va VIP telefon raqamlar</title>
 <meta name="description" content="O'zbekiston bo'ylab VIP, oltin va chiroyli telefon raqamlar. Barcha operatorlar, bo'lib to'lash, bepul yetkazib berish va rasmiy shartnoma.">
 <link rel="canonical" href="https://vipraqamlar.uz/">
@@ -214,8 +217,8 @@ try{ if(localStorage.getItem('vip_avto_k') === '0') document.documentElement.cla
      assets/app.js boshidagi izoh). Yo'l ILDIZDAN boshlanadi —
      `/raqam/...` kabi chuqur manzillarda ham to'g'ri topilsin
      (ilgari shriftlarda aynan shu xato bo'lgan edi). -->
-<link rel="prefetch" as="style" href="/assets/sayt.css?v=237">
-<link rel="preload" as="script" href="/assets/app.js?v=237">
+<link rel="prefetch" as="style" href="/assets/sayt.css?v=243">
+<link rel="preload" as="script" href="/assets/app.js?v=243">
 <!-- V145: `preload` -> `prefetch`.
      `preload` brauzerga "bu fayl SHU SAHIFA uchun darhol kerak" deydi
      va uni birinchi chizish bilan RAQOBATLASHTIRADI. Firebase esa
@@ -835,12 +838,12 @@ html.low .screen.on { animation: auto ease 0s 1 normal none running none; }
      (brauzer uni darhol kerak emas deb biladi), kelgach `onload`
      uni `all` ga o'tkazadi va uslublar qo'llanadi. JS o'chiq
      bo'lsa `noscript` zaxirasi ishlaydi. -->
-<link rel="stylesheet" href="/assets/sayt.css?v=237" media="print" onload="this.media='all';this.onload=null">
+<link rel="stylesheet" href="/assets/sayt.css?v=243" media="print" onload="this.media='all';this.onload=null">
 <!-- V156: rang va zichlik qatlami. sayt.css dan KEYIN yuklanadi —
      u faqat tokenlarni va bir nechta o'lchamni qayta belgilaydi. -->
-<link rel="stylesheet" href="/assets/sayt-dizayn.css?v=237" media="print" onload="this.media='all';this.onload=null">
-<noscript><link rel="stylesheet" href="/assets/sayt-dizayn.css?v=237"></noscript>
-<noscript><link rel="stylesheet" href="/assets/sayt.css?v=237"></noscript>
+<link rel="stylesheet" href="/assets/sayt-dizayn.css?v=243" media="print" onload="this.media='all';this.onload=null">
+<noscript><link rel="stylesheet" href="/assets/sayt-dizayn.css?v=243"></noscript>
+<noscript><link rel="stylesheet" href="/assets/sayt.css?v=243"></noscript>
 </head>
 <body>
 <!-- V159: jonli fon. Ikkita yumshoq dog' juda sekin suriladi.
@@ -1057,10 +1060,10 @@ html.low .screen.on { animation: auto ease 0s 1 normal none running none; }
           <input id="avReg" type="text" inputmode="numeric" maxlength="2" autocomplete="off" placeholder="01" aria-label="Hudud kodi (ixtiyoriy)">
         </label>
         <span class="pl-main">
-          <!-- V236: harflar ham yoziladi (faqat lotin, katta). Qidiruv sonlar bo'yicha. -->
-          <input id="avH1" class="pl-hi" type="text" maxlength="1" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="O" aria-label="Birinchi harf">
+          <!-- V238: harflar YOZILMAYDI — o'zi chiqadi; mijoz faqat o'rtadagi sonni yozadi -->
+          <span class="pl-harf" id="avH1" aria-hidden="true">O</span>
           <input id="avRaqam" type="text" inputmode="numeric" maxlength="3" autocomplete="off" placeholder="070" aria-label="Avtomobil raqamidagi sonlar">
-          <input id="avH2" class="pl-hi pl-hi2" type="text" maxlength="2" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="OO" aria-label="Oxirgi harflar">
+          <span class="pl-harf" id="avH2" aria-hidden="true">OO</span>
         </span>
         <span class="pl-uz" aria-hidden="true"><i class="pl-flag"></i><em>UZ</em></span>
         <button type="button" class="pl-x" id="avTozala" aria-label="Tozalash">
@@ -1256,10 +1259,6 @@ html.low .screen.on { animation: auto ease 0s 1 normal none running none; }
       </span>
     </a>
 
-    <!-- V233: OFIS MANZILI — xarita kartochkasi; "Xaritada ochish" bosilsa
-         ilova tanlanadi: Yandex Xarita, Yandex Go, Google Xarita, Uklon.
-         Ma'lumot: admin → Sozlamalar → ofis manzili (app.js → ofisProfil) -->
-    <div id="ofisProfil"></div>
 
     <div class="eyebrow" style="margin-top:22px" data-t="Bo'limlar">Bo'limlar</div>
     <div class="ptiles" style="margin-top:12px">
@@ -1323,7 +1322,14 @@ html.low .screen.on { animation: auto ease 0s 1 normal none running none; }
          Shuning uchun bu endi "tgcard" nusxasi emas, o'zining
          alohida ko'rinishiga ega: oltin nurli karta + butun enli
          tugma. Holatga qarab rangi o'zgaradi (.on = yoqilgan). -->
-    <button class="bnote" id="pushRow" type="button" style="display:none">
+    <!-- V243: OFIS MANZILI — profilning ENG PASTIDA (bildirishnoma o'rnida).
+         "Xaritada ochish" bosilsa ilova tanlanadi: Yandex Xarita, Yandex Go,
+         Google Xarita, Uklon. Ma'lumot: admin → Sozlamalar (app.js → ofisProfil) -->
+    <div id="ofisProfil"></div>
+
+    <!-- V243: bildirishnoma tugmasi profildan OLIB TASHLANDI (mijoz so'rovi).
+         Element JS uchun qoladi, lekin hech qachon ko'rinmaydi (CSS: #pushRow). -->
+    <button class="bnote" id="pushRow" type="button" style="display:none" hidden>
       <span class="bnote-top">
         <span class="bnote-ic">
           <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 15.5V11a6 6 0 1 0-12 0v4.5L4.6 18h14.8z"></path><path d="M9.6 21a2.6 2.6 0 0 0 4.8 0"></path></svg>
@@ -1493,7 +1499,7 @@ html.low .screen.on { animation: auto ease 0s 1 normal none running none; }
      izoh). Sabab: uch fayl sekin telefonda 793 ms asosiy oqimni band
      qilardi, holbuki katalog ular bilan emas, `api-index` funksiyasi
      bilan keladi. -->
-<script defer src="/assets/app.js?v=237"></script>
+<script defer src="/assets/app.js?v=243"></script>
 <!-- ==================================================================
      "JONSIZ SAYT" QALQONI (V138)
      ------------------------------------------------------------------

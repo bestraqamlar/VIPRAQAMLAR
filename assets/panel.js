@@ -3464,6 +3464,9 @@ function applyAccessControl(whoami){
   if(mgmtBtn) mgmtBtn.style.display = isSuper ? 'flex' : 'none';
   const mgmtDivider = document.getElementById('mgmtTabDivider');
   if(mgmtDivider) mgmtDivider.style.display = isSuper ? 'flex' : 'none';
+  /* V241: "Jurnal" — faqat bosh admin (server ham tekshiradi) */
+  const jrBtn = document.getElementById('jurnalTabBtn');
+  if(jrBtn) jrBtn.style.display = isSuper ? 'flex' : 'none';
 
   // "Eski shartnomalarni moslashtirish" — butun bazaga ta'sir qiluvchi
   // bir martalik texnik amal, shu sabab (server ham buni bloklaydi, lekin
@@ -3477,7 +3480,7 @@ function applyAccessControl(whoami){
      ketardi — sinovda aniqlandi.) */
   if(isSuper || !perms){
     document.querySelectorAll('.tab[data-tab]').forEach(tab => {
-      if(tab.dataset.tab !== 'management') tab.style.display = '';
+      if(tab.dataset.tab !== 'management' && tab.dataset.tab !== 'jurnal') tab.style.display = '';
     });
     document.querySelectorAll('.tab-group').forEach(g => { g.style.display = ''; });
   }
@@ -3485,7 +3488,7 @@ function applyAccessControl(whoami){
   if(!isSuper && perms){
     document.querySelectorAll('.tab[data-tab]').forEach(tab => {
       const key = tab.dataset.tab;
-      if(key === 'management') return; // allaqachon yashirilgan
+      if(key === 'management' || key === 'jurnal') return; // allaqachon yashirilgan
       if(key === 'dashboard') return; // boshqaruv paneli — barcha adminlarga ochiq umumiy ko'rinish
       // "UZEX auksion" alohida ruxsat sifatida yaratilmagan — u "Baza raqam"
       // (watch) bilan bir xil turdagi qidiruv vositasi, shuning uchun
@@ -3964,6 +3967,7 @@ function openGroupOfTab(tab){
       ['paneXabarlar',     'Saytga xabar',   "Mijozlarga saytda ko'rinadigan bildirishnoma yuborish: qo'ng'iroqcha va telefon push ko'rinishi."],
       ['paneStats',        'Statistika',     "Qaysi raqamga ko'p qiziqishyapti va mijozlar nimani qidirib topolmayapti."],
       ['paneSessions',     'Seanslar',       "Panelga kim, qachon va qaysi qurilmadan kirgani."],
+      ['paneJurnal',       'Jurnal',         "Kim, qachon, nima qildi: to‘lov belgilash va bekor qilish, o‘chirish, narx va holat o‘zgarishlari. Yozuvlarni hech kim o‘chira olmaydi."],
       ['paneVazifalar',    'Vazifalar',      "Xodimlarga topshiriqlar, muddatlari va bajarilishi."],
       ['paneVakansiya',    'Vakansiya',      "Ish e'lonlari va nomzodlardan kelgan arizalar."],
       ['paneOperators',    'Operatorlar',    "Qaysi operator raqamlari saytda ko'rinadi va ularning sozlamalari."],
@@ -4279,6 +4283,9 @@ function openGroupOfTab(tab){
       const pt = document.getElementById('crHasDown');
       const birinchi = (pt && pt.checked && Number(V('crDown')) > 0) ? Number(V('crDown')) : oylik;
       const jami = oy ? birinchi + Math.max(0, oy - 1) * oylik : 0;
+      /* V244: summa HAR DOIM valyuta belgisi bilan ($ yoki so'm) */
+      const VB = V('crCurrency') === 'usd' ? ' $' : ' so‘m';
+      const pulV = (n) => pul(n) + VB;
       const boshlanish = sana ? new Date(sana + 'T00:00:00') : new Date();
       const sanaOl = (k) => {
         const norm = new Date(boshlanish.getFullYear(), boshlanish.getMonth() + k, 1);
@@ -4288,18 +4295,18 @@ function openGroupOfTab(tab){
 
       let html = '<div class="vms-t">Shartnoma xulosasi</div><div class="vms-tbl">' +
         '<div class="vms-row"><span>Muddat</span><b>' + (oy ? oy + ' oy' : '—') + '</b></div>' +
-        '<div class="vms-row"><span>1-oy (shartnoma kuni)</span><b>' + (birinchi ? pul(birinchi) : '—') + '</b></div>' +
-        '<div class="vms-row"><span>Keyingi oylar</span><b>' + (oy > 1 && oylik ? (oy - 1) + ' × ' + pul(oylik) : '—') + '</b></div>' +
-        '<div class="vms-row is-big"><span>Jami shartnoma</span><b>' + (jami ? pul(jami) : '—') + '</b></div>';
+        '<div class="vms-row"><span>1-oy (shartnoma kuni)</span><b>' + (birinchi ? pulV(birinchi) : '—') + '</b></div>' +
+        '<div class="vms-row"><span>Keyingi oylar</span><b>' + (oy > 1 && oylik ? (oy - 1) + ' × ' + pulV(oylik) : '—') + '</b></div>' +
+        '<div class="vms-row is-big"><span>Jami shartnoma</span><b>' + (jami ? pulV(jami) : '—') + '</b></div>';
       if(oy > 1) html += '<div class="vms-row"><span>Yakunlanadi</span><b>' + sanaMatn(sanaOl(oy - 1).getTime()) + '</b></div>';
       html += '</div>';
 
       if(oy && oylik){
         html += '<div class="vms-t">To\'lov jadvali</div><div class="vms-tbl">';
-        html += '<div class="vms-row"><span>1 · ' + sanaMatn(boshlanish.getTime()) + ' ✓</span><b>' + pul(birinchi) + '</b></div>';
+        html += '<div class="vms-row"><span>1 · ' + sanaMatn(boshlanish.getTime()) + ' ✓</span><b>' + pulV(birinchi) + '</b></div>';
         const n = Math.min(oy - 1, 4);
         for(let i = 1; i <= n; i++){
-          html += '<div class="vms-row"><span>' + (i + 1) + ' · ' + sanaMatn(sanaOl(i).getTime()) + '</span><b>' + pul(oylik) + '</b></div>';
+          html += '<div class="vms-row"><span>' + (i + 1) + ' · ' + sanaMatn(sanaOl(i).getTime()) + '</span><b>' + pulV(oylik) + '</b></div>';
         }
         if(oy - 1 > n) html += '<div class="vms-note">yana ' + (oy - 1 - n) + ' ta to\'lov</div>';
         html += '</div>';
@@ -4347,7 +4354,7 @@ setTimeout(()=>{
   groups.forEach(group => setTabGroupOpen(group, true, false));
 })();
 
-const TAB_PANE_MAP = { dashboard:'Dashboard', bazaraqam:'Bazaraqam', management:'Management', numbers:'Numbers', aksiya:'Aksiya', avto:'Avto', kuntavsiyasi:'Kuntavsiyasi', xabarlar:'Xabarlar', tolov:'Tolov', ai:'Ai', instagram:'Instagram', telegramai:'Telegramai', videos:'Videos', orders:'Orders', zakaz:'Zakaz', credit:'Credit', personalbase:'Personalbase', vazifalar:'Vazifalar', finance:'Finance', sessions:'Sessions', stats:'Stats', sellers:'Sellers', styles:'Styles', operators:'Operators', watch:'Watch', uzex:'Uzex', vakansiya:'Vakansiya', settings:'Settings', stories:'Stories', kanalpost:'Kanalpost' };
+const TAB_PANE_MAP = { dashboard:'Dashboard', bazaraqam:'Bazaraqam', management:'Management', numbers:'Numbers', aksiya:'Aksiya', avto:'Avto', kuntavsiyasi:'Kuntavsiyasi', xabarlar:'Xabarlar', tolov:'Tolov', ai:'Ai', instagram:'Instagram', telegramai:'Telegramai', videos:'Videos', orders:'Orders', zakaz:'Zakaz', credit:'Credit', personalbase:'Personalbase', vazifalar:'Vazifalar', finance:'Finance', sessions:'Sessions', jurnal:'Jurnal', stats:'Stats', sellers:'Sellers', styles:'Styles', operators:'Operators', watch:'Watch', uzex:'Uzex', vakansiya:'Vakansiya', settings:'Settings', stories:'Stories', kanalpost:'Kanalpost' };
 /* ==================================================================
    YUQORIDAGI YO'L KO'RSATKICHI
    Avval tepada doim "Boshqaruv paneli" deb turardi — ya'ni qayerda
@@ -4401,6 +4408,7 @@ document.querySelectorAll('.tab').forEach(tab=>{
     }
     if(tab.dataset.tab === 'zakaz'){ loadCustomOrders(); loadPriceCategories(); loadManualCustomersCount(); }
     if(tab.dataset.tab === 'sessions'){ refreshSessions(); }
+    if(tab.dataset.tab === 'jurnal' && typeof jrYukla === 'function'){ jrYukla(); }
     if(tab.dataset.tab === 'stats'){ loadStats(); }
     if(tab.dataset.tab === 'sellers'){ loadSellers(); loadTariffs(); loadHamkorArizalar(); }
     if(tab.dataset.tab === 'xabarlar'){ loadXabarlar(); xbVapidYukla(); }
@@ -4656,7 +4664,22 @@ document.getElementById('addCreditBtn').addEventListener('click', async ()=>{
   const passportNumber = document.getElementById('crPassport').value.trim();
   const birthDate = document.getElementById('crBirthDate').value;
   const permanentAddress = document.getElementById('crAddress').value.trim();
+  const jshshir = ((document.getElementById('crJshshir') || {}).value || '').replace(/\D/g, '');
+  const tuzEl = document.querySelector('input[name="crTuz"]:checked');
+  const tuzilish = tuzEl ? tuzEl.value : '';
 
+  if(jshshir && jshshir.length !== 14){
+    msg.textContent = 'JSHSHIR 14 ta raqamdan iborat bo‘lishi kerak (hozir ' + jshshir.length + ' ta)';
+    msg.className = 'settings-msg bad';
+    return;
+  }
+  /* V244: shartnoma qanday tuzilgani — tanlanmaguncha tasdiqlab bo'lmaydi */
+  if(!tuzilish){
+    msg.textContent = 'Shartnoma qanday tuzilganini tanlang: mijoz o‘z ishtirokida yoki onlayn';
+    msg.className = 'settings-msg bad';
+    const g = document.getElementById('crTuzGuruh'); if(g){ g.classList.remove('silk'); void g.offsetWidth; g.classList.add('silk'); try{ g.scrollIntoView({ behavior:'smooth', block:'center' }); }catch(e){} }
+    return;
+  }
   if(!name || !phone || !region || !number || months <= 0 || monthly <= 0){
     msg.textContent = "Barcha maydonlarni to'g'ri to'ldiring";
     msg.className = 'settings-msg bad';
@@ -4689,7 +4712,7 @@ document.getElementById('addCreditBtn').addEventListener('click', async ()=>{
       currency: document.getElementById('crCurrency').value === 'usd' ? 'USD' : 'UZS',
       additionalInfo: qisq(info, 500), startDate: qisq(startDateVal, 20),
       passportNumber: qisq(passportNumber, 30), birthDate: qisq(birthDate, 20),
-      permanentAddress: qisq(permanentAddress, 300)
+      permanentAddress: qisq(permanentAddress, 300), jshshir, tuzilish
     });
     const contractId = data.contractId;
     const customerChatId = data.customerChatId;
@@ -4699,6 +4722,15 @@ document.getElementById('addCreditBtn').addEventListener('click', async ()=>{
       : `✓ Shartnoma qo'shildi. ID: ${contractId} (mijoz Telegram botda topilmadi — PDF/eslatma yuborilmaydi)`;
     msg.className = 'settings-msg ok';
     vibrate(80);
+    /* V242: "Muvaffaqiyatli" oynasi — nusxa, PDF, yuborish */
+    try{
+      shartnomaTayyor({
+        contractId, customerChatId, ism: name, tel: phone, raqam: number, oy: months, oylik: monthly,
+        birinchi: hasDown && downSum > 0 ? downSum : monthly,
+        valyuta: document.getElementById('crCurrency').value === 'usd' ? 'USD' : 'UZS',
+        sana: startDateVal, kun: payDay, pasport: passportNumber, tugilgan: birthDate, manzil: permanentAddress, jshshir, hudud: region, tuzilish
+      });
+    }catch(e){ console.error('Muvaffaqiyat oynasi:', e); }
 
     // Mijozning chat ID'si topilgan bo'lsa, shartnoma PDF faylini
     // darhol uning botiga yuboramiz — qo'lda hech narsa qilish shart emas.
@@ -4713,9 +4745,11 @@ document.getElementById('addCreditBtn').addEventListener('click', async ()=>{
       }catch(e){ console.error('Shartnoma PDF yuborishda xato:', e); }
     }
 
-    ['crName','crPhone','crRegion','crNumber','crMonths','crMonthly','crPayDay','crInfo','crPassport','crBirthDate','crAddress','crDown'].forEach(id=>{
+    ['crName','crPhone','crRegion','crNumber','crMonths','crMonthly','crPayDay','crInfo','crPassport','crBirthDate','crAddress','crDown','crJshshir'].forEach(id=>{
       const e = document.getElementById(id); if(e) e.value = '';
     });
+    document.querySelectorAll('input[name="crTuz"]').forEach(r => { r.checked = false; });
+    crTuzHolat();
     const hd = document.getElementById('crHasDown');
     if(hd){ hd.checked = false; hd.dispatchEvent(new Event('change', { bubbles:true })); }
     document.getElementById('crStartDate').value = new Date().toISOString().slice(0,10);
@@ -4761,7 +4795,7 @@ document.getElementById('addCreditBtn').addEventListener('click', async ()=>{
           currency: document.getElementById('crCurrency').value === 'usd' ? 'USD' : 'UZS',
           additionalInfo: qisq(info, 500), startDate: qisq(startDateVal, 20),
           passportNumber: qisq(passportNumber, 30), birthDate: qisq(birthDate, 20),
-          permanentAddress: qisq(permanentAddress, 300)
+          permanentAddress: qisq(permanentAddress, 300), jshshir, tuzilish
         }
       });
       krdNavbatniChiz();
@@ -4925,11 +4959,11 @@ function refreshCrLivePreview(){
 
   if(months && monthly){
     html += '<div class="cr-live-sched"><div class="cr-live-sched-t">To\'lov jadvali</div>';
-    html += '<div class="cr-live-sched-row" style="color:var(--green);font-weight:700"><span>1-oy · ' + fmt(boshlanish) + ' ✓ to\'landi</span><span>' + pul(birinchi) + '</span></div>';
+    html += '<div class="cr-live-sched-row" style="color:var(--green);font-weight:700"><span>1-oy · ' + fmt(boshlanish) + ' ✓ to\'landi</span><span>' + pul(birinchi) + VAL + '</span></div>';
     const n = Math.min(months - 1, 4);
     for(let i = 1; i <= n; i++){
       const d = sanaOl(i);
-      html += '<div class="cr-live-sched-row"><span>' + (i + 1) + '-oy · ' + fmt(d) + '</span><span>' + pul(monthly) + '</span></div>';
+      html += '<div class="cr-live-sched-row"><span>' + (i + 1) + '-oy · ' + fmt(d) + '</span><span>' + pul(monthly) + VAL + '</span></div>';
     }
     if(months - 1 > n) html += '<div class="cr-live-sched-row" style="color:var(--muted);"><span>... yana ' + (months - 1 - n) + ' ta to\'lov</span><span></span></div>';
     html += '</div>';
@@ -5378,7 +5412,7 @@ function oyChiplar(d, tanlangan){
     const icon = p.status === 'paid' ? '✓' : (isOverdue ? '⚠' : p.month + '-oy');
     const izSoni = (p.izohlar || []).length;
     return '<div class="credit-month-chip ' + cls + (izSoni ? ' cm-izohli' : '') + (tanlangan === p.month ? ' cm-tanlangan' : '') +
-      '" data-id="' + d.id + '" data-month="' + p.month + '" title="' + p.month + '-oy to\'lovi — ' + formatDate(p.dueDate) + (izSoni ? ' · ' + izSoni + ' ta izoh' : '') + '">' +
+      '" data-id="' + d.id + '" data-month="' + p.month + '" title="' + p.month + '-oy to\'lovi — ' + formatDate(p.dueDate) + (izSoni ? ' · ' + izSoni + ' ta izoh' : '') + (p.status === 'paid' && p.paidBy ? ' · belgilagan: ' + escapeHtml(String(p.paidBy).replace(/@.*/, '')) : '') + '">' +
       '<span class="cm-label">' + icon + '</span><span class="cm-date">' + formatDate(p.dueDate).slice(0, 5) + '</span>' +
       (izSoni ? '<i class="cm-iz">💬</i>' : '') +
     '</div>';
@@ -5389,12 +5423,20 @@ function oyPanelHtml(d, month){
   if(!p) return '';
   const now = Date.now();
   const kech = p.status !== 'paid' && p.dueDate < now;
+  const kimQ = (e) => String(e || '').replace(/@.*/, '');
   const holat = p.status === 'paid' ? '<span class="op-h ok">✓ To‘langan' + (p.paidAt ? ' · ' + kbVaqt(p.paidAt).slice(0, 10) : '') + '</span>'
     : (kech ? '<span class="op-h kech">⚠ Kechikkan</span>' : '<span class="op-h">Kutilmoqda</span>');
+  /* V241: kim belgilagan / kim bekor qilgan */
+  const kimSatr = (p.status === 'paid' && p.paidBy)
+    ? '<div class="op-kim">✓ Belgilagan: <b>' + escapeHtml(kimQ(p.paidBy)) + '</b>' + (p.paidAt ? ' · ' + kbVaqt(p.paidAt) : '') + '</div>'
+    : (p.status !== 'paid' && p.qaytardi && p.qaytardi.kim)
+      ? '<div class="op-kim qayt">↩ To‘lov belgisini <b>' + escapeHtml(kimQ(p.qaytardi.kim)) + '</b> bekor qilgan · ' + kbVaqt(p.qaytardi.at) +
+        (p.qaytardi.eskiPaidBy ? ' <i>(avval ' + escapeHtml(kimQ(p.qaytardi.eskiPaidBy)) + ' belgilagan edi)</i>' : '') + '</div>'
+      : '';
   const izlar = (p.izohlar || []).slice().sort((a, b) => (b.at || 0) - (a.at || 0));
   return '<div class="op-ich">' +
     '<div class="op-sarl"><b>' + month + '-oy to‘lovi</b><span>muddati ' + formatDate(p.dueDate) + '</span>' + holat +
-      '<button type="button" class="op-yop" data-opyop="' + d.id + '" aria-label="Yopish">✕</button></div>' +
+      '<button type="button" class="op-yop" data-opyop="' + d.id + '" aria-label="Yopish">✕</button></div>' + kimSatr +
     (d.contractStatus === 'cancelled' || d.contractStatus === 'completed' ? '' :
       '<button type="button" class="op-tolov' + (p.status === 'paid' ? ' qaytar' : '') + '" data-optolov="' + d.id + '|' + month + '">' +
         (p.status === 'paid' ? '↩ To‘lovni bekor qilish' : '✓ To‘landi deb belgilash') + '</button>') +
@@ -5612,6 +5654,8 @@ function ichJoyida(id, tahrir){
   const d = currentCreditContracts.find(c => c.id === id); if(!d) return;
   const box = document.querySelector('[data-ichbox="' + CSS.escape(id) + '"]');
   if(box) box.outerHTML = ichkiBolim(d, tahrir);
+  const yx = document.querySelector('[data-yg="' + CSS.escape(id + '|ich') + '"] .yg-xul');
+  if(yx) yx.innerHTML = ichXulosa(d);
   const it = document.querySelector('.qz-item[data-id="' + CSS.escape(id) + '"] .qzc-num');
   if(it){ const b = it.querySelector('.ich-belgi'); if(b) b.remove(); const y = ichkiBelgi(d); if(y) it.insertAdjacentHTML('beforeend', y); }
 }
@@ -5645,6 +5689,253 @@ function ichDelegatsiya(list){
       }catch(err){ sv.disabled = false; sv.textContent = 'Saqlash'; alert(xatoOdamcha(err.message)); }
     }
   });
+}
+
+/* ===== V239: YIG'ILADIGAN BLOKLAR (Telegram bot, Ichki ma'lumot) ===== */
+const YG_OCHIQ = new Set();
+function ygBlok(id, kalit, ikon, sarlavha, xulosa, tana){
+  const k = id + '|' + kalit, och = YG_OCHIQ.has(k);
+  return '<div class="yg yg-' + kalit + (och ? ' och' : '') + '" data-yg="' + escapeHtml(k) + '">' +
+    '<button type="button" class="yg-bosh" data-ygbos aria-expanded="' + och + '">' +
+      '<span class="yg-ic">' + ikon + '</span>' +
+      '<span class="yg-sarl">' + sarlavha + '</span>' +
+      '<span class="yg-xul">' + xulosa + '</span>' +
+      '<svg class="yg-o" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>' +
+    '</button>' +
+    '<div class="yg-tana"><div class="yg-ich">' + tana + '</div></div>' +
+  '</div>';
+}
+function kbXulosa(d){
+  const n = Array.isArray(d.tgJurnal) ? d.tgJurnal.length : 0;
+  return (d.customerChatId ? '<em class="yg-p yashil">● Ulangan</em>' : '<em class="yg-p kul">○ Ulanmagan</em>') +
+    (n ? '<em class="yg-p">' + n + ' xabar</em>' : '');
+}
+function ichXulosa(d){
+  const i = d.ichki || {};
+  const n = [i.egasi, i.tarif, i.opKredit, i.eslatma, i.izoh].filter(Boolean).length;
+  const h = ichEslHolat(i.eslatma);
+  return (n ? '<em class="yg-p binafsha">' + n + ' ta ma’lumot</em>' : '<em class="yg-p kul">bo‘sh</em>') +
+    (h && h.k !== 'ok' ? '<em class="yg-p ' + (h.k === 'kut' ? '' : 'sariq') + '">🔔 ' + ichSana(i.eslatma.sana).slice(0, 5) + '</em>' : '');
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest && e.target.closest('[data-ygbos]');
+  if(!b) return;
+  e.stopPropagation();
+  const y = b.closest('.yg'); if(!y) return;
+  const och = !y.classList.contains('och');
+  y.classList.toggle('och', och);
+  b.setAttribute('aria-expanded', och);
+  if(och) YG_OCHIQ.add(y.dataset.yg); else YG_OCHIQ.delete(y.dataset.yg);
+});
+
+/* ==================================================================
+   V240: KREDIT REYTINGI (ichki to'lov intizomi) — hisob
+   netlify/functions/lib/kreditReyting.js dan AYNAN ko'chirilgan
+   (ikkalasi bir xil bo'lishi shart; sinov: v240/tenglik).
+   ================================================================== */
+const KR = (function(){
+const KUN = 86400000, TOSHKENT = 5 * 3600000;
+const kunT = (ts) => Math.floor((Number(ts) + TOSHKENT) / KUN);
+
+const ORALIQ = [
+  { k: 'ok',      max: 0,        nom: "O'z vaqtida" },
+  { k: 'kam',     max: 7,        nom: 'Kichik kechikish' },
+  { k: 'orta',    max: 30,       nom: 'Kechikish' },
+  { k: 'jiddiy',  max: 60,       nom: 'Jiddiy kechikish' },
+  { k: 'muammo',  max: Infinity, nom: 'Muammoli' }
+];
+const DARAJA = {
+  A: { nom: "A'lo",      izoh: "To'lovlar o'z vaqtida" },
+  B: { nom: 'Yaxshi',    izoh: 'Kamdan-kam, qisqa kechikishlar' },
+  C: { nom: "O'rtacha",  izoh: 'Kechikishlar bo‘lgan' },
+  D: { nom: 'Xavfli',    izoh: "Jiddiy kechikishlar" },
+  E: { nom: 'Muammoli',  izoh: "Uzoq qarzdorlik yoki bekor qilingan shartnoma" },
+  N: { nom: 'Yangi',     izoh: "Hali to'lov muddati kelmagan" }
+};
+
+function oraliq(dpd){ for(const o of ORALIQ) if(dpd <= o.max) return o.k; return 'muammo'; }
+function pasportKalit(s){ return String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+function telKalit(s){ return String(s || '').replace(/\D/g, '').slice(-9); }
+function mijozKaliti(c){
+  const p = pasportKalit(c.passportNumber);
+  if(p.length >= 7) return 'P:' + p;
+  const t = c.phoneNormalized || telKalit(c.customerPhone);
+  if(t && t.length === 9) return 'T:' + t;
+  return 'C:' + (c.contractId || c.id || '');
+}
+
+/* Bitta to'lovning holati */
+function tolovDpd(p, bugun){
+  const muddat = kunT(p.dueDate);
+  if(p.status === 'paid'){
+    const t = p.paidAt ? kunT(p.paidAt) : muddat;
+    return { dpd: Math.max(0, t - muddat), tolangan: true, davom: false };
+  }
+  if(muddat < bugun) return { dpd: bugun - muddat, tolangan: false, davom: true };
+  return null;   /* muddati kelmagan */
+}
+
+/* Bir mijozning shartnomalari -> profil */
+function profil(shartnomalar, now){
+  now = now || Date.now();
+  const bugun = kunT(now);
+  const oylar = [];
+  let bekor = 0, faol = 0, yopilgan = 0, jami = 0, tolangan = 0;
+  for(const c of shartnomalar){
+    const oylik = Number(c.monthlyPayment) || 0;
+    if(c.contractStatus === 'cancelled') bekor++;
+    else if(c.contractStatus === 'completed') yopilgan++;
+    else faol++;
+    for(const p of (Array.isArray(c.payments) ? c.payments : [])){
+      const s = Number(p.amount) > 0 ? Number(p.amount) : oylik;
+      jami += s;
+      if(p.status === 'paid') tolangan += s;
+      const h = tolovDpd(p, bugun);
+      oylar.push({
+        shartnoma: c.contractId || c.id || '', oy: p.month, muddat: p.dueDate, summa: s,
+        holat: h ? (h.tolangan ? 'tolangan' : 'kechikmoqda') : 'kutilmoqda',
+        dpd: h ? h.dpd : null, oraliq: h ? oraliq(h.dpd) : 'kelmagan',
+        valyuta: c.currency || 'UZS'
+      });
+    }
+  }
+  oylar.sort((a, b) => a.muddat - b.muddat);
+  const kelgan = oylar.filter(o => o.dpd !== null);
+  const vaqtida = kelgan.filter(o => o.dpd === 0).length;
+  const maxDpd = kelgan.reduce((m, o) => Math.max(m, o.dpd), 0);
+  const kech = kelgan.filter(o => o.dpd > 0);
+  const ortDpd = kech.length ? Math.round(kech.reduce((s, o) => s + o.dpd, 0) / kech.length) : 0;
+  const hozirgi = kelgan.filter(o => o.holat === 'kechikmoqda').reduce((m, o) => Math.max(m, o.dpd), 0);
+  const kech30 = kelgan.filter(o => o.dpd > 30).length;
+
+  let ball = null, daraja = 'N';
+  if(kelgan.length || bekor){
+    const ulush = kelgan.length ? vaqtida / kelgan.length : 0;
+    let b = 100;
+    b -= (1 - ulush) * 30;
+    b -= Math.min(20, maxDpd * 0.3);
+    b -= Math.min(15, ortDpd * 0.4);
+    b -= Math.min(35, hozirgi * 0.6);
+    b -= Math.min(20, kech30 * 6);
+    b -= bekor * 50;
+    b = Math.max(0, Math.min(100, Math.round(b)));
+    daraja = b >= 85 ? 'A' : b >= 70 ? 'B' : b >= 50 ? 'C' : b >= 30 ? 'D' : 'E';
+    /* qat'iy qoidalar (hozirgi holat ustun) */
+    if(bekor > 0 || hozirgi > 60) daraja = 'E';
+    else if(hozirgi > 30) daraja = 'D';
+    else if(hozirgi > 7 && daraja < 'C') daraja = 'C';
+    /* ball reyting oralig'iga moslanadi */
+    const ORAL = { A:[85,100], B:[70,84], C:[50,69], D:[30,49], E:[0,29] };
+    ball = Math.max(ORAL[daraja][0], Math.min(ORAL[daraja][1], b));
+  }
+  return {
+    ball, daraja, darajaNom: DARAJA[daraja].nom, darajaIzoh: DARAJA[daraja].izoh,
+    shartnomalar: shartnomalar.length, faol, yopilgan, bekor,
+    jamiSumma: jami, tolanganSumma: tolangan, qarz: Math.max(0, jami - tolangan),
+    kelganOylar: kelgan.length, vaqtida, maxDpd, ortDpd, hozirgiDpd: hozirgi,
+    oraliqlar: ORALIQ.reduce((a, o) => (a[o.k] = kelgan.filter(x => x.oraliq === o.k).length, a), {}),
+    oylar
+  };
+}
+
+/* Hamma shartnomalar -> { kalit: profil } va shartnoma -> kalit */
+function hammasi(shartnomalar, now){
+  const guruh = {};
+  for(const c of shartnomalar){ const k = mijozKaliti(c); (guruh[k] = guruh[k] || []).push(c); }
+  const natija = {};
+  for(const k of Object.keys(guruh)) natija[k] = Object.assign(profil(guruh[k], now), { kalit: k, ism: guruh[k][0].customerName || '' });
+  return natija;
+}
+
+  return { ORALIQ, DARAJA, oraliq, mijozKaliti, pasportKalit, telKalit, profil, hammasi, kunT };
+})();
+let KR_PROFIL = {};          /* mijoz kaliti -> profil */
+let KR_FILTR = '';           /* 'A'..'E','N' yoki '' */
+function krOl(d){ return KR_PROFIL[KR.mijozKaliti(d)] || null; }
+function krBelgi(d){
+  const p = krOl(d); if(!p) return '';
+  return '<span class="kr-b kr-' + p.daraja + '" title="Kredit reytingi: ' + p.darajaNom + (p.ball == null ? '' : ' · ' + p.ball + ' ball') + '">' + (p.daraja === 'N' ? '•' : p.daraja) + '</span>';
+}
+const KR_ORALIQ_NOM = { ok:'O‘z vaqtida', kam:'1–7 kun', orta:'8–30 kun', jiddiy:'31–60 kun', muammo:'60+ kun', kelmagan:'Muddati kelmagan' };
+function krSana(ts){ const d = new Date(Number(ts) + 5 * 3600000); const q = (n) => String(n).padStart(2, '0'); return q(d.getUTCDate()) + '.' + q(d.getUTCMonth() + 1) + '.' + d.getUTCFullYear(); }
+function krGauge(p){
+  const b = p.ball == null ? 0 : p.ball;
+  const L = Math.PI * 80;   /* yarim doira uzunligi (r=80) */
+  return '<svg class="kr-gauge" viewBox="0 0 200 116" aria-hidden="true">' +
+    '<defs><linearGradient id="krGr" x1="0" x2="1"><stop offset="0" stop-color="#F04438"/><stop offset=".35" stop-color="#F79009"/><stop offset=".6" stop-color="#EAAA08"/><stop offset="1" stop-color="#12B76A"/></linearGradient></defs>' +
+    '<path d="M20 100 A80 80 0 0 1 180 100" fill="none" stroke="var(--kr-iz, rgba(127,127,127,.18))" stroke-width="14" stroke-linecap="round"/>' +
+    '<path class="kr-g-y" d="M20 100 A80 80 0 0 1 180 100" fill="none" stroke="url(#krGr)" stroke-width="14" stroke-linecap="round" stroke-dasharray="' + L.toFixed(1) + '" stroke-dashoffset="' + (L * (1 - b / 100)).toFixed(1) + '" style="--L:' + L.toFixed(1) + '"/>' +
+  '</svg>';
+}
+function krBolim(d){
+  const p = krOl(d);
+  if(!p) return '<p class="kb-bosh">Ma’lumot yo‘q.</p>';
+  const val = (typeof crVal === 'function') ? crVal(d) : '';
+  const kech = p.kelganOylar ? Math.round(p.vaqtida / p.kelganOylar * 100) : 0;
+  const katak = p.oylar.map(o => '<i class="kr-c o-' + o.oraliq + '" title="' + escapeHtml(o.shartnoma) + ' · ' + o.oy + '-oy · ' + krSana(o.muddat) + ' — ' +
+      (o.dpd == null ? 'muddati kelmagan' : (o.holat === 'kechikmoqda' ? 'to‘lanmagan, ' + o.dpd + ' kun' : (o.dpd ? o.dpd + ' kun kechikib to‘langan' : 'o‘z vaqtida'))) + '"></i>').join('');
+  return '<div class="kr-box kr-' + p.daraja + '">' +
+    '<div class="kr-yuqori">' +
+      '<div class="kr-o">' + krGauge(p) +
+        '<div class="kr-o-m"><b class="kr-harf">' + (p.daraja === 'N' ? '—' : p.daraja) + '</b><span>' + (p.ball == null ? 'ball yo‘q' : p.ball + ' / 100') + '</span></div>' +
+      '</div>' +
+      '<div class="kr-sarl"><small>Kredit reytingi</small><b>' + p.darajaNom + '</b><i>' + p.darajaIzoh + '</i>' +
+        '<div class="kr-stat">' +
+          '<span><b>' + p.shartnomalar + '</b> shartnoma</span><span><b>' + kech + '%</b> o‘z vaqtida</span>' +
+          '<span><b>' + p.maxDpd + '</b> kun eng katta</span><span class="' + (p.hozirgiDpd ? 'qiz' : '') + '"><b>' + p.hozirgiDpd + '</b> kun hozir</span>' +
+        '</div>' +
+      '</div>' +
+    '</div>' +
+    '<div class="kr-sarl2">To‘lov intizomi <i>' + p.kelganOylar + ' ta muddati kelgan to‘lov</i></div>' +
+    '<div class="kr-chiziq">' + katak + '</div>' +
+    '<div class="kr-legend">' + ['ok','kam','orta','jiddiy','muammo','kelmagan'].map(k => '<span><i class="kr-c o-' + k + '"></i>' + KR_ORALIQ_NOM[k] + (k !== 'kelmagan' ? ' <b>' + (p.oraliqlar[k] || 0) + '</b>' : '') + '</span>').join('') + '</div>' +
+    '<div class="kr-pul"><span>Jami <b>' + qzMoney(p.jamiSumma) + val + '</b></span><span>To‘langan <b>' + qzMoney(p.tolanganSumma) + val + '</b></span><span>Qarz <b>' + qzMoney(p.qarz) + val + '</b></span>' +
+      (p.shartnomalar > 1 ? '<span>Faol ' + p.faol + ' · yopilgan ' + p.yopilgan + ' · bekor ' + p.bekor + '</span>' : '') + '</div>' +
+    '<div class="kr-amal"><button type="button" class="kr-pdf" data-krpdf="' + d.id + '">📄 Kredit tarixi ma’lumotnomasi (PDF)</button></div>' +
+    '<p class="kr-izoh">Ichki baho — faqat bizdagi shartnomalar bo‘yicha (davlat KATM tarixi emas).</p>' +
+  '</div>';
+}
+function krXulosa(d){
+  const p = krOl(d); if(!p) return '';
+  return '<em class="yg-p kr-p kr-' + p.daraja + '">' + (p.daraja === 'N' ? 'Yangi' : p.daraja + ' · ' + p.darajaNom) + (p.ball == null ? '' : ' · ' + p.ball) + '</em>' +
+    (p.hozirgiDpd ? '<em class="yg-p sariq">' + p.hozirgiDpd + ' kun</em>' : '');
+}
+async function krPdf(btn){
+  const id = btn.dataset.krpdf, eski = btn.textContent;
+  btn.disabled = true; btn.textContent = '⏳ Tayyorlanmoqda…';
+  try{
+    const tok = await firebase.auth().currentUser.getIdToken();
+    const res = await fetch('/.netlify/functions/admin-kredit-tarixi', { method:'POST', headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + tok }, body: JSON.stringify({ action:'pdf', id }) });
+    const j = await res.json().catch(() => ({}));
+    if(!res.ok || !j.ok) throw new Error(j.error || ('HTTP ' + res.status));
+    const bin = atob(j.pdf), arr = new Uint8Array(bin.length);
+    for(let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    const url = URL.createObjectURL(new Blob([arr], { type:'application/pdf' }));
+    const a = document.createElement('a'); a.href = url; a.download = j.nom || 'kredit-tarixi.pdf';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    if(typeof kbToast === 'function') kbToast('📄 Ma’lumotnoma yuklab olindi');
+  }catch(err){ alert(xatoOdamcha(err.message)); }
+  btn.disabled = false; btn.textContent = eski;
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest && e.target.closest('[data-krpdf]');
+  if(b){ e.stopPropagation(); krPdf(b); return; }
+  const t = e.target.closest && e.target.closest('[data-krfiltr]');
+  if(t){ KR_FILTR = KR_FILTR === t.dataset.krfiltr ? '' : t.dataset.krfiltr; renderCreditList(currentCreditContracts); }
+});
+/* Ro'yxat tepasidagi taqsimot (faol mijozlar bo'yicha) */
+function krTaqsimot(contracts){
+  const kalitlar = new Set();
+  (contracts || []).forEach(d => { if(qzAnalyze(d).state !== 'done') kalitlar.add(KR.mijozKaliti(d)); });
+  const n = { A:0, B:0, C:0, D:0, E:0, N:0 };
+  kalitlar.forEach(k => { const p = KR_PROFIL[k]; if(p) n[p.daraja]++; });
+  const jami = Object.values(n).reduce((a, b) => a + b, 0) || 1;
+  return '<div class="kr-taqsim">' +
+    '<div class="kr-t-sarl"><b>📊 Kredit reytingi</b><i>' + kalitlar.size + ' faol mijoz' + (KR_FILTR ? ' · filtr: ' + KR_FILTR + ' <u data-krfiltr="' + KR_FILTR + '">✕</u>' : '') + '</i></div>' +
+    '<div class="kr-t-bar">' + ['A','B','C','D','E','N'].map(g => n[g] ? '<span class="kr-' + g + '" style="flex:' + n[g] + '" title="' + KR.DARAJA[g].nom + ': ' + n[g] + '"></span>' : '').join('') + '</div>' +
+    '<div class="kr-t-ch">' + ['A','B','C','D','E','N'].map(g => '<button type="button" class="kr-tc kr-' + g + (KR_FILTR === g ? ' on' : '') + '" data-krfiltr="' + g + '"><b>' + (g === 'N' ? '•' : g) + '</b>' + KR.DARAJA[g].nom + '<span>' + n[g] + '</span></button>').join('') + '</div>' +
+  '</div>';
 }
 
 function kbToast(matn, xato){
@@ -5739,7 +6030,7 @@ function qzRenderFilters(contracts){
 
   const kbHisob = '<div class="kb-hisob" title="Faol shartnomalar ichida">✈️ Botga ulangan: <b>' + c.tgbor + '</b> / ' + c.all +
     '<span class="kb-hisob-bar"><span style="width:' + (c.all ? Math.round(c.tgbor / c.all * 100) : 0) + '%"></span></span></div>';
-  box.innerHTML = kbHisob + defs.map(f =>
+  box.innerHTML = krTaqsimot(contracts) + kbHisob + defs.map(f =>
     '<button type="button" class="qz-chip' + f.cls + (qzFilter === f.key ? ' is-active' : '') + '" data-qzfilter="' + f.key + '">' +
       f.label + '<span class="qz-chip-count">' + f.n + '</span>' +
     '</button>'
@@ -5759,6 +6050,7 @@ function renderCreditList(contracts){
 
   // Tepadagi raqamlar va filtr tugmalari HAR DOIM to'liq ro'yxat bo'yicha
   // hisoblanadi — qidiruv yoki filtr ularni o'zgartirmasligi kerak.
+  try{ KR_PROFIL = KR.hammasi(currentCreditContracts || all); }catch(e){ KR_PROFIL = {}; }   /* V240 */
   qzRenderStats(currentCreditContracts || all);
   qzRenderFilters(currentCreditContracts || all);
 
@@ -5782,6 +6074,7 @@ function renderCreditList(contracts){
   }else{
     rows = rows.filter(d => qzAnalyze(d).state === qzFilter);
   }
+  if(KR_FILTR) rows = rows.filter(d => { const p = krOl(d); return p && p.daraja === KR_FILTR; });   /* V240 */
 
   if(rows.length === 0){
     list.innerHTML = '<div class="empty-admin">' +
@@ -5842,7 +6135,7 @@ function renderCreditList(contracts){
              gaplashayotganda shartnoma raqamini aytishi kerak bo'ladi,
              ilgari esa uni ko'rish uchun kartochkani ochish kerak edi. */
           (d.contractId ? '<u class="qzc-shid">Shartnoma № ' + escapeHtml(String(d.contractId)) + '</u>' : '') +
-          kbBelgi(d) + izBelgi(d) + ichkiBelgi(d) +
+          kbBelgi(d) + izBelgi(d) + ichkiBelgi(d) + krBelgi(d) + tuzBelgi(d) +
         '</span>' +
         // 2-ustun: holati
         '<span class="qzc qzc-state">' + qzPill(a) + '</span>' +
@@ -5855,12 +6148,12 @@ function renderCreditList(contracts){
         '</span>' +
         // 4-ustun: qolgan qarz
         '<span class="qzc qzc-debt' + ((a.state === 'overdue' || a.state === 'muammoli') ? ' is-late' : '') + '">' +
-          '<b>' + (a.debt > 0 ? qzMoney(a.debt) : '0') + '</b>' +
+          '<b>' + (a.debt > 0 ? qzMoney(a.debt) : '0') + crVal(d) + '</b>' +
           '<i>' + qzMoney(a.jamiSum) + crVal(d) + ' dan</i>' +
         '</span>' +
         // 5-ustun: oylik to'lov va muddati
         '<span class="qzc qzc-month">' +
-          '<b>' + qzMoney(a.monthly) + '</b>' +
+          '<b>' + qzMoney(a.monthly) + crVal(d) + '</b>' +
           '<i>' + (a.next ? formatDate(a.next.dueDate) + (a.state === 'overdue' ? ' edi' : '') : 'yakunlangan') + '</i>' +
         '</span>' +
         // 6-ustun: asosiy amal
@@ -5882,15 +6175,20 @@ function renderCreditList(contracts){
           : payCta) +
 
         '<div class="cr-progress-wrap" style="margin:12px 0 4px;"><div class="cr-progress-bar" style="width:' + a.pct + '%;"></div></div>' +
-        '<p class="qz-hint">To\'langan: <b>' + qzMoney(a.paidSum) + crVal(d) + '</b> · Qolgan: <b>' + qzMoney(a.debt) + crVal(d) + '</b> · Har oyning ' + d.paymentDay + '-sanasida</p>' +
+        '<p class="qz-hint">To\'langan: <b>' + qzMoney(a.paidSum) + crVal(d) + '</b> · Qolgan: <b>' + qzMoney(a.debt) + crVal(d) + '</b> · Har oyning ' + d.paymentDay + '-sanasida' + (TUZ_NOM[d.tuzilish] ? ' · Tuzilgan: <b>' + TUZ_NOM[d.tuzilish] + '</b>' : '') + '</p>' +
 
-        '<div class="qz-section-title">✈️ Telegram bot</div>' + kbBolim(d) +
-        ichkiBolim(d) +
         '<div class="qz-section-title">Oylar bo\'yicha jadval</div>' +
         '<div class="credit-months" data-oylar="' + d.id + '">' + oyChiplar(d) + '</div>' +
         '<div class="oy-panel" data-oypanel="' + d.id + '" hidden></div>' +
         '<p class="qz-hint">Oyni bosing — to‘lovni belgilash yoki izoh yozish (masalan, “5 kundan keyin to‘layman dedi”).</p>' +
         izohlarBolim(d) +
+        /* V239: Telegram bot va Ichki ma'lumot — jadvaldan KEYIN,
+           yig'iladigan/yoyiladigan bloklar (sarlavhada qisqa holat) */
+        '<div class="yg-guruh">' +
+          ygBlok(d.id, 'kr', '📊', 'Kredit tarixi', krXulosa(d), krBolim(d)) +
+          ygBlok(d.id, 'tg', '✈️', 'Telegram bot', kbXulosa(d), kbBolim(d)) +
+          ygBlok(d.id, 'ich', '🔒', 'Ichki ma’lumot', ichXulosa(d), ichkiBolim(d)) +
+        '</div>' +
 
         '<div class="contract-status-row">' +
           '<div class="qz-section-title">Shartnoma holati</div>' +
@@ -5913,6 +6211,7 @@ function renderCreditList(contracts){
               '<div><label class="cr-edit-label">Ishlab turgan raqami</label><input type="text" class="cr-edit-phone" value="' + escapeHtml(d.customerPhone || '') + '"></div>' +
               '<div><label class="cr-edit-label">Pasport seriya va raqami</label><input type="text" class="cr-edit-passport" value="' + escapeHtml(d.passportNumber || '') + '" placeholder="AD 1234567"></div>' +
               '<div><label class="cr-edit-label">Tug\'ilgan sana</label><input type="date" class="cr-edit-birthdate" value="' + (d.birthDate || '') + '"></div>' +
+              '<div><label class="cr-edit-label">JSHSHIR (PINFL)</label><input type="text" class="cr-edit-jshshir" inputmode="numeric" maxlength="14" value="' + escapeHtml(d.jshshir || '') + '" placeholder="14 xonali raqam"></div>' +
               '<div style="grid-column:1/-1;"><label class="cr-edit-label">Doimiy yashash joyi</label><input type="text" class="cr-edit-address" value="' + escapeHtml(d.permanentAddress || '') + '" placeholder="Viloyat, tuman, ko\'cha, uy"></div>' +
               '<div><label class="cr-edit-label">Manzil (viloyat)</label><input type="text" class="cr-edit-region" value="' + escapeHtml(d.region || '') + '"></div>' +
               '<div><label class="cr-edit-label">Kreditga olingan raqam</label><input type="text" class="cr-edit-number" value="' + escapeHtml(d.number || '') + '"></div>' +
@@ -5925,6 +6224,11 @@ function renderCreditList(contracts){
               '<div><label class="cr-edit-label">Shartnoma sanasi</label><input type="date" class="cr-edit-date" value="' + (function(){ const t = Number(d.createdAt); const dd = new Date(Number.isFinite(t) && t > 0 ? t : Date.now()); return isNaN(dd) ? '' : dd.toISOString().slice(0, 10); })() + '"></div>' +
               '<div><label class="cr-edit-label">Har oyning nechinchi sanasida (1-31)</label><input type="number" class="cr-edit-payday" min="1" max="31" value="' + d.paymentDay + '"></div>' +
               '<div><label class="cr-edit-label">Necha oyga (jami muddat)</label><input type="number" class="cr-edit-months" min="1" value="' + a.total + '"></div>' +
+              '<div><label class="cr-edit-label">Shartnoma qanday tuzilgan</label><select class="cr-edit-tuz">' +
+                '<option value=""' + (!d.tuzilish ? ' selected' : '') + '>— belgilanmagan —</option>' +
+                '<option value="ishtirokida"' + (d.tuzilish === 'ishtirokida' ? ' selected' : '') + '>Mijoz o‘z ishtirokida</option>' +
+                '<option value="onlayn"' + (d.tuzilish === 'onlayn' ? ' selected' : '') + '>Onlayn (masofadan)</option>' +
+              '</select></div>' +
               '<div style="grid-column:1/-1;"><label class="cr-edit-label">Qo\'shimcha ma\'lumot</label><input type="text" class="cr-edit-info" value="' + escapeHtml(d.additionalInfo || '') + '"></div>' +
             '</div>' +
             '<button class="cr-save-btn" data-id="' + d.id + '">Saqlash</button>' +
@@ -6155,9 +6459,11 @@ function renderCreditList(contracts){
           monthlyPayment: Number(card.querySelector('.cr-edit-monthly').value) || 0,
           currency: (card.querySelector('.cr-edit-currency') || {}).value === 'usd' ? 'USD' : 'UZS',
           additionalInfo: card.querySelector('.cr-edit-info').value.trim(),
+          tuzilish: (card.querySelector('.cr-edit-tuz') || {}).value || '',
           passportNumber: card.querySelector('.cr-edit-passport').value.trim(),
           birthDate: card.querySelector('.cr-edit-birthdate').value,
           permanentAddress: card.querySelector('.cr-edit-address').value.trim(),
+          jshshir: ((card.querySelector('.cr-edit-jshshir') || {}).value || '').replace(/\D/g, ''),
           createdAt: newStartTs,
           /* V231: sana YUBORILADI — ilgari yuborilmasdi va server
              tahrirlashda shartnoma sanasini BUGUNGA o'zgartirib qo'yardi */
@@ -15305,6 +15611,7 @@ function stChiz(){
     qoy('crPassport', natija.hujjatRaqami);
     qoy('crBirthDate', natija.tugilganSana);
     qoy('crAddress', natija.manzil);              /* V232 */
+    qoy('crJshshir', natija.jshshir);             /* V242 */
     natija = null;
     yop();
     const n = document.getElementById('crName');
@@ -15533,3 +15840,617 @@ function stChiz(){
   if(tab) tab.addEventListener('click', ()=> setTimeout(yukla, 60));
   yukla();
 })();
+
+/* ==================================================================
+   V240: YANGI SHARTNOMADA OGOHLANTIRISH — pasport yoki telefon
+   kiritilishi bilan mijozning OLDINGI tarixi (hamma adminlar
+   shartnomalari bo'yicha) tekshiriladi: reyting, kechikishlar.
+   ================================================================== */
+(function krYangiTekshir(){
+  const pas = document.getElementById('crPassport'), tel = document.getElementById('crPhone');
+  if(!pas && !tel) return;
+  let quti = document.getElementById('krOgoh');
+  if(!quti){
+    quti = document.createElement('div'); quti.id = 'krOgoh'; quti.className = 'kr-ogoh'; quti.hidden = true;
+    const joy = (pas || tel).closest('.cr-field');
+    if(joy && joy.parentNode) joy.parentNode.insertBefore(quti, joy.nextSibling);
+  }
+  let tm = 0, oxirgi = '';
+  async function tekshir(){
+    const P = KR.pasportKalit(pas ? pas.value : ''), T = KR.telKalit(tel ? tel.value : '');
+    const kalit = (P.length >= 7 ? P : '') + '|' + (T.length === 9 ? T : '');
+    if(kalit === '|'){ quti.hidden = true; oxirgi = ''; return; }
+    if(kalit === oxirgi) return;
+    oxirgi = kalit;
+    quti.hidden = false; quti.className = 'kr-ogoh yuk'; quti.innerHTML = '<span class="kr-og-ic">⏳</span><div><b>Kredit tarixi tekshirilmoqda…</b></div>';
+    try{
+      const tok = await firebase.auth().currentUser.getIdToken();
+      const res = await fetch('/.netlify/functions/admin-kredit-tarixi', { method:'POST', headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + tok },
+        body: JSON.stringify({ action:'tekshir', pasport: P.length >= 7 ? P : '', tel: T.length === 9 ? T : '' }) });
+      const j = await res.json().catch(() => ({}));
+      if(oxirgi !== kalit) return;
+      if(!res.ok || !j.ok) throw new Error(j.error || ('HTTP ' + res.status));
+      if(!j.topildi){
+        quti.className = 'kr-ogoh yangi';
+        quti.innerHTML = '<span class="kr-og-ic">✨</span><div><b>Yangi mijoz</b><i>Bu pasport/telefon bilan oldin shartnoma bo‘lmagan.</i></div>';
+        return;
+      }
+      const p = j.profil, xavf = p.daraja === 'D' || p.daraja === 'E';
+      quti.className = 'kr-ogoh kr-' + p.daraja + (xavf ? ' xavf' : '');
+      quti.innerHTML = '<span class="kr-b kr-' + p.daraja + ' katta">' + (p.daraja === 'N' ? '•' : p.daraja) + '</span>' +
+        '<div><b>' + (xavf ? '⚠️ Diqqat: ' : 'Oldingi mijoz: ') + escapeHtml(j.ism || '') + ' — reyting ' + p.darajaNom + (p.ball == null ? '' : ' (' + p.ball + ' ball)') + '</b>' +
+        '<i>' + p.shartnomalar + ' ta shartnoma (faol ' + p.faol + ', yopilgan ' + p.yopilgan + ', bekor ' + p.bekor + ') · ' +
+          p.vaqtida + '/' + p.kelganOylar + ' to‘lov o‘z vaqtida · eng katta kechikish ' + p.maxDpd + ' kun' +
+          (p.hozirgiDpd ? ' · <u>hozir ' + p.hozirgiDpd + ' kun kechikmoqda</u>' : '') +
+          (p.qarz ? ' · qarz ' + qzMoney(p.qarz) : '') + (j.boshqaAdmin ? ' · boshqa admin shartnomasi ham bor' : '') + '</i></div>';
+    }catch(err){
+      quti.className = 'kr-ogoh yuk';
+      quti.innerHTML = '<span class="kr-og-ic">ℹ️</span><div><b>Tarixni tekshirib bo‘lmadi</b><i>' + escapeHtml(xatoOdamcha(err.message)) + '</i></div>';
+    }
+  }
+  const kut = () => { clearTimeout(tm); tm = setTimeout(tekshir, 700); };
+  [pas, tel].forEach(el => { if(el){ el.addEventListener('input', kut); el.addEventListener('change', kut); } });
+  window.krOgohTozala = () => { quti.hidden = true; oxirgi = ''; };
+})();
+
+/* ==================================================================
+   V241 — ADMIN JURNALI (kim, qachon, nima qildi)
+   ------------------------------------------------------------------
+   1) KREDIT (to'lov belgilash, bekor qilish, tahrir, izoh, holat)
+      jurnalga SERVERDA yoziladi — chetlab o'tib bo'lmaydi
+      (netlify/functions/admin-credit.js → lib/jurnal.js).
+   2) Panel o'zi Firestore'ga yozadigan o'zgarishlar (raqam o'chirish,
+      narx, buyurtma holati, sozlamalar...) shu yerda USHLANADI:
+      Firestore'ning delete/update/set/add/batch amallari o'raladi va
+      amal MUVAFFAQIYATLI bo'lgandan keyin yozuv navbatga tushadi.
+      Navbat 2 soniyada bir admin-jurnal funksiyasiga yuboriladi —
+      KIM ekani serverda tokendan aniqlanadi.
+   3) "📜 Jurnal" bo'limi — faqat bosh adminga.
+   ================================================================== */
+const JR_KOL = {
+  numbers:                 { bolim:'numbers',      nom:'Raqam' },
+  orders:                  { bolim:'orders',       nom:'Buyurtma' },
+  custom_orders:           { bolim:'zakaz',        nom:'Zakaz' },
+  number_price_categories: { bolim:'zakaz',        nom:'Narx toifasi' },
+  manual_customers:        { bolim:'mijozlar',     nom:'Mijoz' },
+  personal_numbers:        { bolim:'personalbase', nom:'Shaxsiy raqam' },
+  number_payments:         { bolim:'tolov',        nom:'Raqam to‘lovi' },
+  promo_codes:             { bolim:'promo',        nom:'Promokod' },
+  stories:                 { bolim:'stories',      nom:'Story' },
+  video_testimonials:      { bolim:'videos',       nom:'Video sharh' },
+  vacancies:               { bolim:'vakansiya',    nom:'Vakansiya' },
+  job_applications:        { bolim:'vakansiya',    nom:'Ish arizasi' },
+  admin_tasks:             { bolim:'vazifalar',    nom:'Vazifa' },
+  hamkor_arizalari:        { bolim:'sellers',      nom:'Hamkor arizasi' },
+  site_settings:           { bolim:'settings',     nom:'Sozlamalar' },
+  operator_config:         { bolim:'settings',     nom:'Operator sozlamalari', yashir:true }
+};
+const JR_MAYDON = {
+  price:'Narx', status:'Holat', number:'Raqam', avto:'Avto katalog', aksiya:'Aksiya', aksiyaNarx:'Aksiya narxi',
+  dealExpiresAt:'Aksiya muddati', aksiyaChegara:'Aksiya chegarasi', catalogStyle:'Katalog uslubi', avtoKartochka:'Avto kartochka', monthlyPayment:'Oylik', cashPrice:'Naqd narx', active:'Faol', title:'Nomi',
+  description:'Tavsif', reservedAt:'Bron', reserved:'Bron', completed:'Bajarildi', operator:'Operator', category:'Toifa',
+  name:'Ism', customerName:'Mijoz', phone:'Telefon', likes:'Yoqtirish', faol:'Faol', tartib:'Tartib',
+  salaryMin:'Maosh (min)', salaryMax:'Maosh (max)', closedAt:'Yopilgan sana', discount:'Chegirma', code:'Kod'
+};
+const JR_SHOVQIN = ['updatedAt', 'statusAt', 'createdAtSort', 'updatedAtSort', 'at', 'movedAt'];
+const JR_MAXFIY = /pass|parol|token|secret|key|kalit|code$|kod$|login|apiKey/i;
+let JR_NAVBAT = [], JR_TAYMER = null, JR_TOK = '', JR_YOQ = false;
+
+function jrQiymat(k, v, yashir){
+  if(yashir || JR_MAXFIY.test(k)) return '••••';
+  if(v === null || v === undefined) return '—';
+  try{ if(firebase.firestore.FieldValue && v instanceof firebase.firestore.FieldValue) return '(olib tashlandi)'; }catch(e){}
+  if(typeof v === 'object' && (v._methodName || v.isEqual)) return '(olib tashlandi)';
+  if(typeof v === 'boolean') return v ? 'ha' : 'yo‘q';
+  if(typeof v === 'number' && v > 1e12 && v < 4.1e12) return kbVaqt(v);
+  if(typeof v === 'number') return Math.abs(v) >= 1000 ? v.toLocaleString('ru-RU').replace(/[\s\u00a0,]/g, ' ') : String(v);
+  if(typeof v === 'object'){ try{ const s = JSON.stringify(v); return s.length > 100 ? s.slice(0, 99) + '…' : s; }catch(e){ return '{…}'; } }
+  const s = String(v); return s.length > 100 ? s.slice(0, 99) + '…' : s;
+}
+/* Hujjatni odam tushunadigan nomi: avval xotiradagi ro'yxatlardan */
+function jrNomi(kol, id, data){
+  try{
+    if(kol === 'numbers'){
+      const n = (typeof currentNumbersCache !== 'undefined' ? currentNumbersCache : []).find(x => x.id === id);
+      const s = n || data;
+      if(s && s.number) return s.number + (s.price ? ' · ' + formatPrice(s.price) : '');
+    }
+    if(kol === 'orders'){
+      const o = (typeof currentOrdersCache !== 'undefined' ? currentOrdersCache : []).find(x => x.id === id);
+      if(o) return [o.number, o.customerName || o.name, o.phone || o.customerPhone].filter(Boolean).join(' · ');
+    }
+  }catch(e){}
+  if(data && typeof data === 'object'){
+    const k = data.number || data.title || data.name || data.customerName || data.code || data.nom;
+    if(k) return String(k).slice(0, 80);
+  }
+  if(kol === 'site_settings' || kol === 'operator_config') return id;
+  return '';
+}
+function jrEski(kol, id){
+  try{ if(kol === 'numbers') return (currentNumbersCache || []).find(x => x.id === id) || null; }catch(e){}
+  try{ if(kol === 'orders') return (currentOrdersCache || []).find(x => x.id === id) || null; }catch(e){}
+  return null;
+}
+function jrOzgarish(kol, id, data){
+  const c = JR_KOL[kol], eski = jrEski(kol, id);
+  let keys = Object.keys(data || {});
+  const asosiy = keys.filter(k => !JR_SHOVQIN.includes(k));
+  if(asosiy.length) keys = asosiy;
+  return keys.slice(0, 25).map(k => ({
+    m: JR_MAYDON[k] || k,
+    e: eski && k in eski ? jrQiymat(k, eski[k], c.yashir) : '',
+    y: jrQiymat(k, data[k], c.yashir)
+  }));
+}
+/* Yozuvni navbatga qo'yish (bir xil turdagi ko'p amal BITTA yozuvga birlashadi) */
+function jrQosh(kol, amal, id, data, oldNomi){
+  const c = JR_KOL[kol]; if(!c) return;
+  const nomi = oldNomi || jrNomi(kol, id, data) || id;
+  const ozg = (amal === 'tahrirlandi') ? jrOzgarish(kol, id, data) : [];
+  const kalit = kol + '|' + amal + '|' + (amal === 'tahrirlandi' ? JSON.stringify(ozg.map(o => o.m + '=' + o.y)) : '');
+  const bor = JR_NAVBAT.find(y => y._k === kalit && y.soni < 500);
+  if(bor){
+    bor.soni++; bor.royxat.push(nomi);
+  } else {
+    JR_NAVBAT.push({ _k: kalit, _kol: kol, bolim: c.bolim, amal, obyektId: id, obyekt: nomi, ozgarish: ozg, soni: 1, royxat: [nomi] });
+  }
+  if(JR_NAVBAT.length > 300) JR_NAVBAT = JR_NAVBAT.slice(-300);
+  clearTimeout(JR_TAYMER); JR_TAYMER = setTimeout(jrYubor, 2000);
+}
+function jrMatn(y){
+  if(y._matn) return y._matn;   /* qayta yuborilayotgan yozuv */
+  const c = JR_KOL[y._kol] || { nom:'Yozuv' };
+  const AM = { ochirildi:'o‘chirildi', qoshildi:'qo‘shildi', tahrirlandi:'o‘zgartirildi' };
+  if(y.soni > 1){
+    return y.soni + ' ta ' + c.nom.toLowerCase() + ' ' + AM[y.amal] +
+      (y.amal === 'tahrirlandi' && y.ozgarish.length ? ': ' + y.ozgarish.map(o => o.m + ' → ' + o.y).join(', ') : '');
+  }
+  return c.nom + ' ' + AM[y.amal] + (y.obyekt && y.obyekt !== y.obyektId ? ': ' + y.obyekt : '') +
+    (y.amal === 'tahrirlandi' && y.ozgarish.length ? ' — ' + y.ozgarish.map(o => o.m + (o.e ? ' ' + o.e : '') + ' → ' + o.y).join(', ') : '');
+}
+async function jrTokenOl(){
+  try{ const u = firebase.auth().currentUser; if(u) JR_TOK = await u.getIdToken(); }catch(e){}
+  return JR_TOK;
+}
+function jrPaket(){
+  return JR_NAVBAT.splice(0, 50).map(y => ({
+    bolim: y.bolim, amal: y.amal, obyektId: y.soni > 1 ? '' : y.obyektId, obyekt: y.soni > 1 ? '' : y.obyekt,
+    matn: jrMatn(y), ozgarish: y.ozgarish, soni: y.soni, royxat: y.soni > 1 ? y.royxat : []
+  }));
+}
+async function jrYubor(){
+  if(!JR_NAVBAT.length) return;
+  const tok = await jrTokenOl(); if(!tok) return;
+  const paket = jrPaket();
+  try{
+    const r = await fetch('/.netlify/functions/admin-jurnal', { method:'POST', headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + tok }, body: JSON.stringify({ action:'yoz', yozuvlar: paket }) });
+    if(!r.ok) throw new Error('HTTP ' + r.status);
+  }catch(e){
+    /* yuborilmadi — keyinroq qayta urinamiz (yo'qolib ketmasin) */
+    JR_NAVBAT = paket.map(p => Object.assign({ _k:'qayta' + Math.random(), _kol:'', soni: p.soni, royxat: p.royxat || [] }, p, { _matn: p.matn })).concat(JR_NAVBAT);
+    clearTimeout(JR_TAYMER); JR_TAYMER = setTimeout(jrYubor, 15000);
+    return;
+  }
+  if(JR_NAVBAT.length){ clearTimeout(JR_TAYMER); JR_TAYMER = setTimeout(jrYubor, 300); }
+}
+/* Sahifa yopilayotganda — navbatdagini keepalive bilan jo'natamiz */
+window.addEventListener('pagehide', () => {
+  if(!JR_NAVBAT.length || !JR_TOK) return;
+  try{ fetch('/.netlify/functions/admin-jurnal', { method:'POST', keepalive:true, headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + JR_TOK }, body: JSON.stringify({ action:'yoz', yozuvlar: jrPaket() }) }); }catch(e){}
+});
+document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'hidden') jrYubor(); });
+
+/* Firestore amallarini o'rash */
+(function jrUlash(){
+  try{
+    const kolOf = (ref) => { const p = String((ref && ref.path) || ''); return p.split('/')[0]; };
+    const idOf  = (ref) => (ref && ref.id) || String((ref && ref.path) || '').split('/')[1] || '';
+    const kuzat = (ref) => { const k = kolOf(ref); return JR_KOL[k] && String(ref.path).split('/').length === 2 ? k : ''; };
+    const namuna = db.collection('_jr').doc('_jr');
+    const dp = Object.getPrototypeOf(namuna);
+    /* Object.prototype'ga TEGINMAYMIZ (sinov taqlidlarida shunday bo'lishi mumkin) */
+    const tegsaBoladi = (p) => p && p !== Object.prototype && p !== Function.prototype;
+    if(tegsaBoladi(dp) && !dp.__jr){
+      dp.__jr = true;
+      const aDel = dp.delete, aUpd = dp.update, aSet = dp.set;
+      dp.delete = function(){
+        const k = kuzat(this), id = idOf(this), ref = this, args = arguments;
+        if(!k) return aDel.apply(this, args);
+        const nomi = jrNomi(k, id, null);
+        const oldin = (nomi || k === 'site_settings') ? Promise.resolve(null)
+          : Promise.race([ref.get().then(s => s.exists ? s.data() : null).catch(() => null), new Promise(r => setTimeout(() => r(null), 1500))]);
+        return oldin.then(d => aDel.apply(ref, args).then(v => { jrQosh(k, 'ochirildi', id, d, nomi); return v; }));
+      };
+      dp.update = function(data){
+        const k = kuzat(this), id = idOf(this);
+        const p = aUpd.apply(this, arguments);
+        if(k && data && typeof data === 'object') p.then(() => jrQosh(k, 'tahrirlandi', id, data), () => {});
+        return p;
+      };
+      dp.set = function(data, opt){
+        const k = kuzat(this), id = idOf(this);
+        const yangi = !(opt && (opt.merge || opt.mergeFields)) && k !== 'site_settings' && k !== 'operator_config';
+        const p = aSet.apply(this, arguments);
+        if(k && data && typeof data === 'object') p.then(() => jrQosh(k, yangi ? 'qoshildi' : 'tahrirlandi', id, data), () => {});
+        return p;
+      };
+    }
+    const cp = Object.getPrototypeOf(db.collection('_jr'));
+    if(tegsaBoladi(cp) && !cp.__jr && typeof cp.add === 'function'){
+      cp.__jr = true;
+      const aAdd = cp.add;
+      cp.add = function(data){
+        const k = JR_KOL[this.id] ? this.id : '';
+        const p = aAdd.apply(this, arguments);
+        if(k) p.then(r => jrQosh(k, 'qoshildi', (r && r.id) || '', data), () => {});
+        return p;
+      };
+    }
+    const bp = Object.getPrototypeOf(db.batch());
+    if(tegsaBoladi(bp) && !bp.__jr){
+      bp.__jr = true;
+      const aD = bp.delete, aU = bp.update, aS = bp.set, aC = bp.commit;
+      const yoz = (b, amal, ref, data) => { const k = kuzat(ref); if(k) (b.__jrIsh = b.__jrIsh || []).push([k, amal, idOf(ref), data, jrNomi(k, idOf(ref), data)]); };
+      bp.delete = function(ref){ yoz(this, 'ochirildi', ref, null); return aD.apply(this, arguments); };
+      bp.update = function(ref, data){ yoz(this, 'tahrirlandi', ref, data); return aU.apply(this, arguments); };
+      bp.set = function(ref, data, opt){ yoz(this, (opt && opt.merge) ? 'tahrirlandi' : 'qoshildi', ref, data); return aS.apply(this, arguments); };
+      bp.commit = function(){
+        const ish = this.__jrIsh || []; this.__jrIsh = [];
+        return aC.apply(this, arguments).then(v => { ish.forEach(([k, a, id, d, n]) => jrQosh(k, a, id, d, n)); return v; });
+      };
+    }
+    JR_YOQ = true;
+  }catch(e){ console.warn('Jurnal ulanmadi:', e && e.message); }
+})();
+
+/* ---------------- "📜 Jurnal" bo'limi (bosh admin) ---------------- */
+const JR_AMAL = {
+  tolandi:          { i:'✓', r:'ok',    n:'To‘lov belgilandi' },
+  tolov_qaytarildi: { i:'↩', r:'warn',  n:'To‘lov bekor qilindi' },
+  ochirildi:        { i:'🗑', r:'red',   n:'O‘chirildi' },
+  qoshildi:         { i:'＋', r:'blue',  n:'Qo‘shildi' },
+  tahrirlandi:      { i:'✎', r:'blue',  n:'O‘zgartirildi' },
+  holat:            { i:'⇄', r:'violet',n:'Holat' },
+  izoh:             { i:'💬', r:'mut',   n:'Izoh' },
+  izoh_ochirildi:   { i:'💬', r:'red',   n:'Izoh o‘chirildi' },
+  ichki:            { i:'🔒', r:'mut',   n:'Ichki ma’lumot' },
+  telegram:         { i:'✈', r:'mut',   n:'Telegram' },
+  eslatma:          { i:'🔔', r:'mut',   n:'Eslatma' },
+  boshqa:           { i:'•', r:'mut',   n:'Boshqa' }
+};
+const JR_BOLIM = { credit:'Kredit', numbers:'Raqamlar', orders:'Buyurtmalar', zakaz:'Zakaz', settings:'Sozlamalar',
+  personalbase:'Shaxsiy baza', tolov:'Raqam to‘lovi', promo:'Promokod', stories:'Stories', videos:'Video sharhlar',
+  vakansiya:'Vakansiya', vazifalar:'Vazifalar', sellers:'Sotuvchilar', mijozlar:'Mijozlar', admins:'Adminlar', boshqa:'Boshqa' };
+const JRS = { kim:'', bolim:'', amal:'', q:'', davr:'7', yozuvlar:[], keyingi:0, adminlar:{}, ochiq:{}, yuk:false };
+const jrE = (x) => String(x == null ? '' : x).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function jrKimNomi(y){
+  const a = JRS.adminlar[y.uid];
+  if(a && a.ism) return a.ism;
+  return (y.email || y.uid || 'Noma’lum').replace(/@.*/, '');
+}
+function jrBosh(nom){ const p = String(nom).trim().split(/\s+/); return ((p[0] || '?')[0] + (p[1] ? p[1][0] : '')).toUpperCase(); }
+function jrRang(s){ let h = 0; for(const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 360; return h; }
+function jrKun(ts){
+  const d = new Date(ts), b = new Date(); b.setHours(0,0,0,0);
+  const f = Math.round((b - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5);
+  if(f === 0) return 'Bugun'; if(f === 1) return 'Kecha';
+  return kbVaqt(ts).slice(0, 10);
+}
+function jrDavrDan(){
+  if(!JRS.davr) return 0;
+  const b = new Date(); b.setHours(0,0,0,0);
+  return b.getTime() - (Number(JRS.davr) - 1) * 864e5;
+}
+function jrQator(y){
+  const a = JR_AMAL[y.amal] || JR_AMAL.boshqa, kim = jrKimNomi(y);
+  const ich = (y.ozgarish && y.ozgarish.length) || (y.royxat && y.royxat.length > 1);
+  const och = JRS.ochiq[y.id];
+  const vaqt = kbVaqt(y.at).slice(11);
+  let tana = '';
+  if(ich && och){
+    tana = '<div class="jr-tana">' +
+      (y.ozgarish && y.ozgarish.length ? '<table class="jr-ozg"><tr><th>Maydon</th><th>Avval</th><th></th><th>Keyin</th></tr>' +
+        y.ozgarish.map(o => '<tr><td>' + jrE(o.m) + '</td><td class="jr-e">' + (o.e === '' ? '<i>—</i>' : jrE(o.e)) + '</td><td class="jr-st">→</td><td class="jr-y">' + jrE(o.y) + '</td></tr>').join('') + '</table>' : '') +
+      (y.royxat && y.royxat.length > 1 ? '<div class="jr-roy">' + y.royxat.map(r => '<span>' + jrE(r) + '</span>').join('') + '</div>' : '') +
+    '</div>';
+  }
+  return '<li class="jr-q r-' + a.r + (och ? ' och' : '') + '" data-jrid="' + jrE(y.id) + '">' +
+    '<span class="jr-ik" title="' + jrE(a.n) + '">' + a.i + '</span>' +
+    '<div class="jr-m">' +
+      '<div class="jr-matn">' + (y.obyekt ? '<b>' + jrE(y.obyekt) + '</b>' : '') + '<span>' + jrE(y.matn) + '</span></div>' +
+      '<div class="jr-meta">' +
+        '<span class="jr-av" style="--h:' + jrRang(y.uid || y.email) + '">' + jrE(jrBosh(kim)) + '</span>' +
+        '<span class="jr-kim" title="' + jrE(y.email) + '">' + jrE(kim) + '</span>' +
+        '<span class="jr-vq">' + vaqt + '</span>' +
+        '<span class="jr-bl">' + jrE(JR_BOLIM[y.bolim] || y.bolim) + '</span>' +
+        (y.soni > 1 ? '<span class="jr-sn">' + y.soni + ' ta</span>' : '') +
+        (ich ? '<button type="button" class="jr-och" data-jroch="' + jrE(y.id) + '">' + (och ? 'Yopish' : 'Batafsil') + '</button>' : '') +
+      '</div>' + tana +
+    '</div></li>';
+}
+function jrChiz(){
+  const box = document.getElementById('jrBox'); if(!box) return;
+  const list = JRS.yozuvlar;
+  const b0 = new Date(); b0.setHours(0,0,0,0);
+  const bugun = list.filter(y => y.at >= b0.getTime());
+  const san = (f) => bugun.filter(f).length;
+  const kimlar = {};
+  Object.keys(JRS.adminlar).forEach(u => kimlar[u] = JRS.adminlar[u].ism || u);
+  list.forEach(y => { if(y.uid && !kimlar[y.uid]) kimlar[y.uid] = jrKimNomi(y); });
+  const opt = (v, t, s) => '<option value="' + jrE(v) + '"' + (s === v ? ' selected' : '') + '>' + jrE(t) + '</option>';
+  const chip = (attr, v, t, s) => '<button type="button" class="jr-ch' + (s === v ? ' on' : '') + '" ' + attr + '="' + v + '">' + t + '</button>';
+  let guruh = '', html = '';
+  list.forEach(y => {
+    const g = jrKun(y.at);
+    if(g !== guruh){ if(guruh) html += '</ul>'; html += '<div class="jr-kun">' + g + '</div><ul class="jr-ul">'; guruh = g; }
+    html += jrQator(y);
+  });
+  if(guruh) html += '</ul>';
+  box.innerHTML =
+    '<div class="jr-plit">' +
+      '<div class="jr-p"><small>Bugun amallar</small><b>' + bugun.length + '</b></div>' +
+      '<div class="jr-p ok"><small>To‘lov belgilandi</small><b>' + san(y => y.amal === 'tolandi') + '</b></div>' +
+      '<div class="jr-p warn"><small>To‘lov bekor qilindi</small><b>' + san(y => y.amal === 'tolov_qaytarildi') + '</b></div>' +
+      '<div class="jr-p red"><small>O‘chirildi</small><b>' + bugun.filter(y => y.amal === 'ochirildi').reduce((s, y) => s + (y.soni || 1), 0) + '</b></div>' +
+    '</div>' +
+    '<div class="jr-filtr">' +
+      '<select id="jrKim" aria-label="Admin">' + opt('', 'Barcha adminlar', JRS.kim) + Object.keys(kimlar).map(u => opt(u, kimlar[u], JRS.kim)).join('') + '</select>' +
+      '<select id="jrBolim" aria-label="Bo‘lim">' + opt('', 'Barcha bo‘limlar', JRS.bolim) + Object.keys(JR_BOLIM).filter(k => k !== 'boshqa' && k !== 'admins').map(k => opt(k, JR_BOLIM[k], JRS.bolim)).join('') + '</select>' +
+      '<input id="jrQ" type="search" placeholder="Qidirish: raqam, ism, shartnoma…" value="' + jrE(JRS.q) + '">' +
+      '<button type="button" class="jr-yang" id="jrYangila" title="Yangilash">⟳</button>' +
+    '</div>' +
+    '<div class="jr-chs">' +
+      chip('data-jramal', '', 'Hammasi', JRS.amal) + chip('data-jramal', 'tolandi', '✓ To‘lov', JRS.amal) +
+      chip('data-jramal', 'tolov_qaytarildi', '↩ Bekor', JRS.amal) + chip('data-jramal', 'ochirildi', '🗑 O‘chirish', JRS.amal) +
+      chip('data-jramal', 'tahrirlandi', '✎ Tahrir', JRS.amal) + chip('data-jramal', 'qoshildi', '＋ Qo‘shish', JRS.amal) +
+      '<span class="jr-ajr"></span>' +
+      chip('data-jrdavr', '1', 'Bugun', JRS.davr) + chip('data-jrdavr', '7', '7 kun', JRS.davr) +
+      chip('data-jrdavr', '30', '30 kun', JRS.davr) + chip('data-jrdavr', '', 'Hammasi', JRS.davr) +
+    '</div>' +
+    (JRS.yuk && !list.length ? '<div class="jr-bosh">Yuklanmoqda…</div>'
+      : list.length ? html : '<div class="jr-bosh">📜 Bu oraliqda yozuv yo‘q.<i>Jurnal V241 dan boshlab yoziladi — undan oldingi amallar bu yerda ko‘rinmaydi.</i></div>') +
+    (JRS.keyingi ? '<button type="button" class="jr-yana" id="jrYana">' + (JRS.yuk ? 'Yuklanmoqda…' : 'Yana yuklash') + '</button>' : '');
+}
+async function jrYukla(davom){
+  if(JRS.yuk) return;
+  JRS.yuk = true;
+  if(!davom){ JRS.yozuvlar = []; JRS.keyingi = 0; }
+  jrChiz();
+  try{
+    await jrYubor();   /* o'zimizning navbatdagi yozuvlar ham ko'rinsin */
+    const tok = await firebase.auth().currentUser.getIdToken();
+    const res = await fetch('/.netlify/functions/admin-jurnal', { method:'POST', headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + tok },
+      body: JSON.stringify({ action:'ol', kim: JRS.kim, bolim: JRS.bolim, amal: JRS.amal, q: JRS.q, dan: jrDavrDan(), oldin: davom ? JRS.keyingi : 0, limit: 80 }) });
+    const j = await res.json().catch(() => ({}));
+    if(!res.ok || !j.ok) throw new Error(j.error || ('HTTP ' + res.status));
+    JRS.yozuvlar = JRS.yozuvlar.concat(j.yozuvlar || []);
+    JRS.keyingi = j.keyingi || 0;
+    JRS.adminlar = j.adminlar || JRS.adminlar;
+  }catch(err){
+    JRS.yuk = false; jrChiz();
+    const box = document.getElementById('jrBox');
+    if(box) box.insertAdjacentHTML('afterbegin', '<div class="jr-xato">⚠️ ' + jrE(typeof xatoOdamcha === 'function' ? xatoOdamcha(err.message) : err.message) + '</div>');
+    return;
+  }
+  JRS.yuk = false; jrChiz();
+}
+(function jrBolimUlash(){
+  const pane = document.getElementById('paneJurnal'); if(!pane) return;
+  let qT = null;
+  pane.addEventListener('click', (e) => {
+    const t = e.target.closest('button'); if(!t) return;
+    if(t.dataset.jroch){ JRS.ochiq[t.dataset.jroch] = !JRS.ochiq[t.dataset.jroch]; jrChiz(); return; }
+    if('jramal' in t.dataset){ JRS.amal = t.dataset.jramal; jrYukla(); return; }
+    if('jrdavr' in t.dataset){ JRS.davr = t.dataset.jrdavr; jrYukla(); return; }
+    if(t.id === 'jrYangila'){ jrYukla(); return; }
+    if(t.id === 'jrYana'){ jrYukla(true); }
+  });
+  pane.addEventListener('change', (e) => {
+    if(e.target.id === 'jrKim'){ JRS.kim = e.target.value; jrYukla(); }
+    if(e.target.id === 'jrBolim'){ JRS.bolim = e.target.value; jrYukla(); }
+  });
+  pane.addEventListener('input', (e) => {
+    if(e.target.id !== 'jrQ') return;
+    clearTimeout(qT);
+    qT = setTimeout(() => { JRS.q = e.target.value.trim(); jrYukla().then(() => { const q = document.getElementById('jrQ'); if(q){ q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }); }, 500);
+  });
+})();
+
+/* ==================================================================
+   V242 — SHARTNOMA TUZILDI: "MUVAFFAQIYATLI" OYNASI
+   ------------------------------------------------------------------
+   MIJOZ: "Yangi shartnoma qilganda avtomatik
+       Shartnoma raqam: XXXXXX
+       Telefon raqam: xx xxx xx xx
+   hammasini bitta copy qiladigan, shartnoma raqami ustiga bitta bosa
+   copy bo'ladigan bo'lsin. Tasdiqlash bosilganda 'Muvaffaqiyatli'
+   oynasi ochilsin: to'liq ma'lumot, PDF yuklash va shartnomani PDF
+   ko'rinishida uzatish."
+
+   PDF oyna ochilishi bilan ORQA FONDA tayyorlanadi — tugma bosilganda
+   kutish bo'lmaydi va telefonning "Ulashish" oynasi darhol ochiladi
+   (brauzer ulashishni faqat bosishdan keyin bir necha soniya ruxsat
+   beradi, shuning uchun fayl oldindan tayyor turishi kerak).
+   ================================================================== */
+const ST = { d:null, fayl:null, havola:'', xato:'', vaada:null };
+const stE = (x) => String(x == null ? '' : x).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+/* "+998 90 111-22-33" -> "90 111 22 33" */
+function stTel(t){
+  const d = String(t || '').replace(/\D/g, '').slice(-9);
+  return d.length === 9 ? d.slice(0, 2) + ' ' + d.slice(2, 5) + ' ' + d.slice(5, 7) + ' ' + d.slice(7) : String(t || '');
+}
+function stPul(n, v){ return (Number(n) || 0).toLocaleString('ru-RU').replace(/[\s\u00a0,]/g, ' ') + (v === 'USD' ? ' $' : ' so‘m'); }
+function stSana(v){ const m = String(v || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[3] + '.' + m[2] + '.' + m[1] : (v || ''); }
+function stPas(v){ const t = String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); const m = t.match(/^([A-Z]{2})(\d{7})$/); return m ? m[1] + ' ' + m[2] : String(v || ''); }
+function stNusxaMatn(){
+  return 'Shartnoma raqam: ' + ST.d.contractId + '\nTelefon raqam: ' + stTel(ST.d.tel);
+}
+async function stNusxala(matn, el){
+  let ok = false;
+  try{ await navigator.clipboard.writeText(matn); ok = true; }
+  catch(e){
+    try{ const t = document.createElement('textarea'); t.value = matn; t.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(t); t.select(); ok = document.execCommand('copy'); t.remove(); }catch(e2){}
+  }
+  if(el){ el.classList.remove('nus'); void el.offsetWidth; el.classList.add('nus'); setTimeout(() => el.classList.remove('nus'), 1600); }
+  if(typeof kbToast === 'function') kbToast(ok ? '✓ Nusxalandi' : 'Nusxalab bo‘lmadi — qo‘lda belgilang', !ok);
+  if(ok) try{ vibrate(30); }catch(e){}
+}
+function stPdfTayyorla(){
+  ST.fayl = null; ST.xato = '';
+  ST.vaada = creCall('pdf', { id: ST.d.contractId }).then(j => {
+    const bin = atob(j.pdf), arr = new Uint8Array(bin.length);
+    for(let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    ST.fayl = new File([arr], j.nom || ('Shartnoma-' + ST.d.contractId + '.pdf'), { type:'application/pdf' });
+    ST.havola = j.havola || '';
+    stHolat();
+    return ST.fayl;
+  }).catch(err => { ST.xato = (typeof xatoOdamcha === 'function' ? xatoOdamcha(err.message) : err.message); stHolat(); throw err; });
+  return ST.vaada;
+}
+function stHolat(){
+  const ov = document.getElementById('stOyna'); if(!ov) return;
+  const tayyor = !!ST.fayl;
+  ov.querySelectorAll('[data-stpdf],[data-stulash]').forEach(b => b.classList.toggle('kut', !tayyor && !ST.xato));
+  const h = ov.querySelector('.st-pdfh');
+  if(h) h.innerHTML = ST.xato ? '<span class="x">⚠️ PDF tayyorlanmadi: ' + stE(ST.xato) + ' <button type="button" data-stqayta>Qayta urinish</button></span>'
+    : tayyor ? '<span class="t">✓ PDF tayyor · ' + Math.max(1, Math.round(ST.fayl.size / 1024)) + ' KB</span>'
+    : '<span class="k"><i></i>PDF tayyorlanmoqda…</span>';
+}
+async function stFayl(){ return ST.fayl || (ST.vaada ? ST.vaada.catch(() => stPdfTayyorla()) : stPdfTayyorla()); }
+async function stYukla(btn){
+  try{
+    const f = await stFayl();
+    const url = URL.createObjectURL(f);
+    const a = document.createElement('a'); a.href = url; a.download = f.name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    if(typeof kbToast === 'function') kbToast('📄 Shartnoma yuklab olindi');
+  }catch(e){ alert(ST.xato || e.message); }
+}
+async function stUlash(){
+  let f;
+  try{ f = await stFayl(); }catch(e){ alert(ST.xato || e.message); return; }
+  const matn = stNusxaMatn();
+  /* 1) Telefon (va ba'zi kompyuterlar): tizimning "Ulashish" oynasi — Telegram, WhatsApp, ... */
+  try{
+    if(navigator.canShare && navigator.canShare({ files:[f] })){
+      await navigator.share({ files:[f], title: 'Shartnoma ' + ST.d.contractId, text: matn });
+      return;
+    }
+  }catch(e){ if(e && e.name === 'AbortError') return; }
+  /* 2) Bo'lmasa — ilovalar ro'yxati (havola orqali) */
+  const m = document.querySelector('#stOyna .st-ulash-m');
+  if(m){ m.hidden = !m.hidden; if(!m.hidden) m.querySelector('a,button').focus(); }
+}
+function stYop(){
+  const ov = document.getElementById('stOyna'); if(!ov) return;
+  ov.classList.remove('on'); document.documentElement.classList.remove('st-ochiq');
+  setTimeout(() => { if(!ov.classList.contains('on')) ov.remove(); }, 320);
+}
+function shartnomaTayyor(d){
+  ST.d = d;
+  const eski = document.getElementById('stOyna'); if(eski) eski.remove();
+  const qator = (k, v, cls) => v ? '<div class="st-r' + (cls ? ' ' + cls : '') + '"><dt>' + k + '</dt><dd>' + v + '</dd></div>' : '';
+  const ov = document.createElement('div');
+  ov.id = 'stOyna'; ov.className = 'st-ov';
+  ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-labelledby', 'stSarl');
+  ov.innerHTML =
+    '<div class="st-kar">' +
+      '<button type="button" class="st-x" data-styop aria-label="Yopish">✕</button>' +
+      '<div class="st-bosh">' +
+        '<div class="st-belgi"><svg viewBox="0 0 64 64" aria-hidden="true"><circle class="st-c" cx="32" cy="32" r="29"/><path class="st-p" d="M19 33.5l8.5 8.5L45.5 23"/></svg></div>' +
+        '<h3 id="stSarl">Shartnoma muvaffaqiyatli tuzildi</h3>' +
+        '<p>' + stE(d.ism) + ' · ' + stE(stSana(d.sana) || kbVaqt(Date.now()).slice(0, 10)) + '</p>' +
+      '</div>' +
+      '<div class="st-kod">' +
+        '<button type="button" class="st-q st-id" data-stnus="id" title="Bosing — nusxalanadi">' +
+          '<small>Shartnoma raqam</small><b>' + stE(d.contractId) + '</b><i class="st-ni">⧉</i><em>Nusxalandi</em></button>' +
+        '<button type="button" class="st-q" data-stnus="tel" title="Bosing — nusxalanadi">' +
+          '<small>Telefon raqam</small><b>' + stE(stTel(d.tel)) + '</b><i class="st-ni">⧉</i><em>Nusxalandi</em></button>' +
+        '<button type="button" class="st-hammasi" data-stnus="hammasi"><span>📋</span> Hammasini nusxalash<em>Nusxalandi ✓</em></button>' +
+      '</div>' +
+      '<details class="st-mal"' + (window.innerWidth > 560 ? ' open' : '') + '><summary>Shartnoma ma’lumotlari</summary><dl>' +
+        qator('Mijoz', stE(d.ism), 'k') +
+        qator('Raqam', stE(d.raqam), 'k') +
+        qator('Tuzilgan', d.tuzilish === 'onlayn' ? '🌐 Onlayn (masofadan)' : d.tuzilish === 'ishtirokida' ? '🤝 Mijoz o‘z ishtirokida' : '', 'k') +
+        qator('Muddat', stE(d.oy) + ' oy') +
+        qator('1-oy (shartnoma kuni)', stE(stPul(d.birinchi, d.valyuta))) +
+        qator('Oylik to‘lov', stE(stPul(d.oylik, d.valyuta)), 'k') +
+        qator('Jami summa', stE(stPul(Number(d.birinchi) + Number(d.oylik) * Math.max(0, d.oy - 1), d.valyuta))) +
+        qator('To‘lov kuni', 'har oyning ' + stE(d.kun) + '-sanasi') +
+        qator('Pasport', stE(stPas(d.pasport))) +
+        qator('JSHSHIR', stE(d.jshshir)) +
+        qator('Tug‘ilgan sana', stE(stSana(d.tugilgan))) +
+        qator('Manzil', stE([d.manzil, d.hudud].filter(Boolean).join(', '))) +
+      '</dl></details>' +
+      '<div class="st-amal">' +
+        '<button type="button" class="st-btn asosiy kut" data-stpdf><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19h14"/></svg>PDF yuklab olish</button>' +
+        '<button type="button" class="st-btn kut" data-stulash><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5l15-7.5-4 15-4-6.5z M11 13.5l8-8.5"/></svg>Shartnomani yuborish</button>' +
+      '</div>' +
+      '<div class="st-ulash-m" hidden>' +
+        '<small>Fayl ulashib bo‘lmadi — havola bilan yuboring (PDF ochiladi):</small>' +
+        '<div><a data-stilova="tg" target="_blank" rel="noopener">✈ Telegram</a><a data-stilova="wa" target="_blank" rel="noopener">🟢 WhatsApp</a><button type="button" data-stilova="nus">🔗 Havolani nusxalash</button></div>' +
+      '</div>' +
+      '<div class="st-pdfh"></div>' +
+      (d.customerChatId ? '<div class="st-bot">🤖 Mijoz Telegram botga ulangan — PDF unga avtomatik yuborildi.</div>' : '') +
+      '<button type="button" class="st-yop" data-styop>Yopish</button>' +
+    '</div>';
+  document.body.appendChild(ov);
+  document.documentElement.classList.add('st-ochiq');
+  requestAnimationFrame(() => requestAnimationFrame(() => ov.classList.add('on')));
+  stHolat();
+  stPdfTayyorla().catch(() => {});
+
+  ov.addEventListener('click', (e) => {
+    if(e.target === ov || e.target.closest('[data-styop]')){ stYop(); return; }
+    const n = e.target.closest('[data-stnus]');
+    if(n){
+      const k = n.dataset.stnus;
+      stNusxala(k === 'id' ? ST.d.contractId : k === 'tel' ? stTel(ST.d.tel) : stNusxaMatn(), n);
+      return;
+    }
+    if(e.target.closest('[data-stpdf]')){ stYukla(); return; }
+    if(e.target.closest('[data-stulash]')){ stUlash(); return; }
+    if(e.target.closest('[data-stqayta]')){ stPdfTayyorla().catch(() => {}); stHolat(); return; }
+    const il = e.target.closest('[data-stilova]');
+    if(il){
+      const h = ST.havola, t = 'Shartnoma ' + ST.d.contractId + ' (PDF)\n' + stNusxaMatn();
+      if(!h){ e.preventDefault(); alert('Havola hali tayyor emas — bir soniyadan keyin qayta bosing'); return; }
+      if(il.dataset.stilova === 'tg') il.href = 'https://t.me/share/url?url=' + encodeURIComponent(h) + '&text=' + encodeURIComponent(t);
+      else if(il.dataset.stilova === 'wa') il.href = 'https://wa.me/?text=' + encodeURIComponent(t + '\n' + h);
+      else stNusxala(h, il);
+    }
+  });
+  if(!shartnomaTayyor._esc){
+    shartnomaTayyor._esc = true;
+    document.addEventListener('keydown', (e) => { if(e.key === 'Escape' && document.getElementById('stOyna')) stYop(); });
+  }
+}
+
+
+/* ==================================================================
+   V244 — SHARTNOMA QANDAY TUZILDI: "Mijoz o'z ishtirokida" yoki "Onlayn".
+   Ichki ma'lumot (o'zimiz uchun) — forma oxirida tanlanadi, tanlanmaguncha
+   "Shartnoma qo'shish" tugmasi faol bo'lmaydi.
+   ================================================================== */
+const TUZ_NOM = { ishtirokida:'Mijoz o‘z ishtirokida', onlayn:'Onlayn' };
+function tuzBelgi(d){
+  if(!d || !TUZ_NOM[d.tuzilish]) return '';
+  return '<i class="tuz-b ' + d.tuzilish + '" title="Shartnoma: ' + TUZ_NOM[d.tuzilish] + '">' + (d.tuzilish === 'onlayn' ? '🌐 Onlayn' : '🤝 Ishtirokida') + '</i>';
+}
+function crTuzHolat(){
+  const b = document.getElementById('addCreditBtn'); if(!b) return;
+  const tanlangan = !!document.querySelector('input[name="crTuz"]:checked');
+  b.classList.toggle('tuz-kut', !tanlangan);
+  b.title = tanlangan ? '' : 'Avval shartnoma qanday tuzilganini tanlang';
+  const g = document.getElementById('crTuzGuruh'); if(g) g.classList.toggle('tanlandi', tanlangan);
+}
+document.addEventListener('change', (e) => {
+  if(e.target && e.target.name === 'crTuz'){
+    crTuzHolat();
+    const m = document.getElementById('creditAddMsg');
+    if(m && /qanday tuzilganini/.test(m.textContent)){ m.textContent = ''; m.className = 'settings-msg'; }
+  }
+});
+crTuzHolat();

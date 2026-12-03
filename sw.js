@@ -19,12 +19,12 @@ const CACHE = 'vipraqamlar-v65';   /* V182: raqam bo'shliq bilan */
 
    Endi versiya BITTA joyda turadi va barcha manzillar o'shandan
    tuziladi, ya'ni ular hech qachon ajralib qolmaydi. */
-const V = '237';
+const V = '243';
 const SHELL = ['/', '/index.html', '/manifest.json', '/assets/logo-circle.png',
                /* Shriftlar — ONLAYN EMAS, saytning o'zida.
                   Ular keshda bo'lgani uchun internetsiz ham sayt
                   o'z shriftida ochiladi. */
-               '/assets/fonts/jakarta.woff2', '/assets/fonts/grotesk.woff2',
+               '/assets/fonts/jakarta.woff2', '/assets/fonts/grotesk.woff2', '/assets/fonts/plate.woff2',
                '/assets/app.js?v=' + V,
                '/assets/app2.js?v=' + V,
                '/assets/sayt.css?v=' + V,

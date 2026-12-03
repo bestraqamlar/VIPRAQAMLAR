@@ -11,8 +11,8 @@
      boshlasin (fayl <body> oxirida turadi, preload bo'lmasa brauzer
      uni faqat o'sha yerga yetganda ko'radi). Firebase serveriga
      ulanish ham oldindan ochiladi — birinchi so'rov tezroq ketadi. -->
-<link rel="preload" as="style" href="assets/panel.css?v=236">
-<link rel="preload" as="script" href="assets/panel.js?v=236">
+<link rel="preload" as="style" href="assets/panel.css?v=244">
+<link rel="preload" as="script" href="assets/panel.js?v=244">
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
 <link rel="dns-prefetch" href="https://www.gstatic.com">
 <!-- KIRISH EKRANINING ZAXIRA USLUBI (shu faylning ICHIDA).
@@ -52,16 +52,16 @@
   .login-pastki{margin-top:18px;padding-top:14px;border-top:1px solid rgba(255,255,255,.1);color:#8A8F99;font-size:11px}
   .login-pastki svg,.login-pastki i{display:none}
 </style>
-<link rel="stylesheet" href="assets/panel.css?v=236">
+<link rel="stylesheet" href="assets/panel.css?v=244">
 <!-- TELEFON KO'RINISHI (V148) — mijoz sayti shablonida.
      `panel.css` dan KEYIN turishi shart: u faqat 899px dan tor
      ekranda ishlaydi va asosiy uslublar ustiga yoziladi.
      Kompyuterda bu fayl bitta ham qoida bermaydi. -->
-<link rel="stylesheet" href="assets/panel-mobil.css?v=236">
+<link rel="stylesheet" href="assets/panel-mobil.css?v=244">
 <!-- YANGI DIZAYN QATLAMI (V151). panel.css VA panel-mobil.css dan
      KEYIN turishi SHART: u ikkisining ko'rinish qoidalarini qayta
      belgilaydi. Tuzilma va funksiya o'zgarmaydi — faqat ko'rinish. -->
-<link rel="stylesheet" href="assets/panel-dizayn.css?v=236">
+<link rel="stylesheet" href="assets/panel-dizayn.css?v=244">
 
 </head>
 <body>
@@ -200,6 +200,7 @@
 
         <div class="tab-divider" id="mgmtTabDivider" style="display:none;"><span>SUPER ADMIN</span></div>
       <button class="tab tab-super" data-tab="management" id="mgmtTabBtn" style="display:none;"><span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c0-3 2.5-5.2 5.5-5.2s5.5 2.2 5.5 5.2"/><circle cx="17.5" cy="8.5" r="2.4"/><path d="M15.8 13.8c2.3.2 4.2 2.1 4.2 5.2"/></svg></span><span class="tab-label">👑 Boshqaruv</span></button>
+      <button class="tab tab-super" data-tab="jurnal" id="jurnalTabBtn" style="display:none;"><span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></svg></span><span class="tab-label">📜 Jurnal</span></button>
       </nav>
   </aside>
 
@@ -1558,9 +1559,9 @@
           <label for="crBirthDate">Tug'ilgan sana</label>
           <input type="date" id="crBirthDate">
         </div>
-        <div class="cr-field cr-field-wide">
-          <label for="crAddress">Doimiy yashash joyi</label>
-          <input type="text" id="crAddress" maxlength="300" placeholder="Viloyat, tuman, ko'cha, uy">
+        <div class="cr-field">
+          <label for="crJshshir">JSHSHIR (PINFL)</label>
+          <input type="text" id="crJshshir" inputmode="numeric" maxlength="14" placeholder="14 xonali shaxsiy raqam">
         </div>
         <div class="cr-field">
           <label for="crRegion">Manzil (viloyat)</label>
@@ -1572,6 +1573,10 @@
             <option>Navoiy</option><option>Qashqadaryo</option><option>Surxondaryo</option>
             <option>Jizzax</option><option>Sirdaryo</option><option>Qoraqalpog'iston</option>
           </select>
+        </div>
+        <div class="cr-field cr-field-wide">
+          <label for="crAddress">Doimiy yashash joyi</label>
+          <input type="text" id="crAddress" maxlength="300" placeholder="Viloyat, tuman, ko'cha, uy">
         </div>
         <div class="cr-field">
           <label for="crNumber">Kreditga olingan raqam</label>
@@ -1618,6 +1623,24 @@
           <label for="crInfo">Qo'shimcha ma'lumot (ixtiyoriy)</label>
           <!-- maxlength: cheksiz matn so'rovni megabaytlarga shishirib yuborardi (V120) -->
           <input type="text" id="crInfo" maxlength="500" placeholder="Izoh...">
+        </div>
+      </div>
+      <!-- V244: shartnoma qanday tuzilgani (ichki, o'zimiz uchun) — majburiy tanlov -->
+      <div class="cr-tuz" id="crTuzGuruh" role="radiogroup" aria-label="Shartnoma qanday tuzildi">
+        <div class="cr-tuz-sarl">Shartnoma qanday tuzildi? <i>majburiy</i></div>
+        <div class="cr-tuz-var">
+          <label class="cr-tuz-b">
+            <input type="radio" name="crTuz" value="ishtirokida">
+            <span class="cr-tuz-ic">🤝</span>
+            <span class="cr-tuz-t"><b>Mijoz o‘z ishtirokida</b><small>Ofisda, shaxsan imzoladi</small></span>
+            <span class="cr-tuz-ch" aria-hidden="true"></span>
+          </label>
+          <label class="cr-tuz-b">
+            <input type="radio" name="crTuz" value="onlayn">
+            <span class="cr-tuz-ic">🌐</span>
+            <span class="cr-tuz-t"><b>Onlayn</b><small>Masofadan — Telegram yoki telefon orqali</small></span>
+            <span class="cr-tuz-ch" aria-hidden="true"></span>
+          </label>
         </div>
       </div>
       <button id="addCreditBtn">+ Shartnoma qo'shish</button>
@@ -2049,6 +2072,10 @@
       <p class="muted" style="margin:0 0 12px;font-size:12px">Mijozlar shu kombinatsiyalarni qidirgan, lekin bazada mos raqam topilmagan. <b>Bu ro'yxat — qanday raqam sotib olish kerakligining to'g'ridan-to'g'ri javobi.</b></p>
       <div id="stMiss" class="muted" style="font-size:13px">Yuklanmoqda...</div>
     </div>
+  </div>
+
+  <div class="pane" id="paneJurnal">
+    <div class="jr-box" id="jrBox"></div>
   </div>
 
   <div class="pane" id="paneSessions">
@@ -2681,7 +2708,7 @@
 <script defer src="https://www.gstatic.com/firebasejs/10.13.2/firebase-auth-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/10.13.2/firebase-storage-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/10.13.2/firebase-app-check-compat.js"></script>
-<script defer src="assets/hujjat-oqish.js?v=236"></script>
-<script defer src="assets/panel.js?v=236"></script>
+<script defer src="assets/hujjat-oqish.js?v=244"></script>
+<script defer src="assets/panel.js?v=244"></script>
 </body>
 </html>

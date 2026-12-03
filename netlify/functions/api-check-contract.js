@@ -125,7 +125,7 @@ exports.handler = async function (event) {
       body: JSON.stringify({
         ok: true,
         data: {
-          customerName: data.customerName || '',
+          customerName: require('./lib/ism').qisqaIsm(data.customerName),   /* V245: faqat familiya va ism */
           number: data.number || '',
           totalMonths,
           monthlyPayment: data.monthlyPayment || 0,

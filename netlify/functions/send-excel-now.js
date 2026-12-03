@@ -120,7 +120,8 @@ async function buildAndSendReport(){
         status: STATUS_LABELS[c.contractStatus || 'active'],
         next: nextPending ? fmtDate(nextPending.dueDate) : '—'
       });
-      row.getCell('monthly').numFmt = '#,##0';
+      /* V244: summa valyuta belgisi bilan (dollar shartnomada $) */
+      row.getCell('monthly').numFmt = String(c.currency || '').toUpperCase() === 'USD' ? '#,##0" $"' : '#,##0" so\'m"';
       if(overdueCount > 0){
         row.getCell('overdue').fill = { type:'pattern', pattern:'solid', fgColor:{ argb: RED } };
         row.getCell('overdue').font = { bold: true, color: { argb: WHITE } };
@@ -185,7 +186,7 @@ async function buildAndSendReport(){
       ['Manzil', c.region],
       ['Kreditga olingan raqam', c.number],
       ['Muddat', c.totalMonths + ' oy'],
-      ["Oylik to'lov", (c.monthlyPayment || 0).toLocaleString('ru-RU') + " so'm"],
+      ["Oylik to'lov", Number(c.monthlyPayment || 0).toLocaleString('ru-RU').replace(/[\u00a0,]/g, ' ') + (String(c.currency || '').toUpperCase() === 'USD' ? ' $' : " so'm")],
       ["To'lov kuni", "har oyning " + c.paymentDay + "-sanasida"],
       ['Holat', STATUS_LABELS[c.contractStatus || 'active']],
       ["Qo'shimcha", c.additionalInfo || '—']

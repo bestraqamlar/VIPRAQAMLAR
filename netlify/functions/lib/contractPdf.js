@@ -18,6 +18,9 @@ const QRCode = require('qrcode');
 const SUPPORT_PHONE = '+998878880101';
 const SELLER_NAME   = 'VIP RAQAMLAR';
 const SELLER_SITE   = 'vipraqamlar.uz';
+/* V245: rasmiy ofis manzili — shartnoma tuzilgan joy */
+const SELLER_ADDRESS = 'Toshkent shahri, Chilonzor tumani, 8-mavze, 13B';
+const SELLER_CITY    = 'Toshkent shahri';
 const VERIFY_URL    = 'vipraqamlar.uz/shartnoma';
 
 /* ---- O'lchamlar ---- */
@@ -33,9 +36,14 @@ const C = {
   muted:   '#6B7482',
   hair:    '#D7DCE4',
   rule:    '#9AA3B2',
-  zebra:   '#F4F6F9',
-  head:    '#EDF0F5',
-  accent:  '#B8862B',
+  zebra:   '#F5F8FD',
+  head:    '#E8EEF8',
+  /* V245: urg'u rangi — sariq emas, to'q-o'rta KO'K (bosmada ham aniq) */
+  accent:  '#22509C',
+  accentD: '#163A75',
+  labBg:   '#EEF3FB',
+  labTx:   '#3E5A8A',
+  frame:   '#C5D3EA',
   paid:    '#1B7A4B',
   overdue: '#B3261E',
   /* Muhr siyohi — haqiqiy shtamp kabi KO'K. Qora matndan ajralib
@@ -63,9 +71,12 @@ function fmtDate(ts){
    'paid'      — to'landi
    'overdue'   — kechikmoqda (muddati o'tgan, hali to'lanmagan)
    'upcoming'  — muddati kelmagan (hali vaqti bo'lmagan) */
+/* V244: to'lov KUNINING o'zida hali "kechikmoqda" emas — Toshkent vaqti
+   bo'yicha keyingi kundan boshlab kechikkan hisoblanadi */
+const TKUN = (ts) => Math.floor((Number(ts) + 5 * 3600000) / 86400000);
 function paymentState(p, now){
   if(p.status === 'paid') return 'paid';
-  if(p.dueDate < now) return 'overdue';
+  if(TKUN(p.dueDate) < TKUN(now)) return 'overdue';
   return 'upcoming';
 }
 const STATE_LABELS = {
@@ -85,7 +96,7 @@ function hair(doc, y, x1, x2, color){
 function sectionTitle(doc, n, text){
   const y = doc.y;
   doc.save();
-  doc.roundedRect(M, y, 15, 15, 3).fillColor(C.ink).fill();
+  doc.roundedRect(M, y, 15, 15, 3).fillColor(C.accent).fill();
   doc.font('Helvetica-Bold').fontSize(8).fillColor('#FFFFFF')
      .text(String(n), M, y + 4, { width: 15, align: 'center' });
   doc.font('Helvetica-Bold').fontSize(10.5).fillColor(C.ink)
@@ -109,8 +120,9 @@ function termsTable(doc, rows){
   const perCol = Math.ceil(rows.length / 2);
   const top = doc.y;
 
-  doc.save().lineWidth(0.6).strokeColor(C.hair)
+  doc.save().lineWidth(0.8).strokeColor(C.frame)
      .rect(M, top, CW, perCol * rowH).stroke().restore();
+  doc.save().rect(M, top, CW, 2).fillColor(C.accent).fill().restore();
 
   rows.forEach((r, i) => {
     const col = Math.floor(i / perCol);
@@ -118,15 +130,15 @@ function termsTable(doc, rows){
     const x = M + col * colW;
     const y = top + idx * rowH;
 
-    if (idx > 0) hair(doc, y, x + 1, x + colW - 1);
-    doc.font('Helvetica').fontSize(7.6).fillColor(C.muted)
+    if (idx > 0) hair(doc, y, x + 1, x + colW - 1, C.frame);
+    doc.font('Helvetica-Bold').fontSize(7.2).fillColor(C.labTx)
        .text(r[0].toUpperCase(), x + 10, y + 5, { width: colW - 20, characterSpacing: 0.5 });
     doc.font(r[2] ? 'Helvetica-Bold' : 'Helvetica').fontSize(r[2] ? 10.5 : 9.6)
        .fillColor(r[2] ? C.ink : C.body)
        .text(r[1], x + 10, y + 14, { width: colW - 20, lineBreak: false });
   });
 
-  doc.save().lineWidth(0.6).strokeColor(C.hair)
+  doc.save().lineWidth(0.8).strokeColor(C.frame)
      .moveTo(M + colW, top).lineTo(M + colW, top + perCol * rowH).stroke().restore();
 
   doc.y = top + perCol * rowH + 14;
@@ -154,6 +166,47 @@ function partyBoxes(doc, left, right){
   doc.y = top + h + 14;
 }
 
+/* V242: "kalit → qiymat" jadvali, har qator TO'LIQ enida, uzun qiymat
+   (manzil) bir necha qatorga o'raladi. Xaridorning shaxsiy ma'lumotlari uchun. */
+function kvTable(doc, rows){
+  const labW = 168, valX = M + labW, valW = CW - labW - 12;
+  const top = doc.y;
+  let y = top;
+  rows.forEach((r, i) => {
+    doc.font(r[2] ? 'Helvetica-Bold' : 'Helvetica').fontSize(r[2] ? 10 : 9.4);
+    const h = Math.max(22, doc.heightOfString(String(r[1]), { width: valW, lineGap: 1.5 }) + 12);
+    if (y + h > PAGE_H - 70) {           /* sahifaga sig'masa — ramkani yopib, yangi sahifa */
+      doc.save().lineWidth(0.8).strokeColor(C.frame).rect(M, top, CW, y - top).stroke().restore();
+      doc.save().rect(M, top, 3, y - top).fillColor(C.accent).fill().restore();
+      doc.addPage(); doc.y = M + 10; return kvTable(doc, rows.slice(i));
+    }
+    doc.save().rect(M, y, labW, h).fillColor(C.labBg).fill().restore();
+    if (i % 2 === 1) doc.save().rect(valX, y, CW - labW, h).fillColor('#FAFCFF').fill().restore();
+    if (i > 0) hair(doc, y, M, M + CW, C.frame);
+    doc.font('Helvetica-Bold').fontSize(7.4).fillColor(C.labTx)
+       .text(String(r[0]).toUpperCase(), M + 10, y + 7.5, { width: labW - 16, characterSpacing: 0.5 });
+    doc.font(r[2] ? 'Helvetica-Bold' : 'Helvetica').fontSize(r[2] ? 10 : 9.4).fillColor(r[1] === '—' ? C.muted : (r[2] ? C.ink : C.body))
+       .text(String(r[1]), valX + 10, y + 6, { width: valW, lineGap: 1.5 });
+    y += h;
+  });
+  doc.save().lineWidth(0.8).strokeColor(C.frame).rect(M, top, CW, y - top).stroke()
+     .moveTo(valX, top).lineTo(valX, y).stroke().restore();
+  doc.save().rect(M, top, 3, y - top).fillColor(C.accent).fill().restore();   /* chapda ko'k chiziq */
+  doc.y = y + 10;
+}
+
+/* "1998-05-21" -> "21.05.1998" */
+function sanaMatn(v){
+  const m = String(v || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return m ? m[3] + '.' + m[2] + '.' + m[1] : (v ? String(v) : '—');
+}
+/* "AD1234567" -> "AD 1234567" */
+function pasportMatn(v){
+  const t = String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const m = t.match(/^([A-Z]{2})(\d{7})$/);
+  return m ? m[1] + ' ' + m[2] : (String(v || '').trim() || '—');
+}
+
 /* Raqamlangan band ro'yxati: "3.1", "3.2" ... */
 function numberedList(doc, section, items){
   items.forEach((t, i) => {
@@ -176,7 +229,9 @@ function letterhead(doc, contract){
   doc.font('Helvetica-Bold').fontSize(15).fillColor(C.ink)
      .text(SELLER_NAME, M, 46, { characterSpacing: 1.2 });
   doc.font('Helvetica').fontSize(8.4).fillColor(C.muted)
-     .text(`Mobil raqamlar savdosi  ·  ${SELLER_SITE}  ·  ${SUPPORT_PHONE}`, M, 65, { width: CW * 0.6 });
+     .text(`Mobil raqamlar savdosi  ·  ${SELLER_SITE}  ·  ${SUPPORT_PHONE}`, M, 65, { width: CW * 0.62 });
+  doc.font('Helvetica').fontSize(8.4).fillColor(C.body)
+     .text(`Ofis: ${SELLER_ADDRESS}`, M, 77, { width: CW * 0.62, lineBreak: false });
 
   // o'ng tomonda hujjat raqami
   const bx = M + CW - 176, by = 44;
@@ -186,7 +241,7 @@ function letterhead(doc, contract){
   doc.font('Helvetica-Bold').fontSize(12).fillColor(C.ink)
      .text(String(contract.contractId || '—'), bx + 10, by + 19, { width: 156, lineBreak: false });
 
-  doc.y = 100;
+  doc.y = 102;
   hair(doc, doc.y, M, M + CW, C.rule);
   doc.y += 16;
 }
@@ -367,9 +422,58 @@ function footer(doc, contract, pageNo){
      .text(`Hujjat haqiqiyligini ${VERIFY_URL} sahifasida tekshirish mumkin.`, M, y + 18, { width: CW, align: 'center' });
 }
 
+
+/* V246: shartnoma bandlari BIR JOYDA — barcha dizayn variantlari shu
+   matnlardan foydalanadi (matn bir joyda o'zgartiriladi). */
+const BANDLAR = {
+  predmet: () => `Sotuvchi Xaridorga quyida ko'rsatilgan mobil telefon raqamini bo'lib to'lash sharti bilan sotadi, `
+    + `Xaridor esa raqamni qabul qilib, to'lovlarni jadvalga muvofiq amalga oshirish majburiyatini oladi.`,
+  tolov: () => [
+        `Xaridor har oy, ushbu shartnomada ko'rsatilgan sanada, belgilangan summani to'liq to'lab borishi shart.`,
+        `Sotuvchi to'lov qabul qilingandan so'ng, tegishli oy uchun to'lovni "To'landi" deb belgilaydi.`,
+        `Agar navbatdagi to'lov muddati o'tgan bo'lsa va hali to'lanmagan bo'lsa, u "Kechikmoqda" holatida hisoblanadi.`,
+        `Agar to'lov muddatidan 30 (o'ttiz) kun va undan ortiq kechiksa, ushbu shartnoma bir tomonlama tarzda bekor hisoblanadi. `
+          + `Bunday holatda to'langan mablag' va/yoki raqamning o'zi qaytarib berilmaydi.`,
+        `Barcha to'lovlar shartnomada ko'rsatilgan raqam(lar) orqali amalga oshiriladi. `
+          + `Savol va murojaatlar ${SUPPORT_PHONE} raqamiga yo'naltiriladi.`
+      ],
+  otkazish: () => [
+        `Raqam bo'yicha abonent shartnomasi Xaridor nomiga ushbu shartnoma bo'yicha BARCHA to'lovlar `
+          + `to'liq amalga oshirilgandan keyin rasmiylashtiriladi.`,
+        `So'nggi to'lov qabul qilingan kundan boshlab 5 (besh) ish kuni ichida Sotuvchi raqamni uyali aloqa `
+          + `operatorining rasmiy xizmat ko'rsatish shoxobchasida Xaridor nomiga o'tkazib berish majburiyatini oladi.`,
+        `Rasmiylashtirish uchun Xaridor pasporti (yoki uni almashtiruvchi hujjat) asl nusxasi bilan shaxsan hozir `
+          + `bo'lishi shart. Operator tomonidan belgilangan davlat yig'imi yoki xizmat haqi mavjud bo'lsa, u Xaridor `
+          + `hisobidan qoplanadi.`,
+        `To'lovlar to'liq yakunlanmaguncha raqam Sotuvchining nomida qoladi. Bu muddat ichida Xaridor raqamni uchinchi `
+          + `shaxsga sotishi, hadya qilishi, garovga qo'yishi yoki boshqa shaxs nomiga o'tkazishi mumkin emas.`,
+        `Raqam Xaridor nomiga o'tkazilgandan so'ng tomonlar o'rtasida qabul qilish dalolatnomasi imzolanadi va shu `
+          + `paytdan e'tiboran ushbu shartnoma to'liq bajarilgan hisoblanadi, tomonlarning bir-biriga da'vosi qolmaydi.`
+      ],
+  rozilik: () => "Xaridor yuqoridagi ma'lumotlar to'g'ri ekanini tasdiqlaydi va ularning faqat ushbu shartnomani bajarish "
+    + "maqsadida qayta ishlanishiga O'zbekiston Respublikasining «Shaxsga doir ma'lumotlar to'g'risida»gi Qonuniga "
+    + "muvofiq rozilik beradi. Ma'lumotlar uchinchi shaxslarga berilmaydi, qonunda belgilangan hollar bundan mustasno.",
+  yakun: () => [
+    "Ushbu shartnoma tomonlar imzolagan (yoki Xaridor elektron tarzda tasdiqlagan) kundan boshlab kuchga kiradi va "
+      + "tomonlar o'z majburiyatlarini to'liq bajargunga qadar amal qiladi.",
+    "Shartnoma bo'yicha nizolar muzokaralar yo'li bilan hal qilinadi; kelishuvga erishilmasa, O'zbekiston Respublikasi "
+      + "qonunchiligida belgilangan tartibda sudda ko'rib chiqiladi.",
+    "Shartnoma o'zbek tilida, teng yuridik kuchga ega ikki nusxada tuzildi — har bir tomon uchun bir nusxadan. "
+      + "Elektron nusxa vipraqamlar.uz tizimida saqlanadi va QR kod orqali tekshiriladi."
+  ]
+};
+
 /* ---------- asosiy quruvchi ---------- */
 
+/* V248: barcha joylar (admin PDF, mijoz boti, sayt, QR havola) endi
+   yangi rasmiy dizayndagi shartnomani oladi — lib/contractPdfUslub.js,
+   'davlat' (brend ranglari + logotip). Eski chizish quyida zaxira sifatida
+   qoladi (buildContractPdfEski). */
 function buildContractPdfBuffer(contract){
+  return require('./contractPdfUslub').buildThemed(contract, 'davlat')
+    .catch((e) => { console.error('Yangi shartnoma dizayni xatosi, eskisi ishlatiladi:', e && e.message); return buildContractPdfEski(contract); });
+}
+function buildContractPdfEski(contract){
   return new Promise((resolve, reject)=>{
     try{
       const doc = new PDFDocument({ size: 'A4', margin: M, bufferPages: true });
@@ -398,23 +502,48 @@ function buildContractPdfBuffer(contract){
                M, doc.y, { width: CW, align: 'center', characterSpacing: 0.4, lineGap: 2 });
       doc.y += 6;
       doc.font('Helvetica').fontSize(8.8).fillColor(C.muted)
-         .text(`Tuzilgan sana: ${fmtDate(contract.createdAt)}        Amal qilish muddati: ${months} oy`,
+         .text(`${SELLER_CITY}        Tuzilgan sana: ${fmtDate(contract.createdAt)}        Amal qilish muddati: ${months} oy`,
                M, doc.y, { width: CW, align: 'center' });
-      doc.y += 20;
+      doc.y += 4;
+      /* V245: shartnoma tuzilgan joy — Sotuvchining rasmiy ofisi */
+      doc.font('Helvetica').fontSize(8.4).fillColor(C.muted)
+         .text(`Shartnoma tuzilgan joy: ${SELLER_ADDRESS} (${SELLER_NAME} ofisi)`, M, doc.y, { width: CW, align: 'center' });
+      doc.y += 18;
 
       /* ---- 1. Tomonlar ---- */
       sectionTitle(doc, 1, 'Shartnoma tomonlari');
       partyBoxes(doc,
-        { role: 'Sotuvchi', bar: C.ink, name: SELLER_NAME,
-          lines: [SELLER_SITE, SUPPORT_PHONE] },
+        { role: 'Sotuvchi', bar: C.accentD, name: SELLER_NAME,
+          lines: [SELLER_ADDRESS, SUPPORT_PHONE + '  ·  ' + SELLER_SITE] },
         { role: 'Xaridor (mijoz)', bar: C.accent, name: contract.customerName || '—',
           lines: [ contract.customerPhone || '—', contract.region || '—' ] }
       );
 
-      /* ---- 2. Shartnoma predmeti ---- */
-      sectionTitle(doc, 2, 'Shartnoma predmeti va shartlari');
-      para(doc, `Sotuvchi Xaridorga quyida ko'rsatilgan mobil telefon raqamini bo'lib to'lash sharti bilan sotadi, `
-              + `Xaridor esa raqamni qabul qilib, to'lovlarni jadvalga muvofiq amalga oshirish majburiyatini oladi.`);
+      /* ---- 2. V242: Xaridorning shaxsiy ma'lumotlari ----
+         Rasmiy shartnomadagidek: pasport, JSHSHIR, tug'ilgan sana,
+         doimiy manzil — alohida bo'lim, jadval ko'rinishida, ostida
+         shaxsga doir ma'lumotlarni qayta ishlashga rozilik bandi. */
+      sectionTitle(doc, 2, "Xaridor (mijoz) ma'lumotlari");
+      kvTable(doc, [
+        ['Familiyasi, ismi, otasining ismi', contract.customerName || '—', true],
+        ['Pasport seriyasi va raqami', pasportMatn(contract.passportNumber), true],
+        ['JSHSHIR (PINFL)', /^\d{14}$/.test(String(contract.jshshir || '')) ? String(contract.jshshir) : '—'],
+        ["Tug'ilgan sanasi", sanaMatn(contract.birthDate)],
+        ['Doimiy yashash manzili', String(contract.permanentAddress || '').trim() || '—'],
+        ['Telefon raqami', contract.customerPhone || '—'],
+        ['Hudud', contract.region || '—']
+      ]);
+      doc.font('Helvetica').fontSize(8.2).fillColor(C.muted)
+         .text("Xaridor yuqoridagi ma'lumotlar to'g'ri ekanini tasdiqlaydi va ularning faqat ushbu shartnomani bajarish "
+             + "maqsadida qayta ishlanishiga O'zbekiston Respublikasining «Shaxsga doir ma'lumotlar to'g'risida»gi Qonuniga "
+             + "muvofiq rozilik beradi. Ma'lumotlar uchinchi shaxslarga berilmaydi, qonunda belgilangan hollar bundan mustasno.",
+               M, doc.y, { width: CW, align: 'justify', lineGap: 1.6 });
+      doc.y += 14;
+
+      /* ---- 3. Shartnoma predmeti ---- */
+      if (doc.y > PAGE_H - 200) { doc.addPage(); doc.y = M + 10; }
+      sectionTitle(doc, 3, 'Shartnoma predmeti va shartlari');
+      para(doc, BANDLAR.predmet());
       doc.y += 4;
       termsTable(doc, [
         ['Sotilayotgan raqam', contract.number || '—', true],
@@ -426,17 +555,10 @@ function buildContractPdfBuffer(contract){
       ]);
 
       /* ---- 3. To'lov tartibi ---- */
-      sectionTitle(doc, 3, "To'lov tartibi va tomonlarning majburiyatlari");
-      const rules = [
-        `Xaridor har oy, ushbu shartnomada ko'rsatilgan sanada, belgilangan summani to'liq to'lab borishi shart.`,
-        `Sotuvchi to'lov qabul qilingandan so'ng, tegishli oy uchun to'lovni "To'landi" deb belgilaydi.`,
-        `Agar navbatdagi to'lov muddati o'tgan bo'lsa va hali to'lanmagan bo'lsa, u "Kechikmoqda" holatida hisoblanadi.`,
-        `Agar to'lov muddatidan 30 (o'ttiz) kun va undan ortiq kechiksa, ushbu shartnoma bir tomonlama tarzda bekor hisoblanadi. `
-          + `Bunday holatda to'langan mablag' va/yoki raqamning o'zi qaytarib berilmaydi.`,
-        `Barcha to'lovlar shartnomada ko'rsatilgan raqam(lar) orqali amalga oshiriladi. `
-          + `Savol va murojaatlar ${SUPPORT_PHONE} raqamiga yo'naltiriladi.`
-      ];
-      numberedList(doc, 3, rules);
+      if (doc.y > PAGE_H - 200) { doc.addPage(); doc.y = M + 10; }
+      sectionTitle(doc, 4, "To'lov tartibi va tomonlarning majburiyatlari");
+      const rules = BANDLAR.tolov();
+      numberedList(doc, 4, rules);
       doc.y += 6;
 
       /* ---- 4. Raqamni Xaridor nomiga o'tkazish ----
@@ -444,33 +566,21 @@ function buildContractPdfBuffer(contract){
          Shuning uchun bu alohida, raqamlangan bo'lim sifatida yoziladi —
          og'zaki va'da emas, shartnomaning bir qismi. */
       if (doc.y > PAGE_H - 230) { doc.addPage(); doc.y = M + 10; }
-      sectionTitle(doc, 4, "Raqamni Xaridor nomiga o'tkazish");
-      numberedList(doc, 4, [
-        `Raqam bo'yicha abonent shartnomasi Xaridor nomiga ushbu shartnoma bo'yicha BARCHA to'lovlar `
-          + `to'liq amalga oshirilgandan keyin rasmiylashtiriladi.`,
-        `So'nggi to'lov qabul qilingan kundan boshlab 5 (besh) ish kuni ichida Sotuvchi raqamni uyali aloqa `
-          + `operatorining rasmiy xizmat ko'rsatish shoxobchasida Xaridor nomiga o'tkazib berish majburiyatini oladi.`,
-        `Rasmiylashtirish uchun Xaridor pasporti (yoki uni almashtiruvchi hujjat) asl nusxasi bilan shaxsan hozir `
-          + `bo'lishi shart. Operator tomonidan belgilangan davlat yig'imi yoki xizmat haqi mavjud bo'lsa, u Xaridor `
-          + `hisobidan qoplanadi.`,
-        `To'lovlar to'liq yakunlanmaguncha raqam Sotuvchining nomida qoladi. Bu muddat ichida Xaridor raqamni uchinchi `
-          + `shaxsga sotishi, hadya qilishi, garovga qo'yishi yoki boshqa shaxs nomiga o'tkazishi mumkin emas.`,
-        `Raqam Xaridor nomiga o'tkazilgandan so'ng tomonlar o'rtasida qabul qilish dalolatnomasi imzolanadi va shu `
-          + `paytdan e'tiboran ushbu shartnoma to'liq bajarilgan hisoblanadi, tomonlarning bir-biriga da'vosi qolmaydi.`
-      ]);
+      sectionTitle(doc, 5, "Raqamni Xaridor nomiga o'tkazish");
+      numberedList(doc, 5, BANDLAR.otkazish());
       doc.y += 6;
 
       /* ---- 4. To'lov jadvali ---- */
       if (doc.y > PAGE_H - 220) { doc.addPage(); doc.y = M + 10; }
-      sectionTitle(doc, 5, "To'lov jadvali");
+      sectionTitle(doc, 6, "To'lov jadvali");
 
       const col = { m: M, date: M + 56, sum: M + 180, st: M + 330 };
       const rowH = 17;
 
       function tableHead(){
         const y = doc.y;
-        doc.save().rect(M, y, CW, 20).fillColor(C.head).fill().restore();
-        doc.font('Helvetica-Bold').fontSize(8).fillColor(C.ink);
+        doc.save().roundedRect(M, y, CW, 20, 3).fillColor(C.accent).fill().restore();
+        doc.font('Helvetica-Bold').fontSize(8).fillColor('#FFFFFF');
         doc.text('OY',           col.m + 8,  y + 6.5, { width: 44, characterSpacing: 0.5 });
         doc.text("TO'LOV SANASI", col.date,  y + 6.5, { width: 120, characterSpacing: 0.5 });
         doc.text('SUMMASI',      col.sum,    y + 6.5, { width: 140, align: 'right', characterSpacing: 0.5 });
@@ -493,7 +603,7 @@ function buildContractPdfBuffer(contract){
         doc.font('Helvetica').fontSize(8.8).fillColor(C.body)
            .text(fmtDate(p.dueDate), col.date, y + 4.6, { width: 120 });
         doc.font('Helvetica-Bold').fontSize(8.8).fillColor(C.ink)
-           .text(fmtNum(pSum(p)), col.sum, y + 4.6, { width: 140, align: 'right' });
+           .text(fmtMoney(pSum(p), contract.currency), col.sum, y + 4.6, { width: 140, align: 'right' });   /* V244: valyuta HAR DOIM */
 
         const stColor = state === 'paid' ? C.paid : (state === 'overdue' ? C.overdue : C.muted);
         doc.font(state === 'upcoming' ? 'Helvetica' : 'Helvetica-Bold').fontSize(8.6).fillColor(stColor)
@@ -506,9 +616,10 @@ function buildContractPdfBuffer(contract){
       /* jamlovchi qator */
       const ty = doc.y;
       doc.save().rect(M, ty, CW, 22).fillColor(C.head).fill().restore();
-      doc.font('Helvetica-Bold').fontSize(9).fillColor(C.ink)
+      doc.save().rect(M, ty, CW, 1.2).fillColor(C.accent).fill().restore();
+      doc.font('Helvetica-Bold').fontSize(9).fillColor(C.accentD)
          .text("JAMI", col.m + 8, ty + 7, { width: 160 })
-         .text(fmtNum(total), col.sum, ty + 7, { width: 140, align: 'right' })
+         .text(fmtMoney(total, contract.currency), col.sum, ty + 7, { width: 140, align: 'right' })
          .text(`${paidCount} / ${months} oy to'langan`, col.st - 40, ty + 7,
                { width: CW - (col.st - M) + 32, align: 'right' });
       doc.y = ty + 32;
@@ -518,8 +629,8 @@ function buildContractPdfBuffer(contract){
       const sw = (CW - 24) / 3;
       const sy = doc.y;
       [
-        ["To'langan",  fmtNum(paidSum),  C.paid],
-        ['Qolgan qarz', fmtNum(leftSum), C.ink],
+        ["To'langan",  fmtMoney(paidSum, contract.currency),  C.paid],
+        ['Qolgan qarz', fmtMoney(leftSum, contract.currency), C.ink],
         ['Kechikkan oylar', String(overdueCnt), overdueCnt ? C.overdue : C.muted]
       ].forEach((s, i) => {
         const x = M + i * (sw + 12);
@@ -536,7 +647,7 @@ function buildContractPdfBuffer(contract){
          joy talabi oshdi (150 -> 235). Aks holda muhr sahifa chekkasiga
          chiqib ketardi. */
       if (doc.y > PAGE_H - 250) { doc.addPage(); doc.y = M + 10; }
-      sectionTitle(doc, 6, 'Tomonlarning imzosi');
+      sectionTitle(doc, 7, 'Tomonlarning imzosi');
       /* V120: imzo chizig'i pastroqqa surildi (24 -> 46). Sabab: muhr
          endi AYNAN SHU CHIZIQ USTIGA bosiladi (mijoz so'rovi), ya'ni
          uning yuqori qismi chiziqdan tepada turadi — bo'lim
@@ -606,5 +717,6 @@ function buildContractPdfBuffer(contract){
 /* V200: reestr (umumiy ro'yxat) PDF'i ham AYNAN shu ranglar, QR
    chizg'ichi va format funksiyalaridan foydalanadi — ikki hujjat
    bir xil ko'rinishda bo'lishi uchun. */
-module.exports = { buildContractPdfBuffer, paymentState, STATE_LABELS, fmtMoney, fmtDate,
+module.exports = { buildContractPdfEski, BANDLAR, muhrChiz, sanaMatn, pasportMatn, SUPPORT_PHONE, SELLER_ADDRESS, SELLER_CITY, VERIFY_URL,
+                   buildContractPdfBuffer, paymentState, STATE_LABELS, fmtMoney, fmtDate,
                    fmtNum, qrKalit, qrHavola, qrChiz, C, SELLER_NAME, SELLER_SITE };

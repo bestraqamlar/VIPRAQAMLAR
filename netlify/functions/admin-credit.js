@@ -18,6 +18,12 @@
 
 const admin = require('firebase-admin');
 const { requireAdmin } = require('./lib/adminAuth');
+/* V241: admin jurnali — kim qaysi to'lovni belgiladi, nimani o'zgartirdi */
+const J = require('./lib/jurnal');
+const { buildContractPdfBuffer, qrHavola } = require('./lib/contractPdf');
+const jBelgi = (d, id) => [d.contractId || id || '', d.customerName || ''].filter(Boolean).join(' · ');
+const jPul = (s, cur) => (Math.round(Number(s) || 0)).toLocaleString('ru-RU').replace(/\u00a0/g, ' ') + (cur === 'USD' ? ' $' : " so'm");
+const jKim = (decoded) => (decoded && (decoded.email || decoded.uid)) || '';
 const K = require('./lib/kreditXabar');   /* V215: mijozga Telegram xabarlari */
 
 if (!admin.apps.length) {
@@ -280,6 +286,9 @@ async function addContract(body, decoded) {
   const passportNumber = matn(body, 'passportNumber');
   const birthDate = matn(body, 'birthDate');
   const permanentAddress = matn(body, 'permanentAddress');
+  const jshshir = /^\d{14}$/.test(String(body.jshshir || '').replace(/\D/g, '')) ? String(body.jshshir).replace(/\D/g, '') : '';
+  /* V244: shartnoma qanday tuzilgan (ichki): mijoz o'z ishtirokida | onlayn */
+  const tuzilish = ['ishtirokida', 'onlayn'].includes(body.tuzilish) ? body.tuzilish : '';
   const startDateVal = matn(body, 'startDate');
   /* Valyuta — so'm yoki dollar. Hisob-kitob o'zgarmaydi, faqat qaysi
      valyutada ekani saqlanadi va hamma joyda shunday ko'rsatiladi. */
@@ -346,7 +355,7 @@ async function addContract(body, decoded) {
     downPayment: 0, downPaymentDueDate: null, downPaymentStatus: null, downPaymentPaidAt: null,
     jadvalV: JADVAL_V,
     additionalInfo: info, createdAt: startTs, payments, contractStatus: 'active',
-    customerChatId, passportNumber, birthDate, permanentAddress,
+    customerChatId, passportNumber, birthDate, permanentAddress, jshshir, tuzilish,
     // Kim qo'shgani — HAR DOIM tekshirilgan tokendan olinadi, mijoz
     // tomonidan yuborilmaydi (qarang: getSummary/list izolyatsiya mantig'i).
     addedByUid: decoded.uid
@@ -369,6 +378,11 @@ async function addContract(body, decoded) {
     }
   } catch (e) { console.error('Shaxsiy bazani avtomatik yopishda xato:', e); }
 
+  await J.yoz(decoded, {
+    bolim: 'credit', amal: 'qoshildi', obyektId: contractId, obyekt: contractId + ' · ' + name,
+    matn: "Yangi shartnoma: " + (number || '—') + ' · ' + months + ' oy × ' + jPul(monthly, currency)
+      + (tuzilish ? ' · ' + (tuzilish === 'onlayn' ? 'onlayn' : "mijoz o'z ishtirokida") : '')
+  });
   return { id: contractId, contractId, customerChatId };
 }
 
@@ -387,16 +401,22 @@ async function updatePayment(body, decoded) {
     throw err;
   }
 
-  let tolandi = null;
+  let tolandi = null, ozgardi = null;
+  const kim = jKim(decoded);
   const payments = data.payments.map(p => {
     if (p.month === month) {
       const newStatus = p.status === 'paid' ? 'pending' : 'paid';
+      /* V241: KIM belgilagani to'lovning o'zida ham saqlanadi */
       const yangi = { ...p, status: newStatus, paidAt: newStatus === 'paid' ? Date.now() : null };
+      if (newStatus === 'paid') { yangi.paidBy = kim; delete yangi.qaytardi; }
+      else { yangi.qaytardi = { kim, at: Date.now(), eskiPaidAt: p.paidAt || null, eskiPaidBy: p.paidBy || '' }; delete yangi.paidBy; }
       if (newStatus === 'paid') tolandi = yangi;
+      ozgardi = yangi;
       return yangi;
     }
     return p;
   });
+  if (!ozgardi) { const err = new Error('Bunday oy yo‘q'); err.statusCode = 404; throw err; }
 
   /* V215: MIJOZGA DARHOL "X-OY TO'LOVI QABUL QILINDI".
      Faqat mijoz botga ulangan bo'lsa va shu oy uchun avval yuborilmagan
@@ -413,6 +433,13 @@ async function updatePayment(body, decoded) {
     xabar = r.ok ? 'yuborildi' : ('yuborilmadi: ' + r.xato);
   }
   await ref.update(patch);
+  const summa = Number(ozgardi.amount) > 0 ? Number(ozgardi.amount) : data.monthlyPayment;
+  await J.yoz(decoded, {
+    bolim: 'credit', amal: tolandi ? 'tolandi' : 'tolov_qaytarildi', obyektId: id, obyekt: jBelgi(data, id),
+    matn: tolandi
+      ? month + "-oy to'lovi TO'LANDI deb belgilandi · " + jPul(summa, data.currency)
+      : month + "-oy to'lovi belgisi BEKOR QILINDI (to'lanmagan holatga qaytdi) · " + jPul(summa, data.currency)
+  });
   return { ok: true, xabar };
 }
 
@@ -461,7 +488,7 @@ async function updateContract(body, decoded) {
     ? jadvalQur2(newStartTs, payDay, newTotalMonths, yangiOylik, birinchi, existing.payments || [])
     : jadvalQur(newStartTs, payDay, newTotalMonths, boshTolovBor, existing.payments || []);
 
-  await ref.update({
+  const yangiMaydon = {
     customerName: matn(body, 'customerName'),
     customerPhone: matn(body, 'customerPhone'),
     phoneNormalized: matn(body, 'customerPhone').replace(/\D/g, '').slice(-9),
@@ -474,6 +501,13 @@ async function updateContract(body, decoded) {
     passportNumber: matn(body, 'passportNumber'),
     birthDate: matn(body, 'birthDate'),
     permanentAddress: matn(body, 'permanentAddress'),
+    /* V242: JSHSHIR — yuborilmasa (eski panel) mavjud qiymat saqlanadi */
+    jshshir: Object.prototype.hasOwnProperty.call(body, 'jshshir')
+      ? (/^\d{14}$/.test(String(body.jshshir || '').replace(/\D/g, '')) ? String(body.jshshir).replace(/\D/g, '') : '')
+      : (existing.jshshir || ''),
+    tuzilish: Object.prototype.hasOwnProperty.call(body, 'tuzilish')
+      ? (['ishtirokida', 'onlayn'].includes(body.tuzilish) ? body.tuzilish : '')
+      : (existing.tuzilish || ''),
     createdAt: newStartTs,
     paymentDay: payDay,
     totalMonths: newTotalMonths,
@@ -483,7 +517,28 @@ async function updateContract(body, decoded) {
     downPaymentStatus: (!v2 && boshTolovBor) ? (existing.downPaymentStatus || 'pending') : null,
     downPaymentPaidAt: (!v2 && boshTolovBor) ? (existing.downPaymentPaidAt || null) : null,
     payments
-  });
+  };
+  await ref.update(yangiMaydon);
+
+  /* V241: nima o'zgargani — eski → yangi */
+  const NOM = { customerName: 'Ism', customerPhone: 'Telefon', region: 'Hudud', number: 'Raqam', monthlyPayment: 'Oylik',
+    currency: 'Valyuta', additionalInfo: "Qo'shimcha", passportNumber: 'Pasport', birthDate: "Tug'ilgan sana",
+    permanentAddress: 'Manzil', jshshir: 'JSHSHIR', tuzilish: 'Tuzilish usuli', createdAt: 'Boshlanish sanasi', paymentDay: "To'lov kuni", totalMonths: 'Muddat (oy)' };
+  const sanaK = (v) => { const d = new Date(Number(v) + 5 * 3600000); return isNaN(d) ? '' : d.toISOString().slice(0, 10).split('-').reverse().join('.'); };
+  const ozgarish = [];
+  for (const k of Object.keys(NOM)) {
+    let e = existing[k], y = yangiMaydon[k];
+    if (k === 'createdAt') { e = sanaK(e); y = sanaK(y); }
+    if (String(e == null ? '' : e) !== String(y == null ? '' : y)) ozgarish.push({ m: NOM[k], e: e == null ? '' : e, y: y == null ? '' : y });
+  }
+  const birE = (existing.payments || []).find(p => p.month === 1), birY = payments.find(p => p.month === 1);
+  if (birE && birY && Number(birE.amount || 0) !== Number(birY.amount || 0)) ozgarish.push({ m: "1-oy summasi", e: birE.amount || '', y: birY.amount || '' });
+  if (ozgarish.length) {
+    await J.yoz(decoded, {
+      bolim: 'credit', amal: 'tahrirlandi', obyektId: id, obyekt: jBelgi(existing, id),
+      matn: 'Shartnoma tahrirlandi: ' + ozgarish.map(o => o.m).join(', '), ozgarish
+    });
+  }
 
   return { ok: true };
 }
@@ -518,6 +573,8 @@ async function eslatmaYubor(body, decoded) {
   const m = K.matnHolat(data, Date.now());
   const r = await K.yubor(data.customerChatId, m.matn);
   await ref.update({ tgJurnal: K.jurnalgaQosh(data.tgJurnal, K.jurnalYozuvi('qolda', r, { asl: m.tur, kim: decoded.email || decoded.uid || '' })) });
+  await J.yoz(decoded, { bolim: 'credit', amal: 'eslatma', obyektId: body.id, obyekt: jBelgi(data, body.id),
+    matn: 'Mijozga Telegram eslatma yuborildi' + (r.ok ? '' : ' (yetib bormadi: ' + r.xato + ')') });
   if (!r.ok) { const err = new Error('Telegram xabarni qabul qilmadi: ' + r.xato); err.statusCode = 502; throw err; }
   return { ok: true };
 }
@@ -527,7 +584,17 @@ async function tgUzish(body, decoded) {
     customerChatId: null, tgUlangan: null,
     tgJurnal: K.jurnalgaQosh(data.tgJurnal, K.jurnalYozuvi('uzildi', { ok: true }, { kim: decoded.email || decoded.uid || '' }))
   });
+  await J.yoz(decoded, { bolim: 'credit', amal: 'telegram', obyektId: body.id, obyekt: jBelgi(data, body.id), matn: "Mijoz Telegram'dan uzildi" });
   return { ok: true };
+}
+
+/* V242: SHARTNOMA PDF (admin) — "Muvaffaqiyatli" oynasidagi
+   "PDF yuklab olish" va "Shartnomani yuborish" tugmalari uchun. */
+async function shartnomaPdf(body, decoded) {
+  const { data, id } = await shartnomaOl(body, decoded);
+  const buf = await buildContractPdfBuffer(Object.assign({ contractId: id }, data));
+  /* havola — QR kod ichidagi imzolangan manzil (faqat shu shartnomaning PDF'i ochiladi) */
+  return { nom: 'Shartnoma-' + (data.contractId || id) + '.pdf', pdf: buf.toString('base64'), havola: qrHavola(data.contractId || id) };
 }
 
 /* V216: OY IZOHI — har oy to'loviga admin izohi (va'da sanasi bilan).
@@ -551,21 +618,25 @@ async function oyIzoh(body, decoded) {
     ? Object.assign({}, p, { izohlar: (Array.isArray(p.izohlar) ? p.izohlar : []).concat(yangi).slice(-IZOH_MAX) })
     : p);
   await ref.update({ payments: yangiP });
+  await J.yoz(decoded, { bolim: 'credit', amal: 'izoh', obyektId: body.id, obyekt: jBelgi(data, body.id),
+    matn: month + '-oyga izoh: ' + (matnI || '—') + (vada ? ' · va’da: ' + vada.split('-').reverse().join('.') : '') });
   return { ok: true, izoh: yangi };
 }
 async function oyIzohOchir(body, decoded) {
   const { ref, data } = await shartnomaOl(body, decoded);
   const month = Number(body.month);
   const izohId = String(body.izohId || '').slice(0, 40);
-  let topildi = false;
+  let topildi = false, ochgan = null;
   const yangiP = (data.payments || []).map(p => {
     if (p.month !== month || !Array.isArray(p.izohlar)) return p;
     const qoldi = p.izohlar.filter(z => z && z.id !== izohId);
-    if (qoldi.length !== p.izohlar.length) topildi = true;
+    if (qoldi.length !== p.izohlar.length) { topildi = true; ochgan = p.izohlar.find(z => z && z.id === izohId); }
     return Object.assign({}, p, { izohlar: qoldi });
   });
   if (!topildi) { const err = new Error('Izoh topilmadi'); err.statusCode = 404; throw err; }
   await ref.update({ payments: yangiP });
+  await J.yoz(decoded, { bolim: 'credit', amal: 'izoh_ochirildi', obyektId: body.id, obyekt: jBelgi(data, body.id),
+    matn: month + '-oy izohi o‘chirildi: ' + ((ochgan && ochgan.matn) || '—') + (ochgan && ochgan.kim ? ' (yozgan: ' + ochgan.kim + ')' : '') });
   return { ok: true };
 }
 
@@ -605,6 +676,14 @@ async function ichkiSaqla(body, decoded) {
     at: Date.now(), kim: decoded.email || decoded.uid || ''
   };
   await ref.update({ ichki });
+  const IN = { egasi: 'Kimning nomida', tarif: 'Tarif', izoh: 'Izoh' };
+  const ozgarish = Object.keys(IN).filter(k => (eski[k] || '') !== ichki[k]).map(k => ({ m: IN[k], e: eski[k] || '', y: ichki[k] }));
+  const opM = (o) => o ? (o.summa + ' · ' + o.kun + '-kun' + (o.oylar ? ' · ' + o.oylar + ' oy' : '')) : '';
+  if (opM(eski.opKredit) !== opM(ichki.opKredit)) ozgarish.push({ m: 'Operator krediti', e: opM(eski.opKredit), y: opM(ichki.opKredit) });
+  const esM = (o) => o ? (o.sana + (o.matn ? ' · ' + o.matn : '')) : '';
+  if (esM(eski.eslatma) !== esM(ichki.eslatma)) ozgarish.push({ m: 'Eslatma', e: esM(eski.eslatma), y: esM(ichki.eslatma) });
+  if (ozgarish.length) await J.yoz(decoded, { bolim: 'credit', amal: 'ichki', obyektId: body.id, obyekt: jBelgi(data, body.id),
+    matn: "Ichki ma'lumot o'zgardi: " + ozgarish.map(o => o.m).join(', '), ozgarish });
   return { ok: true, ichki };
 }
 
@@ -622,7 +701,16 @@ async function updateStatus(body, decoded) {
     throw err;
   }
 
+  const eskiH = doc.data().contractStatus || 'active';
   await ref.update({ contractStatus: statusKey });
+  const HN = { active: 'Faol', completed: 'Yakunlangan', cancelled: 'Bekor qilingan' };
+  if (eskiH !== statusKey) {
+    await J.yoz(decoded, {
+      bolim: 'credit', amal: 'holat', obyektId: id, obyekt: jBelgi(doc.data(), id),
+      matn: 'Shartnoma holati: ' + (HN[eskiH] || eskiH) + ' → ' + (HN[statusKey] || statusKey),
+      ozgarish: [{ m: 'Holat', e: HN[eskiH] || eskiH, y: HN[statusKey] || statusKey }]
+    });
+  }
   return { ok: true };
 }
 
@@ -695,6 +783,7 @@ exports.handler = async function (event) {
       case 'ichkiSaqla':     result = await ichkiSaqla(body, decoded); break;
       case 'oyIzoh':         result = await oyIzoh(body, decoded); break;
       case 'oyIzohOchir':    result = await oyIzohOchir(body, decoded); break;
+      case 'pdf':            result = await shartnomaPdf(body, decoded); break;
       case 'migrate':        result = await migrateContracts(decoded); break;
       default: {
         const err = new Error("Noma'lum amal");

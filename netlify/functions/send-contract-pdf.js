@@ -51,7 +51,7 @@ exports.handler = async function (event) {
     const pdfBuffer = await buildContractPdfBuffer(data);
     const form = new FormData();
     form.append('chat_id', String(data.customerChatId));
-    form.append('caption', `📄 Sizning shartnomangiz: ${idVal}\n\nRaqam: ${data.number || ''}\nOylik to'lov: ${(data.monthlyPayment || 0).toLocaleString('ru-RU')} so'm`);
+    form.append('caption', `📄 Sizning shartnomangiz: ${idVal}\n\nRaqam: ${data.number || ''}\nOylik to'lov: ${Number(data.monthlyPayment || 0).toLocaleString('ru-RU').replace(/[\u00a0,]/g, ' ')}${String(data.currency || '').toUpperCase() === 'USD' ? ' $' : " so'm"}`);
     form.append('document', new Blob([pdfBuffer], { type: 'application/pdf' }), `shartnoma-${idVal}.pdf`);
 
     const res = await fetch(`https://api.telegram.org/bot${token}/sendDocument`, { method: 'POST', body: form });

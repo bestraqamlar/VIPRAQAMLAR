@@ -25,6 +25,7 @@
 //   * App Check tekshiriladi (mavjud funksiyalardagi bilan bir xil).
 
 const admin = require('firebase-admin');
+const KR_LIB = require('./lib/kreditReyting');   /* V240 */
 const { sanaUz } = require('./lib/sana');
 const { kabinetToken } = require('./lib/kabinetToken');
 
@@ -228,7 +229,7 @@ exports.handler = async function (event) {
        qo'shilmaydi (yuqoridagi izohga qarang). */
     const oxB = buyurtmalar[0] || {};
     const oxS = shartnomalar[0] || {};
-    const ism = String(oxB.name || oxS.customerName || '').slice(0, 100);
+    const ism = require('./lib/ism').qisqaIsm(oxB.name || oxS.customerName).slice(0, 100);   /* V245: otasining ismisiz */
     const hudud = String(oxB.region || oxS.region || '').slice(0, 200);
 
     const yakunlangan = buyurtmalar.filter(o => o.status === 'Yakunlandi').length;
@@ -292,7 +293,22 @@ exports.handler = async function (event) {
       else kreditHolat = 'yashil';
     }
 
+    /* V240: TO'LOV INTIZOMI (ichki kredit reytingi) — mijozning o'zi ko'radi */
+    let reyting = null;
+    try {
+      if (shartnomalar.length) {
+        const rp = KR_LIB.profil(shartnomalar);
+        reyting = {
+          daraja: rp.daraja, darajaNom: rp.darajaNom, darajaIzoh: rp.darajaIzoh, ball: rp.ball,
+          kelganOylar: rp.kelganOylar, vaqtida: rp.vaqtida, maxDpd: rp.maxDpd, hozirgiDpd: rp.hozirgiDpd,
+          oraliqlar: rp.oraliqlar,
+          oylar: rp.oylar.slice(-60).map(o => ({ oy: o.oy, sana: sanaUz(o.muddat), oraliq: o.oraliq, dpd: o.dpd, holat: o.holat }))
+        };
+      }
+    } catch (e) { reyting = null; }
+
     const profil = {
+      reyting,
       kreditHolat,
       ism,
       hudud,
