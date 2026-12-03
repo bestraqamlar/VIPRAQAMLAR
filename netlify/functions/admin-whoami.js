@@ -34,7 +34,10 @@ exports.handler = async function (event) {
         // yuboramiz, front-end shu holatni "hammasiga ruxsat" deb o'qiydi.
         perms: decoded.perms || null,
         uid: decoded.uid,
-        email: decoded.email || null
+        email: decoded.email || null,
+        /* V260: 2FA holati */
+        tfaOn: decoded.tfaOn === true,
+        tfaOk: decoded.tfaOn !== true || Number(decoded.tfa) === Number(decoded.auth_time)
       })
     };
   } catch (err) {

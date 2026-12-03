@@ -152,6 +152,11 @@
 
 # XAVFSIZLIK: buyurtmasiz, soxta "band qilingan" raqamlarni har 10
 # daqiqada avtomatik bo'shatadi (batafsili izoh funksiya faylida).
+# V260 — "5 daqiqa qoidasi": qo'ng'iroq qilinmagan buyurtma/zakaz haqida
+# bosh adminga Telegram xabari (batafsili funksiya faylida).
+[functions."buyurtma-kechikish"]
+  schedule = "*/2 * * * *"
+
 [functions."release-stale-reservations"]
   schedule = "*/10 * * * *"
 

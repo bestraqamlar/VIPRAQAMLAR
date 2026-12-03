@@ -76,30 +76,37 @@ async function appCheckOk(event) {
   try { await admin.appCheck().verifyToken(token); return true; } catch (e) { return false; }
 }
 
-async function admingaXabar(d, id) {
+/* Telegram xabari mijozni KUTTIRMASLIGI kerak: ko'pi bilan 2.5 soniya */
+async function admingaXabar(d) {
   const token = process.env.TELEGRAM_BOT_TOKEN, chat = process.env.TELEGRAM_CHAT_ID;
   if (!token || !chat) return;
   const matn = '🚗 Yangi AVTO zakaz (sayt)\n\n' +
     '📱 Kerakli raqam: +998 •• ' + d.son + ' •• ••' + (d.hudud ? '  (avto hududi ' + d.hudud + ')' : '') + '\n' +
     '👤 ' + d.ism + '\n☎️ ' + formatTel(d.tel) + '\n📍 ' + d.viloyat +
     (d.izoh ? '\n📝 ' + d.izoh : '') + '\n\nAdmin panel → Zakaz';
+  const ac = new AbortController(); const tm = setTimeout(() => ac.abort(), 2500);
   try {
     await fetch('https://api.telegram.org/bot' + token + '/sendMessage', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ac.signal,
       body: JSON.stringify({ chat_id: chat, text: matn, disable_web_page_preview: true })
     });
   } catch (e) { console.error('AVTO-ZAKAZ: Telegram xabari ketmadi', e && e.message); }
+  finally { clearTimeout(tm); }
 }
 
+/* V259 — TEZLIK: avval 7 ta so'rov KETMA-KET bajarilardi (sekin
+   tarmoqda 10+ soniya). Endi:
+     * hujjat ID = sorovId — takrorni tekshirish uchun alohida qidiruv
+       kerak emas, `create()` o'zi "bor bo'lsa — yozmaydi";
+     * tekshiruvlar (IP chegarasi, telefon chegarasi) PARALLEL;
+     * hisoblagich va Telegram xabari ham parallel, Telegram 2.5 s dan
+       oshsa kutilmaydi. */
 exports.handler = async function (event) {
   if (event.httpMethod === 'OPTIONS') return { statusCode: 204, headers: H, body: '' };
   if (event.httpMethod !== 'POST') return javob(405, { ok: false, error: 'Faqat POST' });
   if (!db) return javob(503, { ok: false, error: "Hozir qabul qilib bo'lmadi. Birozdan keyin qayta urining." });
   if ((event.body || '').length > 4000) return javob(413, { ok: false, error: "Ma'lumot juda katta" });
   if (!(await appCheckOk(event))) return javob(401, { ok: false, error: "Ruxsat yo'q" });
-  if (!(await tezlikOk(db, event, 'avto_zakaz_ip', 10))) {
-    return javob(429, { ok: false, error: "Juda ko'p urinish. Birozdan so'ng qayta urinib ko'ring." });
-  }
 
   let b = {};
   try { b = JSON.parse(event.body || '{}'); } catch (e) { return javob(400, { ok: false, error: "Noto'g'ri so'rov" }); }
@@ -107,18 +114,19 @@ exports.handler = async function (event) {
   if (d.x) return javob(400, { ok: false, error: d.x });
 
   try {
-    if (d.sorovId) {
-      const bor = await db.collection('custom_orders').where('sorovId', '==', d.sorovId).limit(1).get();
-      if (!bor.empty) return javob(200, { ok: true, id: bor.docs[0].id, takror: true });
-    }
-    /* bitta telefondan kuniga ko'pi bilan 5 ta */
     const kun = new Date(Date.now() + 5 * 3600000).toISOString().slice(0, 10);
     const tRef = db.collection('avto_zakaz_tel').doc(d.tel);
-    const ts = await tRef.get();
-    const n = ts.exists && (ts.data() || {}).kun === kun ? Number(ts.data().soni) || 0 : 0;
+    const ref = d.sorovId ? db.collection('custom_orders').doc('avto_' + d.sorovId) : db.collection('custom_orders').doc();
+    const [ipOk, ts, bor] = await Promise.all([
+      tezlikOk(db, event, 'avto_zakaz_ip', 10),
+      tRef.get().catch(() => null),
+      d.sorovId ? ref.get().catch(() => null) : Promise.resolve(null)
+    ]);
+    if (bor && bor.exists) return javob(200, { ok: true, id: ref.id, takror: true });
+    if (!ipOk) return javob(429, { ok: false, error: "Juda ko'p urinish. Birozdan so'ng qayta urinib ko'ring." });
+    const n = ts && ts.exists && (ts.data() || {}).kun === kun ? Number(ts.data().soni) || 0 : 0;
     if (n >= TEL_KUN_MAX) return javob(429, { ok: false, error: "Bugun bu raqamdan yetarlicha zakaz qabul qilindi. Tezkor aloqa: +998 87 888 01 01" });
 
-    const ref = db.collection('custom_orders').doc();
     const yozuv = {
       pattern: d.son, avto: true, avtoHudud: d.hudud, izoh: d.izoh,
       operator: '', name: d.ism, region: d.viloyat, phone: formatTel(d.tel), phoneNormalized: d.tel,
@@ -126,9 +134,16 @@ exports.handler = async function (event) {
       createdAt: sanaVaqtUz(new Date()), createdAtSort: Date.now()
     };
     if (d.sorovId) yozuv.sorovId = d.sorovId;
-    await ref.set(yozuv);
-    try { await tRef.set({ kun, soni: n + 1, at: Date.now() }); } catch (e) {}
-    await admingaXabar(d, ref.id);
+    try { await ref.create(yozuv); }
+    catch (e) {
+      /* bir vaqtda ikki marta kelgan bo'lsa — birinchisi yozgan */
+      if (e && (e.code === 6 || /already exists/i.test(e.message || ''))) return javob(200, { ok: true, id: ref.id, takror: true });
+      throw e;
+    }
+    await Promise.allSettled([
+      tRef.set({ kun, soni: n + 1, at: Date.now() }),
+      admingaXabar(d)
+    ]);
     return javob(200, { ok: true, id: ref.id });
   } catch (err) {
     console.error('API-AVTO-ZAKAZ XATOSI:', err && err.message);

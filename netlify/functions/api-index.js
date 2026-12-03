@@ -443,7 +443,10 @@ exports.handler = async function (event) {
     'Content-Type': 'application/json; charset=utf-8',
     // CDN 60 soniya keshlaydi; undan keyin ham ESKI nusxa darhol
     // beriladi va yangisi FONDA olinadi — mijoz hech qachon kutmaydi.
-    'Cache-Control': 'public, max-age=0, s-maxage=60, stale-while-revalidate=86400',
+    /* V261: CDN keshi 30 s, eskisi ko'pi bilan yana 60 s beriladi
+       (avval 1 kun edi — sotilgan raqam kam tashrifli paytda uzoq
+       qolib ketardi). Tezlik o'zgarmaydi: funksiya tayyor indeksni beradi. */
+    'Cache-Control': 'public, max-age=0, s-maxage=30, stale-while-revalidate=60',
     'Access-Control-Allow-Origin': '*'
   };
 

@@ -27,10 +27,9 @@ exports.handler = async function (event) {
   if (event.httpMethod !== 'POST') return { statusCode: 405, body: 'Method Not Allowed' };
 
   try {
-    const authHeader = event.headers.authorization || event.headers.Authorization || '';
-    const idToken = authHeader.replace(/^Bearer\s+/i, '');
-    if (!idToken) throw new Error("Token yo'q");
-    await admin.auth().verifyIdToken(idToken);
+    /* V260 XAVFSIZLIK: ilgari bu yerda istalgan Firebase hisobining tokeni
+       o'tardi (admin bo'lishi shart emas edi) — endi faqat ADMIN (+2FA). */
+    await require('./lib/adminAuth').requireAdmin(event);
   } catch (err) {
     return { statusCode: 401, body: JSON.stringify({ ok: false, error: "Ruxsat yo'q. Iltimos, qaytadan tizimga kiring." }) };
   }

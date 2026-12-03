@@ -124,6 +124,20 @@ async function requireAdmin(event, opts) {
     throw err;
   }
 
+  /* V260 — IKKI BOSQICHLI KIRISH (2FA).
+     2FA yoqilgan hisobda (`tfaOn` claim) har bir YANGI kirish (Firebase
+     `auth_time`) Authenticator kodi bilan tasdiqlanishi shart: server
+     kod to'g'ri bo'lsa `tfa = auth_time` claim'ini yozadi. Parol
+     o'g'irlansa ham — o'g'ri yangi kirish qiladi, uning `auth_time` i
+     boshqacha bo'ladi va kodsiz HECH NARSA qila olmaydi.
+     (Firestore qoidalari ham xuddi shu shartni tekshiradi.) */
+  if (decoded.tfaOn === true && Number(decoded.tfa) !== Number(decoded.auth_time) && !(opts && opts.tfaShartEmas)) {
+    const err = new Error('Ikki bosqichli kirish: Authenticator kodini kiriting');
+    err.statusCode = 401;
+    err.tfaKerak = true;
+    throw err;
+  }
+
   const isSuper = decoded.superAdmin === true;
 
   // Sub-admin profili "to'xtatilgan" (active:false) bo'lsa — token hali

@@ -393,6 +393,24 @@ const db = firebase.firestore();
       .set({ at: now }, { merge:true }).catch(()=>{});
   };
 
+  /* V261: sotilgan/o'chirilgan/yashirilgan raqam — mijoz saytidan DARHOL
+     olib tashlansin (sayt `sayt_holat/ochirilgan` ni jonli kuzatadi,
+     sahifa yangilanmasa ham). 'b' — band, null — ro'yxatdan chiqarish. */
+  const saytHolat = (id, amal, v)=>{
+    let t;
+    if(amal === 'delete') t = 'o';
+    else if(v && typeof v === 'object'){
+      if(v.hidden === true || v.sold === true) t = 'o';
+      else if(v.reserved === true) t = 'b';
+      else if(v.reserved === false || v.hidden === false || v.sold === false) t = null;
+    }
+    if(t === undefined || !id) return;
+    const now = Date.now();
+    const yoz = (t === null) ? firebase.firestore.FieldValue.delete() : { t, at: now };
+    asl('sayt_holat').doc('ochirilgan').set({ m: { [id]: yoz }, at: now }, { merge: true })
+      .catch(e => console.warn('sayt_holat yozilmadi (firestore.rules joylanganmi?):', e && e.message));
+  };
+
   const asl = db.collection.bind(db);
   db.collection = function(name){
     const c = asl(name);
@@ -406,7 +424,7 @@ const db = firebase.firestore();
       const ref = aslDoc(...d);
       for(const m of ['set','update','delete']){
         const f = ref[m].bind(ref);
-        ref[m] = (...a) => f(...a).then(r => { belgila(); return r; });
+        ref[m] = (...a) => f(...a).then(r => { belgila(); saytHolat(ref.id, m, a[0]); return r; });
       }
       return ref;
     };
@@ -512,7 +530,130 @@ function relativeTimeUz(ts){
   return sanaUz(ts);
 }
 
+/* ==================================================================
+   V260 — ASOSIY KO'RSATKICHLAR (KPI) va ADMINLAR NATIJASI
+   ------------------------------------------------------------------
+   Faqat bazadagi REAL ma'lumotdan:
+     * Bugungi sotuv — bugun "Yakunlandi" bo'lgan buyurtmalar (soni, summasi)
+     * Konversiya — oxirgi 30 kunda tushgan buyurtmalarning necha foizi sotildi
+     * Javob vaqti — buyurtma tushgandan birinchi bog'lanishgacha (o'rtacha)
+     * Qarzdorlik — kredit shartnomalari bo'yicha muddati o'tgan summa
+     * 30 kundan beri sotilmagan raqamlar
+   "Javob vaqti" va adminlar natijasi V260 dan keyingi buyurtmalardan
+   boshlab to'planadi (oldingilarida kim bog'langani yozilmagan).
+   ================================================================== */
+const KUN_MS = 86400000;
+function kpiPul(uzs, usd){
+  const q = [];
+  if(uzs) q.push(qzMoney(Math.round(uzs)) + " so'm");
+  if(usd) q.push(qzMoney(Math.round(usd)) + ' $');
+  return q.length ? q.join(' + ') : '0';
+}
+function kpiNarx(o){ return { v: Number(o.price) || 0, usd: String(o.currency || '').toUpperCase() === 'USD' }; }
+function dashKpiChiz(){
+  const box = document.getElementById('dashKpi'); if(!box) return;
+  const hozir = Date.now(), bugun = new Date(); bugun.setHours(0, 0, 0, 0);
+  const B = bugun.getTime(), o30 = hozir - 30 * KUN_MS;
+  const ord = currentOrdersCache || [];
+  /* bugungi sotuv */
+  let sUzs = 0, sUsd = 0, sN = 0;
+  ord.forEach(o => {
+    if(o.status !== 'Yakunlandi') return;
+    const t = Number(o.yakunlanganAt || o.statusAt) || 0;
+    if(t < B) return;
+    sN++; const n = kpiNarx(o); if(n.usd) sUsd += n.v; else sUzs += n.v;
+  });
+  /* konversiya (30 kun) */
+  const oy = ord.filter(o => Number(o.createdAtSort) >= o30);
+  const sotildi = oy.filter(o => o.status === 'Yakunlandi').length;
+  const bekor = oy.filter(o => o.status === 'Bekor qilindi').length;
+  const jarayon = oy.length - sotildi - bekor;
+  const konv = oy.length ? Math.round(sotildi * 100 / oy.length) : 0;
+  /* javob vaqti */
+  const javob = ord.filter(o => o.firstContactAt && Number(o.createdAtSort) >= o30).map(o => o.firstContactAt - o.createdAtSort).filter(x => x >= 0);
+  const ort = javob.length ? javob.reduce((a, b) => a + b, 0) / javob.length : 0;
+  const kechJ = javob.filter(x => x > KUT_CHEGARA).length;
+  const kutyapti = ord.filter(o => kutKutyaptimi(o) && hozir - o.createdAtSort < KUN_MS);
+  const kutKech = kutyapti.filter(o => hozir - o.createdAtSort >= KUT_CHEGARA).length;
+  /* qarzdorlik */
+  let qUzs = 0, qUsd = 0, qN = 0, jUzs = 0, jUsd = 0;
+  try{
+    (currentCreditContracts || []).forEach(d => {
+      const a = qzAnalyze(d); if(a.state === 'done' || a.cancelled) return;
+      const usd = String(d.currency || '').toUpperCase() === 'USD';
+      if(usd) jUsd += a.debt; else jUzs += a.debt;
+      if(a.overdueSum > 0){ qN++; if(usd) qUsd += a.overdueSum; else qUzs += a.overdueSum; }
+    });
+  }catch(e){}
+  /* eski raqamlar */
+  const eski = (currentNumbersCache || []).filter(n => !n.reserved && !n.sold && Number(n.addedAt) && hozir - Number(n.addedAt) >= 30 * KUN_MS);
+
+  box.innerHTML = `
+    <div class="kpi k-sotuv"><span class="kpi-l">💰 Bugungi sotuv</span><b class="kpi-n">${sN} ta</b><i class="kpi-s">${kpiPul(sUzs, sUsd)}</i></div>
+    <div class="kpi k-konv"><span class="kpi-l">📈 Konversiya · 30 kun</span><b class="kpi-n">${konv}%</b>
+      <i class="kpi-s">${oy.length} buyurtmadan ${sotildi} sotildi · ${jarayon} jarayonda · ${bekor} bekor</i>
+      <span class="kpi-bar"><span style="width:${konv}%"></span></span></div>
+    <div class="kpi k-javob${kutKech ? ' xavf' : ''}"><span class="kpi-l">⏱ O'rtacha javob</span><b class="kpi-n">${javob.length ? kutDavom(ort) : '—'}</b>
+      <i class="kpi-s">${javob.length ? (kechJ ? kechJ + ' tasida 5 daqiqadan kech' : 'hammasi 5 daqiqa ichida ✓') : 'yangi buyurtmalardan hisoblanadi'}${kutyapti.length ? ' · hozir <u>' + kutyapti.length + ' ta kutyapti</u>' : ''}</i></div>
+    <div class="kpi k-qarz${qN ? ' xavf' : ''}"><span class="kpi-l">⚠ Muddati o'tgan qarz</span><b class="kpi-n">${kpiPul(qUzs, qUsd)}</b>
+      <i class="kpi-s">${qN} ta shartnoma · jami qoldiq ${kpiPul(jUzs, jUsd)}</i></div>
+    <div class="kpi k-eski" data-kpieski><span class="kpi-l">🕰 30+ kun sotilmagan</span><b class="kpi-n">${eski.length} ta</b>
+      <i class="kpi-s">${(currentNumbersCache || []).length ? 'bazadagi ' + currentNumbersCache.length + ' tadan' : 'raqamlar yuklanmoqda…'}</i></div>`;
+
+  /* 30 kundan beri sotilmaganlar — eng eskisi yuqorida */
+  const el = document.getElementById('dashEskiRaqam');
+  if(el){
+    const top = eski.slice().sort((a, b) => Number(a.addedAt) - Number(b.addedAt)).slice(0, 7);
+    const sn = document.getElementById('dashEskiSoni'); if(sn) sn.textContent = eski.length ? eski.length + ' ta' : '';
+    el.innerHTML = top.length ? top.map(n => `<div class="dash-order-row">
+        <div class="dash-order-client-wrap"><span class="dash-order-num">${escapeHtml(n.number || '')}</span>
+        <span class="dash-order-client">${escapeHtml(n.operator || '')}${n.price ? ' · ' + qzMoney(n.price) + (String(n.currency || '').toUpperCase() === 'USD' ? ' $' : " so'm") : ''}</span></div>
+        <span class="dash-order-right"><span class="kpi-kun">${Math.floor((hozir - Number(n.addedAt)) / KUN_MS)} kun</span></span></div>`).join('')
+      : '<div class="wt-empty">' + ((currentNumbersCache || []).length ? 'Hammasi yangi — 30 kundan eski raqam yo‘q ✓' : 'Yuklanmoqda...') + '</div>';
+  }
+  adminNatijaChiz(ord, o30);
+}
+function adminNatijaChiz(ord, o30){
+  const card = document.getElementById('dashAdminCard'), el = document.getElementById('dashAdminNatija');
+  if(!card || !el) return;
+  /* bosh admin hammani ko'radi, oddiy admin — faqat o'zini */
+  const meni = window.CURRENT_ADMIN_UID || '';
+  const X = {};
+  const ol = (uid, ism) => (X[uid] = X[uid] || { uid, ism: ism || '', qongiroq: 0, javobJami: 0, kech: 0, sotuv: 0, uzs: 0, usd: 0 });
+  ord.forEach(o => {
+    if(o.firstContactBy && Number(o.createdAtSort) >= o30){
+      const a = ol(o.firstContactBy, o.firstContactName); a.qongiroq++;
+      const ms = o.firstContactAt - o.createdAtSort; a.javobJami += Math.max(0, ms); if(ms > KUT_CHEGARA) a.kech++;
+      if(!a.ism && o.firstContactName) a.ism = o.firstContactName;
+    }
+    if(o.status === 'Yakunlandi' && o.yakunlaganUid && Number(o.yakunlanganAt) >= o30){
+      const a = ol(o.yakunlaganUid, o.yakunlaganIsm); a.sotuv++;
+      const n = kpiNarx(o); if(n.usd) a.usd += n.v; else a.uzs += n.v;
+      if(!a.ism && o.yakunlaganIsm) a.ism = o.yakunlaganIsm;
+    }
+  });
+  let qator = Object.values(X);
+  if(!window.CURRENT_ADMIN_IS_SUPER) qator = qator.filter(a => a.uid === meni);
+  qator.sort((a, b) => (b.sotuv - a.sotuv) || (b.qongiroq - a.qongiroq));
+  card.hidden = false;
+  el.innerHTML = qator.length ? `<div class="kpa-jadval">
+      <div class="kpa-q kpa-h"><span>Admin</span><span>Sotuv</span><span>Summa</span><span>Bog'landi</span><span>O'rt. javob</span><span>5 daq+ kech</span></div>
+      ${qator.map((a, i) => {
+        const ort = a.qongiroq ? a.javobJami / a.qongiroq : 0, kechF = a.qongiroq ? Math.round(a.kech * 100 / a.qongiroq) : 0;
+        return `<div class="kpa-q${a.uid === meni ? ' men' : ''}">
+          <span class="kpa-ism"><i>${i + 1}</i>${escapeHtml(a.ism || 'Admin')}${a.uid === meni ? ' <small>(siz)</small>' : ''}</span>
+          <span data-l="Sotuv"><b>${a.sotuv}</b></span>
+          <span data-l="Summa">${kpiPul(a.uzs, a.usd)}</span>
+          <span data-l="Bog'landi">${a.qongiroq}</span>
+          <span data-l="O'rt. javob" class="${ort > KUT_CHEGARA ? 'kpa-yomon' : 'kpa-yaxshi'}">${a.qongiroq ? kutDavom(ort) : '—'}</span>
+          <span data-l="5 daq+ kech" class="${kechF > 20 ? 'kpa-yomon' : ''}">${a.qongiroq ? kechF + '%' : '—'}</span></div>`;
+      }).join('')}</div>`
+    : '<div class="wt-empty">Hali ma’lumot yo‘q — buyurtma holatini o‘zgartirganingizda kim, qachon bog‘langani yozila boshlaydi.</div>';
+}
+document.addEventListener('vip:numbers-cache', () => { try{ dashKpiChiz(); }catch(e){} });
+
 async function refreshDashboardPane(){
+  try{ dashKpiChiz(); }catch(e){ console.error('KPI:', e); }
   const statsEl = document.getElementById('dashStatsRow');
   const ordersEl = document.getElementById('dashRecentOrders');
   const tasksEl = document.getElementById('dashTasksMini');
@@ -1109,6 +1250,7 @@ async function loadCustomOrders(){
             <span class="zk-order-pattern">${o.avto ? '🚗 •• ' + escapeHtml(o.pattern) + ' •• ••' : '••••' + escapeHtml(o.pattern)}</span>
             <span class="zk-order-summary-name">${escapeHtml(o.name)}</span>
             <span class="zk-order-badge ${badgeClass}">${escapeHtml(o.status || 'Yangi')}</span>
+            ${kutTaymer(o)}
             <span class="zk-order-arrow">▾</span>
           </div>
           <div class="zk-order-body">
@@ -1185,7 +1327,10 @@ async function loadCustomOrders(){
           badge.className = 'zk-order-badge ' + (ZAKAZ_STATUS_CLASS[sel.value] || 'opt-yangi');
           badge.textContent = sel.value;
         }
-        await db.collection('custom_orders').doc(sel.dataset.id).update({ status: sel.value });
+        const zkEski = orders.find(o => o.id === sel.dataset.id);
+        const zkPatch = Object.assign({ status: sel.value, statusAt: Date.now() }, kutPatch(zkEski, sel.value));
+        await db.collection('custom_orders').doc(sel.dataset.id).update(zkPatch);
+        if(zkEski) Object.assign(zkEski, zkPatch);
         vibrate(60);
         renderZkStats(orders.map(o => o.id === sel.dataset.id ? { ...o, status: sel.value } : o));
         try{
@@ -3129,6 +3274,8 @@ async function panelniOch(sozlama){
   // ism va ruxsatlarni birinchi o'rnatamiz — Seanslar yozuvi to'g'ri ism
   // bilan yozilsin, applyAccessControl() shu yerda ishlaydi
   await checkAdminClaimStatus();
+  /* V260: 2FA yoqilgan bo'lsa — kod kiritilmaguncha panel OCHILMAYDI */
+  await tfaDarvoza();
   if(authGate) authGate.style.display = 'none';
   dashboard.style.display = 'block';
   /* Seans jurnaliga FAQAT haqiqiy kirish yoziladi. Sahifani yangilash
@@ -3643,6 +3790,7 @@ async function checkAdminClaimStatus(){
       return;
     }
     window.CURRENT_ADMIN_NAME = (firebase.auth().currentUser && firebase.auth().currentUser.displayName) || data.email || '';
+    window.__WHOAMI = data;   /* V260: 2FA holati (tfaOn / tfaOk) */
     ruxsat = data;
   }catch(e){
     console.error('Admin huquqi tekshirilmadi:', e);
@@ -5937,21 +6085,39 @@ function krXulosa(d){
   return '<em class="yg-p kr-p kr-' + p.daraja + '">' + (p.daraja === 'N' ? 'Yangi' : p.daraja + ' · ' + p.darajaNom) + (p.ball == null ? '' : ' · ' + p.ball) + '</em>' +
     (p.hozirgiDpd ? '<em class="yg-p sariq">' + p.hozirgiDpd + ' kun</em>' : '');
 }
+/* V261: PDF endi brauzer xotirasidan (blob) emas, serverning 3 daqiqalik
+   imzolangan HAVOLASIdan olinadi — ba'zi kompyuterlarda blob yuklash
+   "Failed / ERR_FAILED" bo'lib, fayl ochilmasdi. Yangi oynada ochiladi
+   (ko'rish, chop etish, saqlash); oyna to'silgan bo'lsa — yuklab olinadi. */
+async function pdfHavolaOch(fn, amal, id, yuklash){
+  /* oynani DARHOL (bosish ichida) ochamiz — aks holda brauzer to'sadi */
+  let w = null;
+  if(!yuklash){
+    try{
+      w = window.open('', '_blank');
+      if(w) w.document.write('<!doctype html><meta charset="utf-8"><title>PDF</title><body style="margin:0;display:grid;place-items:center;min-height:100vh;background:#0B1224;color:#C9D4E6;font:600 15px system-ui,sans-serif">⏳ PDF tayyorlanmoqda…</body>');
+    }catch(e){ w = null; }
+  }
+  try{
+    const tok = await firebase.auth().currentUser.getIdToken();
+    const res = await fetch('/.netlify/functions/' + fn, { method:'POST', headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + tok }, body: JSON.stringify({ action: amal, id }) });
+    const j = await res.json().catch(() => ({}));
+    if(!res.ok || !j.ok || !j.url) throw new Error(j.error || ('HTTP ' + res.status));
+    if(w && !w.closed){ w.location.replace(j.url); return 'ochildi'; }
+    const a = document.createElement('a'); a.href = j.url + '&y=1'; a.download = j.nom || 'hujjat.pdf'; a.rel = 'noopener';
+    document.body.appendChild(a); a.click(); setTimeout(() => a.remove(), 1000);
+    return 'yuklandi';
+  }catch(err){
+    try{ if(w) w.close(); }catch(e){}
+    throw err;
+  }
+}
 async function krPdf(btn){
   const id = btn.dataset.krpdf, eski = btn.textContent;
   btn.disabled = true; btn.textContent = '⏳ Tayyorlanmoqda…';
   try{
-    const tok = await firebase.auth().currentUser.getIdToken();
-    const res = await fetch('/.netlify/functions/admin-kredit-tarixi', { method:'POST', headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + tok }, body: JSON.stringify({ action:'pdf', id }) });
-    const j = await res.json().catch(() => ({}));
-    if(!res.ok || !j.ok) throw new Error(j.error || ('HTTP ' + res.status));
-    const bin = atob(j.pdf), arr = new Uint8Array(bin.length);
-    for(let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
-    const url = URL.createObjectURL(new Blob([arr], { type:'application/pdf' }));
-    const a = document.createElement('a'); a.href = url; a.download = j.nom || 'kredit-tarixi.pdf';
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
-    if(typeof kbToast === 'function') kbToast('📄 Ma’lumotnoma yuklab olindi');
+    const r = await pdfHavolaOch('admin-kredit-tarixi', 'pdfHavola', id, false);
+    if(typeof kbToast === 'function') kbToast(r === 'ochildi' ? '📄 Ma’lumotnoma yangi oynada ochildi' : '📄 Ma’lumotnoma yuklab olindi');
   }catch(err){ alert(xatoOdamcha(err.message)); }
   btn.disabled = false; btn.textContent = eski;
 }
@@ -12077,6 +12243,7 @@ document.addEventListener('focusout', (e)=>{
 });
 
 function applyOrdersUpdate(orders){
+  try{ setTimeout(dashKpiChiz, 0); }catch(e){}
   updateBellBadge();
   updateOverview();
   updateStatusCounts(orders);
@@ -12188,6 +12355,76 @@ function updateStatusCounts(orders){
   document.getElementById('cntBekor').textContent = counts['Bekor qilindi'];
 }
 
+/* ==================================================================
+   V260 — "5 DAQIQA QOIDASI": QO'NG'IROQ TAYMERI
+   ------------------------------------------------------------------
+   "Yangi" buyurtma/zakazda taymer yuradi: 0–3 daq yashil, 3–5 sariq,
+   5 dan keyin QIZIL (miltillaydi). Holat birinchi marta "Yangi" dan
+   o'zgarganda kim va qachon bog'langani yoziladi (firstContactAt/By) —
+   shundan "Adminlar natijasi" va "o'rtacha javob vaqti" hisoblanadi.
+   5 daqiqadan oshsa server bosh adminga Telegram yuboradi
+   (netlify/functions/buyurtma-kechikish.js).
+   ================================================================== */
+const KUT_CHEGARA = 5 * 60000;
+function kutKutyaptimi(o){ return o && (o.status || 'Yangi') === 'Yangi' && !o.firstContactAt && Number(o.createdAtSort) > 0; }
+function kutTaymer(o){
+  if(!kutKutyaptimi(o)) return '';
+  return '<span class="kt-taymer" data-kt0="' + Number(o.createdAtSort) + '"></span>';
+}
+function kutDavom(ms){
+  const s = Math.max(0, Math.floor(ms / 1000));
+  if(s >= 3600) return Math.floor(s / 3600) + ' soat ' + Math.floor((s % 3600) / 60) + ' daq';
+  return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+}
+function kutJavobQatori(o){
+  if(!o || !o.firstContactAt || !o.createdAtSort) return '';
+  const ms = o.firstContactAt - o.createdAtSort, kech = ms > KUT_CHEGARA;
+  return '<div class="oc-row"><b>Javob vaqti:</b> <span class="kt-javob' + (kech ? ' kech' : '') + '">' + kutDavom(ms) + '</span>' +
+    (o.firstContactName ? ' · ' + escapeHtml(o.firstContactName) : '') + '</div>';
+}
+function kutPatch(eski, yangiHolat){
+  const p = {};
+  const uid = window.CURRENT_ADMIN_UID || ((firebase.auth().currentUser || {}).uid) || '';
+  const ism = (window.CURRENT_ADMIN_NAME || ((firebase.auth().currentUser || {}).email) || '').slice(0, 80);
+  if(eski && !eski.firstContactAt && (eski.status || 'Yangi') === 'Yangi' && yangiHolat !== 'Yangi'){
+    p.firstContactAt = Date.now(); p.firstContactBy = uid; p.firstContactName = ism;
+  }
+  if(yangiHolat === 'Yakunlandi'){ p.yakunlaganUid = uid; p.yakunlaganIsm = ism; p.yakunlanganAt = Date.now(); }
+  return p;
+}
+function kutYangila(){
+  const hozir = Date.now();
+  let kech = 0;
+  document.querySelectorAll('.kt-taymer[data-kt0]').forEach(el => {
+    const ms = hozir - Number(el.dataset.kt0);
+    const cls = ms >= KUT_CHEGARA ? 'kt-qizil' : (ms >= 3 * 60000 ? 'kt-sariq' : 'kt-yashil');
+    if(!el.classList.contains(cls)){ el.classList.remove('kt-qizil', 'kt-sariq', 'kt-yashil'); el.classList.add(cls); }
+    const m = (ms >= KUT_CHEGARA ? '⚠ ' : '⏱ ') + kutDavom(ms);
+    if(el.textContent !== m) el.textContent = m;
+  });
+  /* yuqoridagi ogohlantirish: buyurtmalar keshidan (bo'lim yopiq bo'lsa ham) */
+  try{ kech = (currentOrdersCache || []).filter(o => kutKutyaptimi(o) && hozir - o.createdAtSort >= KUT_CHEGARA && hozir - o.createdAtSort < 86400000).length; }catch(e){}
+  const bn = document.getElementById('ktBanner');
+  if(bn){
+    bn.hidden = !kech;
+    if(kech){ const t = '⚠ ' + kech + ' ta buyurtmaga 5 daqiqadan beri qo‘ng‘iroq qilinmadi'; if(bn.firstChild.textContent !== t) bn.firstChild.textContent = t; }
+  }
+}
+setInterval(() => { if(!document.hidden) kutYangila(); }, 1000);
+document.addEventListener('click', (e) => {
+  const b = e.target.closest && e.target.closest('[data-ktbog]');
+  if(b){
+    e.stopPropagation();
+    const card = b.closest('.order-card'); const sel = card && card.querySelector('.order-status');
+    if(sel){ sel.value = "Bog'lanildi"; sel.dispatchEvent(new Event('change')); }
+    return;
+  }
+  if(e.target.closest && e.target.closest('#ktBanner')){
+    const t = document.querySelector('.tab[data-tab="orders"]'); if(t) t.click();
+    setTimeout(() => { const y = document.querySelector('#orderFilterTabs .of-tab[data-status="Yangi"]'); if(y) y.click(); }, 60);
+  }
+});
+
 function renderAdminOrders(orders){
   updateStatusCounts(orders);
 
@@ -12212,9 +12449,9 @@ function renderAdminOrders(orders){
         <span class="oc-pay-chip ${o.paymentType === 'installment' ? 'oc-pay-installment' : 'oc-pay-cash'}">
           ${o.paymentType === 'installment' ? `💳 ${escapeHtml(o.installmentMonths || '')} oy` : '💵 Naqd'}
         </span>
-        <span class="oc-price-cell">${o.price ? formatPrice(o.price) + (o.currency === 'USD' ? ' $' : '') : ''}</span>
+        <span class="oc-price-cell">${o.price ? (o.currency === 'USD' ? qzMoney(o.price) + ' $' : formatPrice(o.price)) : ''}</span>
         <span class="oc-status-badge ${statusClass(o.status)}">${escapeHtml(o.status || 'Yangi')}</span>
-        <span class="oc-time-cell">${relativeTimeUz(o.createdAtSort)}</span>
+        <span class="oc-time-cell">${kutTaymer(o) || relativeTimeUz(o.createdAtSort)}</span>
         <span class="an-summary-arrow">▾</span>
       </div>
       <div class="an-body" style="display:none;">
@@ -12225,7 +12462,7 @@ function renderAdminOrders(orders){
           <div class="oc-row"><b>Ism:</b> ${escapeHtml(o.name)}</div>
           <div class="oc-row"><b>Viloyat:</b> ${escapeHtml(o.region)}</div>
           <div class="oc-row"><b>Telefon:</b> ${escapeHtml(o.phone)}</div>
-          <div class="oc-row"><b>Narxi:</b> ${o.price ? formatPrice(o.price) + (o.currency === 'USD' ? ' $' : " so'm") : "Noma'lum"}</div>
+          <div class="oc-row"><b>Narxi:</b> ${o.price ? (o.currency === 'USD' ? qzMoney(o.price) + ' $' : formatPrice(o.price)) : "Noma'lum"}</div>
           ${o.paymentType === 'installment'
             ? `<div class="oc-row" style="color:var(--amber);"><b>💳 To'lov:</b> Bo'lib to'lash — ${escapeHtml(o.installmentMonths)} oyga, oyiga ${formatPrice(o.monthlyPayment || 0)}dan</div>`
             : ''}
@@ -12239,6 +12476,8 @@ function renderAdminOrders(orders){
             ? `<div class="oc-row"><a class="oc-map-link" href="${buildYandexGoLink(o.location.lat, o.location.lng)}" target="_blank" rel="noopener">🗺️ Xaritaga o'tish (Yandex Go)</a></div>`
             : ''}
           <div class="oc-row"><b>Qayerdan:</b> ${escapeHtml(o.source || 'Sayt')}</div>
+          ${kutJavobQatori(o)}
+          ${(o.status || 'Yangi') === 'Yangi' ? `<div class="kt-tez"><a class="kt-qil" href="tel:${escapeHtml(String(o.phone || '').replace(/[^\d+]/g, ''))}">📞 Qo'ng'iroq qilish</a><button type="button" class="kt-boglandi" data-ktbog>✅ Bog'lanildi</button></div>` : ''}
           <select class="order-status">
             ${ORDER_STATUSES.map(s => `<option value="${s}" ${o.status===s?'selected':''}>${s}</option>`).join('')}
           </select>
@@ -12247,6 +12486,7 @@ function renderAdminOrders(orders){
     </div>
   `).join('');
 
+  kutYangila();
   adminOrdersList.querySelectorAll('.an-summary').forEach(summary=>{
     summary.addEventListener('click', ()=>{
       const wrap = summary.closest('.admin-row-collapsed');
@@ -12271,6 +12511,7 @@ function renderAdminOrders(orders){
       vibrate(80);
 
       const cached = currentOrdersCache.find(o => o.id === id);
+      const eskiNusxa = cached ? Object.assign({}, cached) : null;
       if(cached) cached.status = newStatus;
       updateStatusCounts(currentOrdersCache);
 
@@ -12278,7 +12519,7 @@ function renderAdminOrders(orders){
         /* V122: holat o'zgargan VAQT ham yoziladi — mijoz kabinetida
            "qachon" ko'rsatiladi va qaysi bosqichda qancha turgani
            bilinadi. */
-        await db.collection('orders').doc(id).update({ status: newStatus, statusAt: Date.now() });
+        await db.collection('orders').doc(id).update(Object.assign({ status: newStatus, statusAt: Date.now() }, kutPatch(eskiNusxa, newStatus)));
 
         const numberId = cached ? cached.numberId : null;
         if(numberId){
@@ -16370,14 +16611,11 @@ function stHolat(){
 }
 async function stFayl(){ return ST.fayl || (ST.vaada ? ST.vaada.catch(() => stPdfTayyorla()) : stPdfTayyorla()); }
 async function stYukla(btn){
+  /* V261: oddiy havola orqali (blob emas) — qarang: pdfHavolaOch */
   try{
-    const f = await stFayl();
-    const url = URL.createObjectURL(f);
-    const a = document.createElement('a'); a.href = url; a.download = f.name;
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    await pdfHavolaOch('admin-credit', 'pdfHavola', ST.d.contractId, true);
     if(typeof kbToast === 'function') kbToast('📄 Shartnoma yuklab olindi');
-  }catch(e){ alert(ST.xato || e.message); }
+  }catch(e){ alert((typeof xatoOdamcha === 'function' ? xatoOdamcha(e.message) : e.message)); }
 }
 async function stUlash(){
   let f;
@@ -16505,3 +16743,205 @@ document.addEventListener('change', (e) => {
   }
 });
 crTuzHolat();
+
+
+/* ==================================================================
+   V260 — IKKI BOSQICHLI KIRISH (2FA) — panel qismi
+   ------------------------------------------------------------------
+   * Kirishda: 2FA yoqilgan admin Authenticator kodini kiritmaguncha
+     panel ochilmaydi (server ham, Firestore qoidalari ham baribir
+     hech narsa bermaydi — bu yer faqat qulay oyna).
+   * Yon menyudagi 🔐 tugma va bosh sahifadagi taklif — yoqish/o'chirish.
+   * Bosh admin: kimda yoqilganini ko'radi va telefonini yo'qotgan
+     adminning 2FA sini tiklay oladi.
+   ================================================================== */
+async function tfaSo(amal, qosh){
+  const tok = await firebase.auth().currentUser.getIdToken();
+  const r = await fetch('/.netlify/functions/admin-2fa', { method:'POST',
+    headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + tok },
+    body: JSON.stringify(Object.assign({ action: amal }, qosh || {})) });
+  const j = await r.json().catch(() => ({}));
+  if(!r.ok || !j.ok) throw new Error(j.error || ('HTTP ' + r.status));
+  return j;
+}
+function tfaOyna(){
+  let ov = document.getElementById('tfaOv');
+  if(!ov){
+    ov = document.createElement('div'); ov.id = 'tfaOv'; ov.className = 'tfa-ov';
+    ov.innerHTML = '<div class="tfa-pn" role="dialog" aria-modal="true"><button type="button" class="tfa-x" data-tfax aria-label="Yopish">✕</button><div class="tfa-ich"></div></div>';
+    document.body.appendChild(ov);
+    ov.addEventListener('click', (e) => { if(e.target.closest('[data-tfax]')) tfaYop(); });
+  }
+  return ov;
+}
+function tfaYop(){ const ov = document.getElementById('tfaOv'); if(ov){ ov.classList.remove('on'); } }
+function tfaKodInput(id){
+  return '<input id="' + id + '" class="tfa-kod" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••" aria-label="6 xonali kod">';
+}
+function tfaKodUlash(id, bajar){
+  const el = document.getElementById(id); if(!el) return;
+  el.addEventListener('input', () => { el.value = el.value.replace(/\D/g, '').slice(0, 6); if(el.value.length === 6) bajar(); });
+  el.addEventListener('keydown', (e) => { if(e.key === 'Enter') bajar(); });
+  setTimeout(() => { try{ el.focus(); }catch(e){} }, 80);
+}
+const TFA_IC = '<span class="tfa-ic"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg></span>';
+
+/* Kirishdagi darvoza */
+function tfaDarvoza(){
+  const w = window.__WHOAMI || {};
+  if(!(w.tfaOn && !w.tfaOk)) return Promise.resolve();
+  return new Promise((tayyor) => {
+    const ov = tfaOyna(); ov.classList.add('on', 'darvoza');
+    ov.querySelector('.tfa-ich').innerHTML = TFA_IC +
+      '<h3>Ikki bosqichli kirish</h3><p>Telefoningizdagi <b>Authenticator</b> ilovasini oching va 6 xonali kodni kiriting.</p>' +
+      tfaKodInput('tfaDKod') + '<div class="tfa-xato" id="tfaDXato"></div>' +
+      '<button type="button" class="tfa-btn" id="tfaDOk">Tasdiqlash</button>' +
+      '<button type="button" class="tfa-link" id="tfaDChiq">Boshqa hisob bilan kirish</button>' +
+      '<p class="tfa-kichik">Telefonni yo‘qotdingizmi? Bosh admin 2FA ni tiklab beradi.</p>';
+    let band = false;
+    const bajar = async () => {
+      if(band) return;
+      const kod = (document.getElementById('tfaDKod').value || '').trim();
+      const xe = document.getElementById('tfaDXato');
+      if(kod.length !== 6){ xe.textContent = '6 ta raqam kiriting'; return; }
+      band = true; const b = document.getElementById('tfaDOk'); b.disabled = true; b.textContent = 'Tekshirilmoqda…'; xe.textContent = '';
+      try{
+        await tfaSo('tasdiq', { kod });
+        await firebase.auth().currentUser.getIdToken(true);   /* yangi claim (tfa) tokenga tushsin */
+        ov.classList.remove('on', 'darvoza');
+        window.__WHOAMI = Object.assign({}, w, { tfaOk: true });
+        tayyor();
+      }catch(err){
+        xe.textContent = err.message; document.getElementById('tfaDKod').value = ''; document.getElementById('tfaDKod').focus();
+        b.disabled = false; b.textContent = 'Tasdiqlash';
+      }finally{ band = false; }
+    };
+    tfaKodUlash('tfaDKod', bajar);
+    document.getElementById('tfaDOk').addEventListener('click', bajar);
+    document.getElementById('tfaDChiq').addEventListener('click', async () => {
+      try{ await firebase.auth().signOut(); }catch(e){}
+      location.reload();
+    });
+  });
+}
+
+/* Sozlash oynasi */
+async function tfaSozlash(){
+  const ov = tfaOyna(); ov.classList.remove('darvoza'); ov.classList.add('on');
+  const ich = ov.querySelector('.tfa-ich');
+  ich.innerHTML = TFA_IC + '<h3>Ikki bosqichli kirish</h3><p class="tfa-kichik">Yuklanmoqda…</p>';
+  let h;
+  try{ h = await tfaSo('holat'); }catch(err){ ich.innerHTML = TFA_IC + '<h3>Xato</h3><p>' + escapeHtml(err.message) + '</p>'; return; }
+  if(h.yoqilgan){
+    ich.innerHTML = TFA_IC + '<h3>2FA yoqilgan <span class="tfa-ok">✓</span></h3>' +
+      '<p>Har kirishda parol + telefoningizdagi Authenticator kodi so‘raladi. Parolingiz o‘g‘irlansa ham hisobingizga kirib bo‘lmaydi.</p>' +
+      '<details class="tfa-och"><summary>2FA ni o‘chirish</summary><p class="tfa-kichik">Tavsiya etilmaydi. O‘chirish uchun hozirgi kodni kiriting:</p>' +
+      tfaKodInput('tfaOKod') + '<div class="tfa-xato" id="tfaOXato"></div><button type="button" class="tfa-btn qizil" id="tfaOBtn">O‘chirish</button></details>' +
+      '<div id="tfaSuper"></div>';
+    const och = async () => {
+      const kod = document.getElementById('tfaOKod').value;
+      try{ await tfaSo('ochirish', { kod }); await firebase.auth().currentUser.getIdToken(true); kbToast && kbToast('2FA o‘chirildi'); tfaSozlash(); }
+      catch(err){ document.getElementById('tfaOXato').textContent = err.message; }
+    };
+    document.getElementById('tfaOBtn').addEventListener('click', och);
+  }else{
+    ich.innerHTML = TFA_IC + '<h3>Hisobingizni himoyalang</h3>' +
+      '<p>Ikki bosqichli kirish yoqilsa, panelga kirish uchun parol bilan birga telefoningizdagi <b>Authenticator</b> ilovasidagi kod ham so‘raladi.</p>' +
+      '<ol class="tfa-qadam"><li>Telefonga <b>Google Authenticator</b> yoki <b>Microsoft Authenticator</b> o‘rnating (bepul).</li><li>«Boshlash» ni bosing va chiqqan QR kodni ilovada skanerlang.</li><li>Ilovadagi 6 xonali kodni kiriting.</li></ol>' +
+      '<button type="button" class="tfa-btn" id="tfaBosh">Boshlash</button><div id="tfaSuper"></div>';
+    document.getElementById('tfaBosh').addEventListener('click', async (e) => {
+      const b = e.currentTarget; b.disabled = true; b.textContent = 'Tayyorlanmoqda…';
+      try{
+        const j = await tfaSo('boshla');
+        ich.innerHTML = TFA_IC + '<h3>QR kodni skanerlang</h3>' +
+          (j.qr ? '<img class="tfa-qr" alt="QR kod" src="' + j.qr + '">' : '') +
+          '<p class="tfa-kichik">Skanerlab bo‘lmasa, kalitni qo‘lda kiriting:</p><code class="tfa-sir">' + escapeHtml(j.sir) + '</code>' +
+          '<p>Ilovada paydo bo‘lgan <b>6 xonali kodni</b> kiriting:</p>' + tfaKodInput('tfaYKod') +
+          '<div class="tfa-xato" id="tfaYXato"></div><button type="button" class="tfa-btn" id="tfaYBtn">Yoqish</button>';
+        const yoq = async () => {
+          const kod = document.getElementById('tfaYKod').value;
+          const yb = document.getElementById('tfaYBtn'); yb.disabled = true;
+          try{
+            await tfaSo('yoqish', { kod }); await firebase.auth().currentUser.getIdToken(true);
+            window.__WHOAMI = Object.assign({}, window.__WHOAMI || {}, { tfaOn: true, tfaOk: true });
+            ich.innerHTML = TFA_IC + '<h3>Tayyor! 2FA yoqildi ✓</h3><p>Endi har kirishda Authenticator kodi so‘raladi. Ilovani telefoningizdan o‘chirmang.</p><button type="button" class="tfa-btn" data-tfax>Yopish</button>';
+            tfaTaklifYangila();
+          }catch(err){ document.getElementById('tfaYXato').textContent = err.message; yb.disabled = false; }
+        };
+        tfaKodUlash('tfaYKod', yoq);
+        document.getElementById('tfaYBtn').addEventListener('click', yoq);
+      }catch(err){ b.disabled = false; b.textContent = 'Boshlash'; alert(err.message); }
+    });
+  }
+  /* bosh admin: kimda yoqilgan + tiklash */
+  if(window.CURRENT_ADMIN_IS_SUPER){
+    try{
+      const r = await tfaSo('royxat');
+      const box = document.getElementById('tfaSuper');
+      if(box) box.innerHTML = '<div class="tfa-sup"><b>Adminlarda 2FA</b>' + (r.yoqilganlar.length ? r.yoqilganlar.map(a =>
+        '<div class="tfa-sq"><span>' + escapeHtml(a.email || a.uid) + '</span>' + (a.uid === window.CURRENT_ADMIN_UID ? '<i>siz</i>' : '<button type="button" data-tfatik="' + escapeHtml(a.uid) + '">Tiklash</button>') + '</div>').join('')
+        : '<p class="tfa-kichik">Hali hech kimda yoqilmagan.</p>') + '</div>';
+    }catch(e){}
+  }
+}
+document.addEventListener('click', async (e) => {
+  const t = e.target.closest && e.target.closest('[data-tfatik]');
+  if(t){
+    if(!confirm('Bu adminning 2FA si o‘chiriladi va u tizimdan chiqariladi. U keyin qayta yoqishi kerak. Davom etamizmi?')) return;
+    try{ await tfaSo('tiklash', { uid: t.dataset.tfatik }); t.closest('.tfa-sq').remove(); }catch(err){ alert(err.message); }
+    return;
+  }
+  if(e.target.closest && e.target.closest('[data-tfaoch]')){ tfaSozlash(); return; }
+  if(e.target.closest && e.target.closest('[data-tfakeyin]')){ try{ sessionStorage.setItem('tfa_taklif_yop', '1'); }catch(_){} tfaTaklifYangila(); }
+});
+/* Bosh sahifadagi taklif va yon menyudagi 🔐 tugma */
+function tfaTaklifYangila(){
+  const w = window.__WHOAMI || {};
+  const dash = document.getElementById('paneDashboard');
+  let kar = document.getElementById('tfaTaklif');
+  let yop = false; try{ yop = sessionStorage.getItem('tfa_taklif_yop') === '1'; }catch(e){}
+  if(dash && !w.tfaOn && !yop){
+    if(!kar){
+      kar = document.createElement('div'); kar.id = 'tfaTaklif'; kar.className = 'tfa-taklif';
+      kar.innerHTML = TFA_IC + '<div><b>Hisobingizni himoyalang</b><i>Ikki bosqichli kirishni yoqing — parol o‘g‘irlansa ham hech kim kira olmaydi.</i></div>' +
+        '<button type="button" data-tfaoch>Yoqish</button><button type="button" class="tfa-keyin" data-tfakeyin aria-label="Keyinroq">✕</button>';
+      dash.insertBefore(kar, dash.firstChild);
+    }
+  }else if(kar) kar.remove();
+  const row = document.querySelector('.sidebar .sb-user');
+  if(row && !row.querySelector('.sbu-tfa')){
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'sbu-tfa'; b.setAttribute('data-tfaoch', '');
+    b.title = 'Ikki bosqichli kirish (2FA)'; b.innerHTML = '🔐';
+    const out = row.querySelector('.sbu-out'); row.insertBefore(b, out || null);
+  }
+  const sb = document.querySelector('.sidebar .sbu-tfa'); if(sb) sb.classList.toggle('yoq', !!w.tfaOn);
+}
+setTimeout(function tfaKut(){ if(window.__WHOAMI) tfaTaklifYangila(); else setTimeout(tfaKut, 800); }, 800);
+
+
+/* V260 — Ishonch sahifasi (yuridik ma'lumot) — site_settings/general.ishonch */
+(function ishonchForma(){
+  const f = document.getElementById('ishonchForma'); if(!f) return;
+  const M = { kompaniya:'ishKompaniya', stir:'ishStir', guvohnoma:'ishGuvohnoma', bank:'ishBank', manzil:'ishManzil', kafolat:'ishKafolat' };
+  let yuklandi = false;
+  async function yukla(){
+    if(yuklandi) return;
+    try{
+      const d = await db.collection('site_settings').doc('general').get();
+      const v = (d.exists && d.data().ishonch) || {};
+      Object.keys(M).forEach(k => { const el = document.getElementById(M[k]); if(el) el.value = v[k] || ''; });
+      yuklandi = true;
+    }catch(e){}
+  }
+  const kut = () => { if(typeof db !== 'undefined' && db && firebase.auth().currentUser) yukla(); else setTimeout(kut, 1500); };
+  setTimeout(kut, 1500);
+  document.getElementById('ishSaqlaBtn').addEventListener('click', async () => {
+    const msg = document.getElementById('ishMsg');
+    const v = {};
+    Object.keys(M).forEach(k => { v[k] = String(document.getElementById(M[k]).value || '').replace(/[<>]/g, '').trim(); });
+    try{
+      await db.collection('site_settings').doc('general').set({ ishonch: v }, { merge: true });
+      msg.textContent = '✓ Saqlandi — saytda "Kafolatlar" sahifasida ko‘rinadi'; msg.style.color = '';
+    }catch(err){ msg.textContent = 'Xato: ' + err.message; msg.style.color = 'var(--red, #F04438)'; }
+  });
+})();

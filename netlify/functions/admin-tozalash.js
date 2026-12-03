@@ -85,6 +85,9 @@ exports.handler = async function (event) {
   if (decoded.superAdmin !== true) {
     return javob(403, { ok: false, error: 'Bu amal faqat bosh admin uchun' });
   }
+  if (decoded.tfaOn === true && Number(decoded.tfa) !== Number(decoded.auth_time)) {   /* V260 2FA */
+    return javob(401, { ok: false, error: 'Avval Authenticator kodini kiriting' });
+  }
 
   let kirish = {};
   try { kirish = JSON.parse(event.body || '{}'); } catch (e) {}

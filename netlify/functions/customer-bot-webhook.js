@@ -1386,6 +1386,7 @@ exports.handler = async function (event) {
           reserved: true,
           reservedAt: admin.firestore.FieldValue.serverTimestamp()
         }));
+        await require('./lib/saytHolat').belgila(db, admin, { [session.numberId]: 'b' });   /* V261 */
       }
 
       await notifyAdmin(orderRef.id, {

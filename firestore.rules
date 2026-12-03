@@ -18,7 +18,17 @@ service cloud.firestore {
     // netlify/functions/admin-grant-role.js yoki admin-manage-admins.js
     // orqali beriladigan maxsus belgi `admin: true`) bo'yicha tekshiradi:
     function isAdmin(){
-      return request.auth != null && request.auth.token.admin == true;
+      return request.auth != null && request.auth.token.admin == true && tfaOk();
+    }
+
+    // V260 — IKKI BOSQICHLI KIRISH (2FA). 2FA yoqilgan admin har bir
+    // yangi kirishni Authenticator kodi bilan tasdiqlamaguncha
+    // (server `tfa` claim'iga shu kirishning `auth_time` ini yozadi)
+    // hech narsani o'qiy ham, o'zgartira ham olmaydi.
+    // 2FA yoqilmagan adminlarga hech narsa o'zgarmaydi.
+    function tfaOk(){
+      return request.auth.token.get('tfaOn', false) != true
+        || request.auth.token.get('tfa', 0) == request.auth.token.auth_time;
     }
 
     // BOSH ADMIN (superAdmin) — bu huquq FAQAT qo'lda, maxfiy kalit
@@ -752,6 +762,13 @@ service cloud.firestore {
     // Yagona istisno: admin panel raqam narxini tahrirlaganda "indeks
     // eskirdi" belgisini qo'yadi. Faqat shu bitta hujjat, faqat admin,
     // va faqat bitta `at` maydoni.
+    // V261 — SOTILGAN/O'CHIRILGAN RAQAMLAR (saytdan darhol olib tashlash).
+    // Sayt jonli o'qiydi; faqat raqam id'lari va vaqt — maxfiy narsa yo'q.
+    match /sayt_holat/{doc} {
+      allow read: if true;
+      allow write: if hasPerm('numbers') || hasPerm('orders');
+    }
+
     match /search_index/dirty {
       allow read: if false;
       allow write: if isAdmin()

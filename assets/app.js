@@ -200,6 +200,9 @@ const RU = {
   'Aksiya': 'Акция',
   'Avto raqamga mos': 'Под номер авто',
   'Avtomobil raqamingizga moslab raqam oling': 'Подберите номер под номер вашего авто',
+  /* V260 */
+  'Kafolatlar': 'Гарантии',
+  'Nega bizga ishonish mumkin': 'Почему нам можно доверять',
   /* V252 */
   'Raqam bilan': 'По номеру',
   'Telegram kod': 'Код Telegram',
@@ -326,6 +329,7 @@ let LANG = 'uz';
 function t(s){ if(LANG !== 'ru') return s; return RU[s] || s; }
 function applyLang(birinchi){
   document.documentElement.lang = LANG;
+  try{ setTimeout(() => { if(typeof ishonchChiz === 'function') ishonchChiz(); }, 0); }catch(e){}   /* V260 */
   try{ if(typeof updateFavBadge === 'function' && typeof FAVORITES !== 'undefined') setTimeout(updateFavBadge, 0); }catch(e){}   /* V254 */
   /* V137 — TUZATILGAN XATO (mijoz aytgan: "yozuvlar o'zgaryabdi").
      ------------------------------------------------------------
@@ -1423,8 +1427,8 @@ function haptic(kind){
 applyTheme(themeNow());
 
 /* ---------- Marshrut ---------- */
-const ROUTES = { '':'home', '/':'home', '/kirish':'orders', '/katalog':'catalog', '/aksiya':'aksiya', '/avto':'avto', '/sevimlilar':'fav', '/buyurtmalarim':'orders', '/shartnoma':'contract', '/profil':'more', '/yana':'more' };
-const ROUTE_HASH = { home:'#/', catalog:'#/katalog', aksiya:'#/aksiya', avto:'#/avto', fav:'#/sevimlilar', orders:'#/buyurtmalarim', contract:'#/shartnoma', more:'#/profil' };
+const ROUTES = { '':'home', '/':'home', '/ishonch':'ishonch', '/kirish':'orders', '/katalog':'catalog', '/aksiya':'aksiya', '/avto':'avto', '/sevimlilar':'fav', '/buyurtmalarim':'orders', '/shartnoma':'contract', '/profil':'more', '/yana':'more' };
+const ROUTE_HASH = { ishonch:'#/ishonch', home:'#/', catalog:'#/katalog', aksiya:'#/aksiya', avto:'#/avto', fav:'#/sevimlilar', orders:'#/buyurtmalarim', contract:'#/shartnoma', more:'#/profil' };
 let currentRoute = 'home';
 const go = (r) => { location.hash = ROUTE_HASH[r] || '#/'; };
 /* ==================================================================
@@ -1484,6 +1488,7 @@ function ekranIshiniBajar(){
   if(r === 'aksiya'){ akShown = PAGE_SIZE; renderAksiya(); }
   if(r === 'avto') avtoOch();
   if(r === 'home') pickHome();
+  if(r === 'ishonch') renderIshonch();
 }
 function ekranIshiniRejalashtir(r){
   ekranNavbat = r;
@@ -1502,8 +1507,9 @@ function renderRoute(keepScroll){
   if(!keepScroll) window.scrollTo(0,0);
   $$('.screen').forEach(s => s.classList.toggle('on', s.dataset.route === r));
   /* V254: Avto — o'z menyu tugmasi; Sevimlilar — Profil ichida */
-  const navKey = (r === 'orders' || r === 'contract' || r === 'fav') ? 'more' : r;
-  $$('#nav a, .dh-nav a').forEach(a => a.classList.toggle('on', a.dataset.nav === navKey));
+  const navKey = (r === 'orders' || r === 'contract' || r === 'fav' || r === 'ishonch') ? 'more' : r;
+  $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.nav === navKey));
+  $$('.dh-nav a').forEach(a => a.classList.toggle('on', a.dataset.nav === (r === 'ishonch' ? 'ishonch' : navKey)));
   /* Og'ir ish — ekranga chiqqandan keyin (yuqoridagi izohga qarang) */
   ekranIshiniRejalashtir(r);
 }
@@ -1512,6 +1518,101 @@ document.addEventListener('click', (e)=>{
   const g = e.target.closest('[data-go]');
   if(g){ e.preventDefault(); go(g.dataset.go); }
 });
+
+/* ==================================================================
+   V260 — ISHONCH SAHIFASI va KAFOLAT BLOKI
+   ------------------------------------------------------------------
+   Sahifa (#/ishonch): kafolatlar, "qanday ishlaymiz", video sharhlar,
+   yuridik ma'lumotlar. Kafolatlar — FAQAT haqiqatda bor qoidalardan
+   (shartnoma, nomga o'tkazish, yetkazish, bo'lib to'lash — "Savol-javob"
+   dagi bilan bir xil). Yuridik ma'lumot (kompaniya nomi, STIR,
+   guvohnoma) va qo'shimcha kafolat — admin → Sozlamalar → "Ishonch
+   sahifasi" dan; to'ldirilmagan qator KO'RSATILMAYDI (o'ylab topilgan
+   ma'lumot chiqmaydi).
+   Kichik blok — bosh sahifada va raqam oynasida, "Batafsil" bilan.
+   ================================================================== */
+const ISH_IC = {
+  shartnoma:'<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h4"/>',
+  nom:'<rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="9" cy="11" r="2.2"/><path d="M6 16c.6-1.4 1.7-2 3-2s2.4.6 3 2M14.5 10h4M14.5 13.5h3"/>',
+  yetkaz:'<path d="M3 16V7h10v9"/><path d="M13 10h4l3 3.2V16"/><circle cx="7" cy="18" r="1.9"/><circle cx="17" cy="18" r="1.9"/>',
+  bolib:'<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 10h18M7 15h3"/>',
+  himoya:'<path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
+  ofis:'<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0C18.5 15.4 12 21 12 21z"/><circle cx="12" cy="10" r="2.4"/>'
+};
+const ishSvg = (k, o) => `<svg viewBox="0 0 24 24" width="${o || 22}" height="${o || 22}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ISH_IC[k]}</svg>`;
+function ishM(uz, ru){ return LANG === 'ru' ? ru : uz; }
+function ishKafolatlar(){
+  return [
+    { k:'shartnoma', b:ishM('Rasmiy shartnoma', 'Официальный договор'), i:ishM('Har bir sotuv yozma shartnoma bilan. Nusxasi kabinetingizda PDF ko‘rinishida turadi.', 'Каждая продажа — по письменному договору. Копия в PDF в вашем кабинете.') },
+    { k:'nom', b:ishM('Raqam nomingizga o‘tadi', 'Номер оформляется на вас'), i:ishM('To‘lov to‘liq yakunlangach 5 ish kuni ichida operator ofisida nomingizga rasmiylashtiriladi.', 'После полной оплаты — в течение 5 рабочих дней в офисе оператора.') },
+    { k:'yetkaz', b:ishM('Bepul yetkazib berish', 'Бесплатная доставка'), i:ishM('O‘zbekiston bo‘ylab. Kuryer bilan birga shartnoma va SIM-karta keladi.', 'По всему Узбекистану. Курьер привезёт договор и SIM-карту.') },
+    { k:'bolib', b:ishM('Bo‘lib to‘lash', 'Рассрочка'), i:ishM('Pasport va JSHSHIR yetarli. Muddat va oylik to‘lov shartnomada aniq yoziladi.', 'Нужны паспорт и ПИНФЛ. Срок и платёж — точно в договоре.') },
+    { k:'himoya', b:ishM('Ma’lumotlaringiz himoyalangan', 'Ваши данные защищены'), i:ishM('Pasport ma’lumoti faqat shartnoma tuzish uchun ishlatiladi. Batafsil — maxfiylik siyosatida.', 'Паспортные данные используются только для договора. Подробнее — в политике конфиденциальности.') },
+    { k:'ofis', b:ishM('Ochiq ofis', 'Открытый офис'), i:ishM('Ofisimizga kelib, raqamni va hujjatlarni o‘z ko‘zingiz bilan ko‘rishingiz mumkin.', 'Приходите в офис — посмотрите номер и документы лично.') }
+  ];
+}
+/* Kichik blok: bosh sahifa va raqam oynasi */
+function ishonchBlok(joy){
+  const k = ishKafolatlar().slice(0, 3);
+  return `<a class="ish-blok${joy === 'dt' ? ' ish-dt' : ''}" href="#/ishonch" data-ishyop>
+    <div class="ish-b-sar">${ishSvg('himoya', 18)}<b>${ishM('Kafolatlangan xarid', 'Гарантированная покупка')}</b><span>${ishM('Batafsil', 'Подробнее')} →</span></div>
+    <div class="ish-b-q">${k.map(x => `<span>${ishSvg(x.k, 16)}${esc(x.b)}</span>`).join('')}</div>
+  </a>`;
+}
+document.addEventListener('click', (e) => {
+  if(e.target.closest && e.target.closest('.ish-dt[data-ishyop]')){ try{ closeSheet('shDetail'); }catch(_){} }
+});
+function ishonchChiz(){
+  const h = $('#homeIshonch'); if(h) h.innerHTML = ishonchBlok('home');
+  if(currentRoute === 'ishonch') renderIshonch();
+}
+function renderIshonch(){
+  const box = $('#ishTana'); if(!box) return;
+  const S = (SETTINGS && SETTINGS.ishonch) || {};
+  const manzil = S.manzil || SETTINGS.officeAddress || 'Toshkent shahar, Chilonzor tumani, 8-mavze, 13B';
+  const yur = [
+    [ishM('Kompaniya', 'Компания'), S.kompaniya],
+    [ishM('STIR (INN)', 'ИНН'), S.stir],
+    [ishM('Guvohnoma / litsenziya', 'Свидетельство / лицензия'), S.guvohnoma],
+    [ishM('Bank rekvizitlari', 'Банковские реквизиты'), S.bank],
+    [ishM('Manzil', 'Адрес'), manzil],
+    [ishM('Ish vaqti', 'Время работы'), SETTINGS.workingHours],
+    [ishM('Telefon', 'Телефон'), '+998 87 888 01 01']
+  ].filter(r => r[1] && String(r[1]).trim());
+  const qadam = [
+    [ishM('Raqamni tanlaysiz', 'Выбираете номер'), ishM('Katalogda yoki qidiruvda — operator, narx, chiroyli ketma-ketlik bo‘yicha.', 'В каталоге или поиске — по оператору, цене, красивой комбинации.')],
+    [ishM('Buyurtma berasiz', 'Оформляете заказ'), ishM('Ism, telefon va manzil — 1 daqiqa. Raqam siz uchun band qilinadi.', 'Имя, телефон, адрес — 1 минута. Номер бронируется за вами.')],
+    [ishM('Menejer bog‘lanadi', 'Менеджер связывается'), ishM('Shartlarni aniqlaymiz: naqd yoki bo‘lib to‘lash, tarif, yetkazish vaqti.', 'Уточняем условия: наличные или рассрочка, тариф, время доставки.')],
+    [ishM('Shartnoma va yetkazish', 'Договор и доставка'), ishM('Kuryer shartnoma va SIM-kartani olib keladi yoki ofisga kelasiz.', 'Курьер привезёт договор и SIM-карту, или приходите в офис.')],
+    [ishM('Nomingizga rasmiylashtirish', 'Оформление на вас'), ishM('To‘lov yakunlangach raqam operatorda sizning nomingizga o‘tadi.', 'После оплаты номер переоформляется на вас у оператора.')]
+  ];
+  box.innerHTML = `
+    <div class="ish-hero">
+      <span class="ish-hero-ic">${ishSvg('himoya', 30)}</span>
+      <h2>${ishM('Nega bizga ishonish mumkin', 'Почему нам доверяют')}</h2>
+      <p>${ishM('Raqam — uzoq yillik narsa. Shuning uchun har bir qadam rasmiy, ochiq va hujjat bilan.', 'Номер — это надолго. Поэтому каждый шаг — официально, открыто и с документами.')}</p>
+      ${NUMBERS.length ? `<div class="ish-hero-s"><span><b class="sg">${NUMBERS.length.toLocaleString('ru-RU').replace(/,/g, ' ')}</b>${ishM('raqam sotuvda', 'номеров в продаже')}</span>${TESTIMONIALS.length ? `<span><b class="sg">${TESTIMONIALS.length}</b>${ishM('video sharh', 'видеоотзывов')}</span>` : ''}<span><b class="sg">6</b>${ishM('operator', 'операторов')}</span></div>` : ''}
+    </div>
+    <h3 class="ish-sar">${ishM('Kafolatlarimiz', 'Наши гарантии')}</h3>
+    <div class="ish-kaf">${ishKafolatlar().map((x, i) => `<div class="ish-k" style="--i:${i}"><span class="ish-k-ic">${ishSvg(x.k)}</span><b>${esc(x.b)}</b><i>${esc(x.i)}</i></div>`).join('')}</div>
+    ${S.kafolat ? `<div class="ish-qosh">${ishSvg('himoya', 18)}<span>${esc(S.kafolat)}</span></div>` : ''}
+    <h3 class="ish-sar">${ishM('Qanday ishlaymiz', 'Как мы работаем')}</h3>
+    <ol class="ish-qadam">${qadam.map((q, i) => `<li><span class="ish-n sg">${i + 1}</span><div><b>${esc(q[0])}</b><i>${esc(q[1])}</i></div></li>`).join('')}</ol>
+    <div id="ishVideoWrap" hidden><h3 class="ish-sar">${ishM('Mijozlarimiz fikri', 'Отзывы клиентов')}</h3><div id="ishVideo"></div></div>
+    <h3 class="ish-sar">${ishM('Yuridik ma’lumotlar', 'Юридическая информация')}</h3>
+    <div class="ish-yur">${yur.map(r => `<div><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join('')}
+      <a class="ish-maxf" href="/maxfiylik.html" target="_blank" rel="noopener">${ishM('Maxfiylik siyosati', 'Политика конфиденциальности')} →</a></div>
+    <div class="ish-cta">
+      <a class="btn" href="#/katalog">${ishM('Raqam tanlash', 'Выбрать номер')}</a>
+      <a class="btn ghost" href="tel:+998878880101">${ishM('Qo‘ng‘iroq qilish', 'Позвонить')}</a>
+    </div>`;
+  /* video sharhlar — bosh sahifadagi bilan bir xil kartochkalar */
+  const vw = $('#ishVideoWrap'), v = $('#ishVideo'), hv = $('#homeTest');
+  if(vw && v && hv && TEST_YUKLANDI && hv.querySelector('.vcard')){
+    v.innerHTML = hv.innerHTML; v.className = hv.className; vw.hidden = false;
+    try{ fikrlarKuzatuvi(v); }catch(e){}
+  }
+}
 
 /* ---------- Sevimlilar ---------- */
 function loadFavorites(){ try{ FAVORITES = JSON.parse(localStorage.getItem('vip_favorites')||'[]')||[]; }catch(e){ FAVORITES=[]; } loadFavItems(); updateFavBadge(); }
@@ -1771,7 +1872,9 @@ function indeksniOch(pack){
 }
 
 async function raqamlarniYukla(){
-  await firebaseniKut();   /* V145: Firebase kechiktirib yuklanadi — tayyor bo'lsa darhol qaytadi */
+  /* V259: indeks yo'li Firebase'ni KUTMAYDI — raqamlar kutubxona
+     (≈800 KB) yuklanib bo'lishini kutmasdan chiqadi. Firebase faqat
+     zaxira yo'lda kerak (pastda). */
   /* 1-yo'l (asosiy): ixcham indeks — tez va arzon */
   try{
     /* So'rov <head> da, sahifa yuklanishi bilanoq boshlangan — shu
@@ -1808,6 +1911,7 @@ async function raqamlarniYukla(){
      kvotasi shunda bir necha soatda tugaydi va sayt butunlay
      to'xtaydi. Chegara qo'yilgandan keyin eng yomon holatda ham
      bitta tashrif 1500 o'qishdan oshmaydi. */
+  await firebaseniKut();
   const snap = await withClientTimeout(db.collection('numbers').limit(1500).get(), kutishVaqti(10000));
   NUMBERS = snap.docs.map(d => ({ id:d.id, ...d.data() })).filter(n => !n.hidden);
   numbersLoaded = true;
@@ -1996,6 +2100,78 @@ async function tashrifHisobi(){
   /* Fon oynadan qaytganda darhol bitta signal — sanoq kechikmasin */
   document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) beat(); });
 }
+/* ==================================================================
+   V261 — SOTILGAN RAQAM SAYTDAN DARHOL YO'QOLADI
+   ------------------------------------------------------------------
+   1) `sayt_holat/ochirilgan` JONLI kuzatiladi (bitta kichik hujjat):
+      admin raqamni o'chirsa / sotsa / yashirsa — u sahifa yangilanmasa
+      ham shu zahoti katalogdan, bosh sahifadan, qidiruvdan olib
+      tashlanadi; band qilingani "band" bo'ladi. Ochiq turgan raqam
+      oynasi ham yopiladi.
+   2) Katalog indeksi sahifa ochiq turganda har 90 soniyada (va
+      sahifaga qaytilganda) jimgina yangilanadi.
+   3) Server ham himoya qiladi: bazada yo'q (sotilgan) raqamga buyurtma
+      endi YOZILMAYDI (netlify/functions/api-buyurtma.js).
+   ================================================================== */
+let OCHIRILGAN = {};
+function ochirilganniQolla(){
+  const m = OCHIRILGAN; if(!m || !NUMBERS || !NUMBERS.length) return false;
+  let ozgardi = false;
+  const yangi = [];
+  for(const n of NUMBERS){
+    const x = m[n.id];
+    if(x && x.t === 'o'){ ozgardi = true; continue; }
+    if(x && x.t === 'b' && !n.reserved){ n.reserved = true; ozgardi = true; }
+    yangi.push(n);
+  }
+  if(yangi.length !== NUMBERS.length) NUMBERS = yangi;
+  return ozgardi;
+}
+function raqamOchirilganmi(id){ const x = OCHIRILGAN[id]; return !!(x && x.t === 'o'); }
+let OCH_TM = 0;
+async function ochirilganKuzatuvi(){
+  await firebaseniKut();
+  if(!db) return;
+  try{
+    db.collection('sayt_holat').doc('ochirilgan').onSnapshot(snap => {
+      const m = (snap && snap.exists && (snap.data() || {}).m) || {};
+      OCHIRILGAN = m;
+      /* ochiq turgan raqam oynasi — sotilgan bo'lsa yopiladi */
+      try{
+        if(CURRENT && raqamOchirilganmi(CURRENT.id)){
+          const ochiq = document.getElementById('shDetail');
+          if(ochiq && ochiq.classList.contains('on')){
+            closeSheet('shDetail');
+            toast(LANG === 'ru' ? 'Этот номер только что продан' : 'Bu raqam hozirgina sotildi', 'bad');
+          }
+        }
+      }catch(e){}
+      clearTimeout(OCH_TM);
+      OCH_TM = setTimeout(() => { if(ochirilganniQolla()) renderAll(); }, 120);
+    }, () => {});
+  }catch(e){}
+}
+/* Indeksni sahifa ochiq turganda yangilab turish */
+let IDX_OXIRGI = Date.now();
+async function indeksniYangila(){
+  if(document.hidden || !numbersLoaded) return;
+  if(Date.now() - IDX_OXIRGI < 60000) return;
+  IDX_OXIRGI = Date.now();
+  try{
+    const r = await withClientTimeout(fetch(FN + 'api-index').then(x => x.json()), 12000);
+    if(!(r && r.ok && typeof r.rows === 'string')) return;
+    const eski = NUMBERS.map(n => n.id + ':' + n.price + ':' + (n.reserved ? 1 : 0)).join(',');
+    const yangi = indeksniOch(r);
+    const imzo = yangi.map(n => n.id + ':' + n.price + ':' + (n.reserved ? 1 : 0)).join(',');
+    try{ localStorage.setItem('raqamuz_pack', JSON.stringify({ ops:r.ops, rows:r.rows, at:Date.now() })); }catch(e){}
+    if(imzo === eski) return;
+    NUMBERS = yangi; KATALOG_JAMI = Number(r.total) || NUMBERS.length;
+    renderAll();
+  }catch(e){}
+}
+setInterval(indeksniYangila, 90000);
+document.addEventListener('visibilitychange', () => { if(!document.hidden) indeksniYangila(); });
+
 let __nnFirst = true;
 async function yangiRaqamKuzatuvi(){
   await firebaseniKut();   /* V145: Firebase kechiktirib yuklanadi — tayyor bo'lsa darhol qaytadi */
@@ -2276,6 +2452,7 @@ const IC_BOX = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stro
    BOSH SAHIFA
    ================================================================== */
 function renderAll(){
+  try{ ochirilganniQolla(); }catch(e){}   /* V261 */
   applyLang();
   /* Katalog kelgach sevimlilarni tozalaymiz: ko'rsatib bo'lmaydigan
      ID'lar qolib ketmasin (pastki menyudagi "5" xatosining sababi). */
@@ -4577,20 +4754,45 @@ async function avzYubor(){
   $('#avzVilF').classList.toggle('bad', !vil); if(!vil) ok = false;
   if(!ok){ toast(avzMatn('Hamma maydonlarni to‘ldiring', 'Заполните все поля'), 'bad'); haptic('error'); return; }
   AVZ.band = true;
-  const btn = $('#avzYubor'); const asl = btn.innerHTML; btn.disabled = true; btn.textContent = t('Yuborilmoqda…');
+  const btn = $('#avzYubor'); const asl = btn.innerHTML; btn.disabled = true;
+  btn.innerHTML = '<span class="avz-sp"></span>' + esc(t('Yuborilmoqda…'));
+  const tana = JSON.stringify({ son, hudud: reg, izoh, ism, tel: raw, viloyat: vil, til: LANG, sorovId: AVZ.sorovId });
+  /* V259: sekin tarmoqda ham yo'qolmasin — 3 martagacha O'ZI qayta
+     yuboradi. sorovId bir xil, server ikkinchi yozuv yaratmaydi. */
+  const sabr = setTimeout(() => { if(AVZ.band) btn.innerHTML = '<span class="avz-sp"></span>' + esc(avzMatn('Biroz kuting…', 'Секунду…')); }, 3500);
+  let oxirgiXato = null;
   try{
-    const res = await withClientTimeout(fetch(FN + 'api-avto-zakaz', {
-      method:'POST', headers:{ 'Content-Type':'application/json', ...(await getAppCheckHeaders()) },
-      body: JSON.stringify({ son, hudud: reg, izoh, ism, tel: raw, viloyat: vil, til: LANG, sorovId: AVZ.sorovId })
-    }), kutishVaqti(14000));
-    const j = await res.json().catch(() => ({}));
-    if(!res.ok || !j.ok) throw new Error(j.error || avzMatn('Yuborib bo‘lmadi. Qayta urinib ko‘ring.', 'Не удалось отправить. Попробуйте ещё раз.'));
-    haptic('success');
-    avzTayyor(son);
-  }catch(err){
-    toast(err && err.message && !/fetch|network|timeout/i.test(err.message) ? err.message : xatoMatni(err), 'bad');
-    btn.disabled = false; btn.innerHTML = asl;
-  }finally{ AVZ.band = false; }
+    for(let urinish = 1; urinish <= 3; urinish++){
+      try{
+        const res = await withClientTimeout(fetch(FN + 'api-avto-zakaz', {
+          method:'POST', headers:{ 'Content-Type':'application/json', ...(await appCheckTez(1500)) }, body: tana
+        }), kutishVaqti(15000));
+        const j = await res.json().catch(() => ({}));
+        if(res.ok && j.ok){ haptic('success'); avzTayyor(son); return; }
+        /* 4xx — ma'lumotda xato yoki chegara: qayta urinish befoyda */
+        if(res.status >= 400 && res.status < 500){ oxirgiXato = new Error(j.error || avzMatn('Yuborib bo‘lmadi', 'Не удалось отправить')); oxirgiXato.aniq = true; break; }
+        oxirgiXato = new Error(j.error || ('HTTP ' + res.status));
+      }catch(err){ oxirgiXato = err; }
+      if(urinish < 3){
+        btn.innerHTML = '<span class="avz-sp"></span>' + esc(avzMatn('Qayta yuborilmoqda…', 'Повторная отправка…'));
+        await new Promise(r => setTimeout(r, 900 * urinish));
+      }
+    }
+    toast(oxirgiXato && oxirgiXato.aniq ? oxirgiXato.message
+      : avzMatn('Aloqa sust — yuborilmadi. "Qayta yuborish" ni bosing yoki qo‘ng‘iroq qiling: ' + AVZ_TEL, 'Слабая связь — не отправлено. Нажмите ещё раз или позвоните: ' + AVZ_TEL), 'bad');
+    btn.disabled = false;
+    btn.innerHTML = oxirgiXato && oxirgiXato.aniq ? asl : asl.replace(/<span>[^<]*<\/span>/, '<span>' + esc(avzMatn('Qayta yuborish', 'Отправить ещё раз')) + '</span>');
+  }finally{ clearTimeout(sabr); AVZ.band = false; }
+}
+/* V259: App Check tokenini KUTIB QOLMASLIK. Kutubxona hali yuklanmagan
+   bo'lsa yoki token 1.5 s da kelmasa — tokensiz yuboriladi (server
+   tokensiz so'rovni ham qabul qiladi, soxta tokenni rad etadi). */
+async function appCheckTez(ms){
+  try{
+    if(!db || !(window.firebase && firebase.appCheck)) return {};
+    const tk = await Promise.race([firebase.appCheck().getToken(), new Promise(r => setTimeout(() => r(null), ms || 1500))]);
+    return tk && tk.token ? { 'X-Firebase-AppCheck': tk.token } : {};
+  }catch(e){ return {}; }
 }
 function avzTayyor(son){
   $('#genTitle').textContent = avzMatn('Zakaz qabul qilindi', 'Заказ принят');
@@ -4907,6 +5109,8 @@ const findItem = (id) =>
   FAV_ITEMS[id] || null;
 
 function openDetail(id){
+  /* V261: sotilgan raqam ochilmaydi (eski ro'yxatda qolib ketgan bo'lsa ham) */
+  if(raqamOchirilganmi(id)){ toast(LANG === 'ru' ? 'Этот номер уже продан' : 'Bu raqam allaqachon sotilgan', 'bad'); try{ if(ochirilganniQolla()) renderAll(); }catch(e){} return; }
   try{ oxirgiQosh(id); }catch(e){}   /* V149: oxirgi ko'rilganlar ro'yxati */
   const item = findItem(id); if(!item) return;
   CURRENT = item;
@@ -4989,6 +5193,7 @@ function openDetail(id){
           <span style="font-size:13px;color:var(--text-2);font-weight:600">${esc(f.text)}</span></div>`).join('')}
       </div>
     </div>
+    ${ishonchBlok('dt')}
     <div style="height:8px"></div>`;
 
   /* Pastki qatordagi summa kartochkadagi bilan AYNAN BIR XIL bo'lishi
@@ -5040,7 +5245,7 @@ function ikkinchiQism(){
   if(IKKINCHI_QISM) return IKKINCHI_QISM;
   IKKINCHI_QISM = new Promise((bajarildi, xato)=>{
     const s = document.createElement('script');
-    s.src = '/assets/app2.js?v=258';   /* V202: sw.js dagi V bilan BIR XIL bo'lishi SHART — aks holda oflayn rejimda bu fayl umuman yuklanmaydi */
+    s.src = '/assets/app2.js?v=261';   /* V202: sw.js dagi V bilan BIR XIL bo'lishi SHART — aks holda oflayn rejimda bu fayl umuman yuklanmaydi */
     s.async = true;
     s.onload = ()=> bajarildi(true);
     s.onerror = ()=>{ IKKINCHI_QISM = null; xato(new Error('app2 yuklanmadi')); };
@@ -6542,7 +6747,7 @@ function bosh(ish, kechikish){
   /* V136: Telegram ichida storiyalar kechroq — u yerdagi brauzer
      sekinroq, birinchi ko'rinish esa muhimroq. */
   setTimeout(()=> avtoQayta('stories', storiesYukla), tgIchida() ? 1800 : 900);
-  setTimeout(()=>{ tashrifHisobi(); yangiRaqamKuzatuvi(); }, 1800);
+  setTimeout(()=>{ tashrifHisobi(); yangiRaqamKuzatuvi(); ochirilganKuzatuvi(); }, 1800);
   /* V120: yuborilmay qolgan buyurtmalar navbati — sahifa ochilishi
      bilan o'zi qayta yuboriladi (buyurtma yo'qolmaydi). */
   try{ navbatIshgaTushir(); }catch(e){}
@@ -6855,6 +7060,38 @@ window.addEventListener('hashchange', ()=> setTimeout(moveNavPill, 0));
   }, { passive:true });
   /* barmoq uzilsa — darhol qaytarmaymiz, inertsiya hali davom etishi mumkin */
   addEventListener('pointercancel', ()=>{ clearTimeout(t); t = setTimeout(tugadi, 160); }, { passive:true });
+})();
+
+/* ================= V259: SUST TELEFONNI O'ZI ANIQLASH =================
+   Ko'p arzon Android telefonlarda 8 yadro bor, lekin videokarta
+   kuchsiz — `html.low` (tejamkor bezaklar) ularda yoqilmay qolardi va
+   sayt "qotib" aylanardi. Endi mijoz BIRINCHI marta aylantirganda
+   1.2 soniya kadrlar o'lchanadi: kadrlarning 30% dan ko'pi 28 ms dan
+   uzun bo'lsa — tejamkor rejim yoqiladi va eslab qolinadi (keyingi
+   safar sayt darhol yengil ochiladi). Kompyuterda o'lchanmaydi. */
+(function sustniAniqla(){
+  const d = document.documentElement;
+  if(d.classList.contains('low')) return;
+  if(!(window.matchMedia && matchMedia('(pointer:coarse)').matches)) return;
+  let boshlandi = false;
+  const olch = ()=>{
+    if(boshlandi) return; boshlandi = true;
+    removeEventListener('scroll', olch);
+    const kadr = []; let old = performance.now(); const t0 = old;
+    const f = (t)=>{
+      kadr.push(t - old); old = t;
+      if(t - t0 < 1200) requestAnimationFrame(f);
+      else{
+        const sust = kadr.filter(x => x > 28).length;
+        if(kadr.length > 8 && sust / kadr.length > 0.3){
+          d.classList.add('low');
+          try{ localStorage.setItem('vip_low', '1'); }catch(e){}
+        }
+      }
+    };
+    requestAnimationFrame(f);
+  };
+  setTimeout(()=> addEventListener('scroll', olch, { passive:true }), 1500);
 })();
 
 setTimeout(moveNavPill, 60);

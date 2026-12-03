@@ -179,7 +179,27 @@ function pdfQur(p, shartnomalar){
   });
 }
 
+async function tarixPdf(id, decoded){
+  const hamma = await hammaShartnomalar();
+  const c = hamma.find(x => x.id === String(id || '') || x.contractId === String(id || ''));
+  if(!c){ const e = new Error('Shartnoma topilmadi'); e.statusCode = 404; throw e; }
+  if(decoded.superAdmin !== true && c.addedByUid !== decoded.uid){ const e = new Error("Bu shartnomaga ruxsatingiz yo'q"); e.statusCode = 403; throw e; }
+  const k = R.mijozKaliti(c);
+  const mos = hamma.filter(x => R.mijozKaliti(x) === k);
+  const p = Object.assign(R.profil(mos), { ism: c.customerName || '' });
+  return { buf: await pdfQur(p, mos), nom: 'Kredit-tarixi-' + (c.contractId || c.id) + '.pdf' };
+}
+
 exports.handler = async function (event) {
+  /* V261: imzolangan havola orqali PDF (GET ?t=...) */
+  if (event.httpMethod === 'GET') {
+    const PH = require('./lib/pdfHavola');
+    const qs = event.queryStringParameters || {};
+    const h = PH.tekshir(qs.t, 'kt');
+    if (!h) return PH.xatoSahifa('Havola eskirgan yoki noto‘g‘ri');
+    try { const r = await tarixPdf(h.id, h.decoded); return PH.pdfJavob(r.buf, r.nom, qs.y === '1'); }
+    catch (e) { return PH.xatoSahifa(e.statusCode === 403 ? 'Ruxsat yo‘q' : 'PDF tayyorlanmadi'); }
+  }
   if (event.httpMethod !== 'POST') return xato(405, 'POST');
   let decoded;
   try { decoded = await requireAdmin(event, { feature: 'credit' }); }
@@ -195,6 +215,14 @@ exports.handler = async function (event) {
       const p = R.profil(mos);
       return { statusCode: 200, headers: H, body: JSON.stringify({ ok: true, topildi: true, ism: mos[0].customerName || '', profil: qisqaXulosa(p),
         boshqaAdmin: mos.some(c => c.addedByUid && c.addedByUid !== decoded.uid) }) };
+    }
+    if(body.action === 'pdfHavola'){
+      /* ruxsatni hozir tekshiramiz (havola keyin ishlatiladi) */
+      const c = hamma.find(x => x.id === String(body.id || '') || x.contractId === String(body.id || ''));
+      if(!c) return xato(404, 'Shartnoma topilmadi');
+      if(decoded.superAdmin !== true && c.addedByUid !== decoded.uid) return xato(403, "Bu shartnomaga ruxsatingiz yo'q");
+      const t = require('./lib/pdfHavola').yarat('kt', c.id, decoded);
+      return { statusCode: 200, headers: H, body: JSON.stringify({ ok: true, url: '/.netlify/functions/admin-kredit-tarixi?t=' + t, nom: 'Kredit-tarixi-' + (c.contractId || c.id) + '.pdf' }) };
     }
     if(body.action === 'pdf'){
       const c = hamma.find(x => x.id === String(body.id || '') || x.contractId === String(body.id || ''));

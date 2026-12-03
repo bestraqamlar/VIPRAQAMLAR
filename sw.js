@@ -19,7 +19,7 @@ const CACHE = 'vipraqamlar-v65';   /* V182: raqam bo'shliq bilan */
 
    Endi versiya BITTA joyda turadi va barcha manzillar o'shandan
    tuziladi, ya'ni ular hech qachon ajralib qolmaydi. */
-const V = '258';
+const V = '261';
 const SHELL = ['/', '/index.html', '/manifest.json', '/assets/logo-circle.png',
                /* Shriftlar — ONLAYN EMAS, saytning o'zida.
                   Ular keshda bo'lgani uchun internetsiz ham sayt
@@ -62,15 +62,22 @@ self.addEventListener('fetch', (e) => {
      "Avval keshdan, fonda yangila": qayta kirganda katalog SHU ZAHOTI
      ko'rinadi (tarmoqni kutmaydi), yangisi esa fonda olinib, keyingi
      safar ishlatiladi. Internet umuman bo'lmasa ham katalog ochiladi. */
+  /* V261: AVVAL TARMOQ. Ilgari "avval keshdan" edi — mijoz sotilgan
+     raqamni bir necha tashrif davomida ko'rib turardi (nizo chiqardi).
+     Endi har doim YANGI ro'yxat olinadi; tarmoq 4 soniyada javob
+     bermasa yoki internet yo'q bo'lsa — keshdagisi beriladi. Tezlik
+     yo'qolmaydi: sayt o'zi ham oxirgi ro'yxatni telefonda saqlab,
+     ochilishda darhol ko'rsatadi. */
   if (url.pathname === '/.netlify/functions/api-index') {
     e.respondWith(
-      caches.open(CACHE).then(c => c.match(req).then(hit => {
+      caches.open(CACHE).then(c => {
         const net = fetch(req).then(res => {
           if (res && res.status === 200) c.put(req, res.clone()).catch(()=>{});
           return res;
-        }).catch(() => hit);
-        return hit || net;
-      }))
+        });
+        const vaqt = new Promise(r => setTimeout(r, 4000)).then(() => c.match(req)).then(hit => hit || net);
+        return Promise.race([net, vaqt]).catch(() => c.match(req).then(hit => hit || Response.error()));
+      })
     );
     return;
   }

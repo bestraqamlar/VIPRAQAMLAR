@@ -743,7 +743,11 @@ async function submitOrder(smsVerified){
     }), kutishVaqti(12000));
     let data = null;
     try{ data = await res.json(); }catch(e){}
-    if(res.status === 409 || (data && data.band)) throw new Error('ALREADY_RESERVED');
+    if(res.status === 409 || (data && data.band)){
+      /* V261: sotilgan raqam — ro'yxatdan darhol olib tashlanadi */
+      if(data && data.sotilgan && it.id){ try{ OCHIRILGAN[it.id] = { t:'o', at:Date.now() }; }catch(e){} }
+      throw new Error('ALREADY_RESERVED');
+    }
     if(res.ok && data && data.ok && data.orderId){
       if(data.bandQilinmadi){ try{ window.__BAND_XATO = 'server: band qilinmadi'; }catch(e){} }
       return data.orderId;
@@ -759,7 +763,8 @@ async function submitOrder(smsVerified){
       try{
         await db.runTransaction(async (tx)=>{
           const snap = await tx.get(numberRef);
-          if(snap.exists && snap.data().reserved === true) throw new Error('ALREADY_RESERVED');
+          if(!snap.exists) throw new Error('ALREADY_RESERVED');   /* V261: sotilgan */
+          if(snap.data().reserved === true) throw new Error('ALREADY_RESERVED');
           tx.set(newRef, { ...payload, numberId: it.id, status:'Yangi', createdAt: orderTime, createdAtSort: Date.now() });
           tx.update(numberRef, { reserved:true, reservedAt: FV.serverTimestamp() });
         });
@@ -849,7 +854,7 @@ async function submitOrder(smsVerified){
     if(btn){ btn.disabled=false; btn.textContent = ORD.step===4 ? t('Tasdiqlash') : t('Buyurtmani yuborish'); }
     if(blocked === 'ALREADY_RESERVED'){
       toast(xatoMatni(new Error('ALREADY_RESERVED')), 'bad');
-      if(!it.live){ const n = NUMBERS.find(x => x.id === it.id); if(n){ n.reserved = true; renderAll(); } }
+      if(!it.live){ const n = NUMBERS.find(x => x.id === it.id); if(n){ n.reserved = true; } renderAll(); }
       closeSheet('shOrder');
     }else{
       /* XABAR MATNI (V79 -> V81).
@@ -1408,7 +1413,7 @@ async function raqamBilanKir(){
   try{
     const res = await withClientTimeout(fetch(FN + 'api-kabinet-raqam', {
       method:'POST',
-      headers:{ 'Content-Type':'application/json', ...(await getAppCheckHeaders()) },
+      headers:{ 'Content-Type':'application/json', ...(await (typeof appCheckTez === 'function' ? appCheckTez(1500) : getAppCheckHeaders())) },
       body: JSON.stringify({ phone, oxirgi4 })
     }), kutishVaqti(14000));
     const data = await res.json().catch(() => ({}));

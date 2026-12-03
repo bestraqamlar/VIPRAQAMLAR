@@ -517,6 +517,7 @@ async function removeNumber(s, body) {
   if (data.reserved || data.sold) return bad("Band yoki sotilgan raqamni o'chirib bo'lmaydi");
   await ref.delete();
   await indeksEskirdi();
+  await require('./lib/saytHolat').belgila(db, admin, { [ref.id]: 'o' });   /* V261 */
   return ok({});
 }
 

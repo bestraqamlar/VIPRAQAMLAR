@@ -39,6 +39,7 @@ if (!admin.apps.length) {
   });
 }
 const db = admin.firestore();
+let BOSHATILDI = null;   /* V261: bo'shatilgan raqamlar — saytdagi "band" belgisi olinadi */
 db.settings({ preferRest: true });
 
 async function notifyAdmin(text) {
@@ -137,12 +138,14 @@ exports.handler = async function (event) {
           reservedAt: admin.firestore.FieldValue.delete()
         });
         released.push(doc.data().number || doc.id);
+        (BOSHATILDI || (BOSHATILDI = {}))[doc.id] = null;   /* V261 */
         batchCount++;
       }
     }
 
     if (batchCount > 0) {
       await batch.commit();
+      if (BOSHATILDI) { const b = BOSHATILDI; BOSHATILDI = null; await require('./lib/saytHolat').belgila(db, admin, b); }   /* V261 */
       await notifyAdmin(
         `⚠️ Diqqat: ${batchCount} ta raqamda "band" belgisi bor edi, lekin ularga mos buyurtma topilmadi — avtomatik bo'shatildi (bu ehtimol tizimni suiiste'mol qilishga urinish bo'lgan).\n\n` +
         released.slice(0, 20).join(', ') + (released.length > 20 ? `\n... va yana ${released.length - 20} ta` : '')

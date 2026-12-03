@@ -986,8 +986,10 @@ exports.handler = async function (event) {
           reserved: false,
           reservedAt: admin.firestore.FieldValue.delete()
         }));
+        await require('./lib/saytHolat').belgila(db, admin, { [numberId]: null });   /* V261 */
       }else if(statusCode === 'Y'){
         await withRetry(() => db.collection('numbers').doc(numberId).delete());
+        await require('./lib/saytHolat').belgila(db, admin, { [numberId]: 'o' });    /* V261: saytdan darhol */
       }
     }
 

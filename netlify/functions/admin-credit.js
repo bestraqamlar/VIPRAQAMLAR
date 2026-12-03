@@ -782,6 +782,18 @@ async function migrateContracts(decoded) {
 }
 
 exports.handler = async function (event) {
+  /* V261: imzolangan havola orqali shartnoma PDF'i (GET ?t=...) */
+  if (event.httpMethod === 'GET') {
+    const PH = require('./lib/pdfHavola');
+    const qs = event.queryStringParameters || {};
+    const h = PH.tekshir(qs.t, 'sh');
+    if (!h) return PH.xatoSahifa('Havola eskirgan yoki noto‘g‘ri');
+    try {
+      const { data, id } = await shartnomaOl({ id: h.id }, h.decoded);
+      const buf = await buildContractPdfBuffer(Object.assign({ contractId: id }, data));
+      return PH.pdfJavob(buf, 'Shartnoma-' + (data.contractId || id) + '.pdf', qs.y === '1');
+    } catch (e) { return PH.xatoSahifa(e.statusCode === 403 ? 'Ruxsat yo‘q' : 'PDF tayyorlanmadi'); }
+  }
   if (event.httpMethod !== 'POST') {
     return { statusCode: 405, body: 'Method Not Allowed' };
   }
@@ -812,6 +824,11 @@ exports.handler = async function (event) {
       case 'oyIzoh':         result = await oyIzoh(body, decoded); break;
       case 'oyIzohOchir':    result = await oyIzohOchir(body, decoded); break;
       case 'pdf':            result = await shartnomaPdf(body, decoded); break;
+      case 'pdfHavola': {   /* V261 */
+        const { data, id } = await shartnomaOl(body, decoded);
+        result = { url: '/.netlify/functions/admin-credit?t=' + require('./lib/pdfHavola').yarat('sh', id, decoded), nom: 'Shartnoma-' + (data.contractId || id) + '.pdf' };
+        break;
+      }
       case 'migrate':        result = await migrateContracts(decoded); break;
       default: {
         const err = new Error("Noma'lum amal");

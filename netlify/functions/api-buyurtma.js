@@ -145,7 +145,11 @@ exports.handler = async function (event) {
       try {
         await db.runTransaction(async (tx) => {
           const snap = await tx.get(raqamRef);
-          if (snap.exists && snap.data().reserved === true) {
+          /* V261: raqam bazada YO'Q — demak sotilgan yoki o'chirilgan
+             (mijoz eski keshdagi raqamni ko'rgan). Buyurtma YOZILMAYDI,
+             aks holda bitta raqam ikki kishiga "sotilib" nizo chiqardi. */
+          if (!snap.exists) { const e = new Error('SOTILGAN'); e.band = true; e.sotilgan = true; throw e; }
+          if (snap.data().reserved === true) {
             const e = new Error('ALREADY_RESERVED'); e.band = true; throw e;
           }
           tx.set(yangiRef, yozuv);
@@ -153,7 +157,8 @@ exports.handler = async function (event) {
         });
       } catch (e) {
         if (e && e.band) {
-          return { statusCode: 409, headers: CORS, body: JSON.stringify({ ok: false, band: true, error: 'Bu raqam allaqachon band qilindi' }) };
+          await require('./lib/saytHolat').belgila(db, admin, { [numberId]: e.sotilgan ? 'o' : 'b' });
+          return { statusCode: 409, headers: CORS, body: JSON.stringify({ ok: false, band: true, sotilgan: !!e.sotilgan, error: e.sotilgan ? 'Afsus, bu raqam sotilgan' : 'Bu raqam allaqachon band qilindi' }) };
         }
         /* Raqamni band qilib bo'lmadi (masalan hujjat o'chirilgan) —
            LEKIN BUYURTMANI YO'QOTMAYMIZ: uni baribir yozamiz. Admin
@@ -191,6 +196,8 @@ exports.handler = async function (event) {
       }
     }
 
+    /* V261: band qilingan raqam boshqa mijozlarda ham darhol "band" bo'lsin */
+    if (numberId && !live) await require('./lib/saytHolat').belgila(db, admin, { [numberId]: 'b' });
     return { statusCode: 200, headers: CORS, body: JSON.stringify({ ok: true, orderId: yangiRef.id }) };
   } catch (err) {
     console.error('API-BUYURTMA XATOSI:', err);

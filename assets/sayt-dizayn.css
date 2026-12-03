@@ -3429,3 +3429,96 @@ html.low #nav a::after{ display:none; }
 .avz-tg{ margin-top:10px; text-align:left; }
 @media (prefers-reduced-motion:reduce){ .avz-halqa, .avz-soat svg, .av-zakaz-b{ animation:none; } }
 @media (max-width:360px){ .avz-mask{ font-size:18px; gap:5px; } .avz-uch input{ width:33px; height:42px; } }
+
+/* ==================================================================
+   42 — V259: TELEFONDA TEZLIK
+   ------------------------------------------------------------------
+   Mijoz: "oddiy telefonlarda sayt sekin, qotib ishlayapti".
+   Eng qimmat narsalar — videokartaga tushadigan bezaklar:
+     1) menyu ichidagi kapsulada IKKINCHI "shisha" (blur ustiga blur);
+     2) menyu blur 22px (radius qancha katta — shuncha qimmat);
+     3) orqa fondagi 90–100px xiralashgan dog'larning doimiy harakati;
+     4) tejamkor rejimda ham menyu blur'i o'chmay qolgan edi
+        (`#nav{...!important}` `html.low *` dan kuchliroq edi) — xato.
+   Ko'rinish deyarli o'zgarmaydi.
+   ================================================================== */
+@media (pointer:coarse){
+  .navpill{ -webkit-backdrop-filter:none !important; backdrop-filter:none !important;
+    background:linear-gradient(180deg, rgba(255,255,255,.17) 0%, rgba(255,255,255,.07) 52%, rgba(61,123,255,.17) 100%) !important; }
+  #nav{ -webkit-backdrop-filter:saturate(150%) blur(12px) !important; backdrop-filter:saturate(150%) blur(12px) !important;
+    background:linear-gradient(180deg, rgba(190,220,255,.085) 0%, rgba(190,220,255,.018) 46%, rgba(0,0,0,.10) 100%), rgba(10,16,34,.86) !important; }
+  .apbar{ -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); }
+  .jonli-fon i{ animation:none !important; will-change:auto; }
+  #nav a .ic-f, #nav a.nav-ak .ic-f{ filter:none; }
+}
+/* aylantirish paytida menyu blur'i o'chadi (avval !important tufayli ishlamasdi) */
+html.scrolling #nav{ -webkit-backdrop-filter:none !important; backdrop-filter:none !important; }
+html.scrolling .apbar{ -webkit-backdrop-filter:none !important; backdrop-filter:none !important; }
+/* tejamkor rejim: blur umuman yo'q */
+html.low #nav, html.low .apbar, html.low .navpill, html.low .topbar, html.low #deskhead{ -webkit-backdrop-filter:none !important; backdrop-filter:none !important; }
+html.low .jonli-fon{ display:none !important; }
+html.low #nav a .ic-f, html.low .oz-chip svg{ filter:none !important; }
+html.low #nav a::after{ display:none !important; }
+.avz-sp{ display:inline-block; width:15px; height:15px; margin-right:8px; vertical-align:-2px; border-radius:50%;
+  border:2px solid rgba(255,255,255,.35); border-top-color:#fff; animation:avzSp .7s linear infinite; }
+@keyframes avzSp{ to{ transform:rotate(360deg); } }
+/* tejamkor rejimda blur yo'q — menyu orqasidan matn ko'rinmasin */
+html.low #nav{ background:linear-gradient(180deg, rgba(190,220,255,.08) 0%, rgba(190,220,255,.015) 46%, rgba(0,0,0,.1) 100%), #0B1224 !important; }
+
+/* ==================================================================
+   43 — V260: KAFOLAT BLOKI va ISHONCH SAHIFASI
+   ================================================================== */
+.ish-blok{ display:block; padding:13px 14px; border-radius:18px; color:inherit; text-decoration:none;
+  background:radial-gradient(160px 120px at 0% 0%, color-mix(in srgb, var(--green, #12B76A) 16%, transparent), transparent 70%), var(--card);
+  border:1px solid color-mix(in srgb, var(--green, #12B76A) 28%, var(--line)); box-shadow:var(--sh-1); transition:transform .18s; }
+.ish-blok:hover{ transform:translateY(-2px); }
+.ish-dt{ margin-top:12px; }
+.ish-b-sar{ display:flex; align-items:center; gap:8px; color:var(--green, #12B76A); }
+.ish-b-sar b{ flex:1; font-size:14px; font-weight:800; color:var(--ink); }
+.ish-b-sar span{ font-size:12px; font-weight:750; color:var(--blue); }
+.ish-b-q{ display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+.ish-b-q span{ display:inline-flex; align-items:center; gap:6px; padding:6px 10px; border-radius:99px; font-size:12px; font-weight:700; color:var(--text-2);
+  background:color-mix(in srgb, var(--green, #12B76A) 8%, var(--card-2, transparent)); }
+.ish-b-q svg{ color:var(--green, #12B76A); flex:none; }
+
+.ish-tana{ max-width:920px; margin:0 auto; padding-bottom:20px; }
+.ish-hero{ position:relative; overflow:hidden; text-align:center; padding:26px 18px 22px; border-radius:24px; color:#fff;
+  background:radial-gradient(260px 160px at 100% 0%, rgba(18,183,106,.28), transparent 70%), radial-gradient(220px 160px at 0% 100%, rgba(230,200,119,.18), transparent 70%), var(--navy-grad);
+  box-shadow:0 22px 44px -26px rgba(10,20,40,.85); }
+.ish-hero-ic{ display:inline-grid; place-items:center; width:64px; height:64px; border-radius:20px; color:#fff;
+  background:linear-gradient(145deg,#2CCB7F,#0E9384); box-shadow:0 14px 30px -12px rgba(18,183,106,.85), inset 0 1px 0 rgba(255,255,255,.3); }
+.ish-hero h2{ margin-top:14px; font-size:22px; font-weight:800; line-height:1.25; }
+.ish-hero p{ margin:8px auto 0; max-width:440px; font-size:13.5px; line-height:1.55; font-weight:600; color:#B9C6DA; }
+.ish-hero-s{ display:flex; justify-content:center; gap:10px; margin-top:16px; flex-wrap:wrap; }
+.ish-hero-s span{ display:flex; flex-direction:column; align-items:center; min-width:92px; padding:9px 12px; border-radius:14px; font-size:11.5px; font-weight:650; color:#C9D4E6;
+  background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.1); }
+.ish-hero-s b{ font-size:20px; font-weight:700; color:#fff; }
+.ish-sar{ margin:24px 4px 12px; font-size:13px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
+.ish-kaf{ display:grid; grid-template-columns:repeat(auto-fill, minmax(250px, 1fr)); gap:10px; }
+.ish-k{ display:grid; grid-template-columns:auto 1fr; column-gap:12px; row-gap:3px; padding:14px; border-radius:18px; background:var(--card); border:1px solid var(--line);
+  box-shadow:var(--sh-1); animation:ishKel .4s calc(var(--i) * 50ms) both; }
+@keyframes ishKel{ from{ opacity:0; transform:translateY(8px); } }
+.ish-k-ic{ grid-row:1 / span 2; width:42px; height:42px; border-radius:13px; display:grid; place-items:center; color:var(--green, #12B76A);
+  background:color-mix(in srgb, var(--green, #12B76A) 13%, transparent); }
+.ish-k b{ font-size:14px; font-weight:800; color:var(--ink); align-self:end; }
+.ish-k i{ font-style:normal; font-size:12.5px; line-height:1.5; font-weight:600; color:var(--muted); }
+.ish-qosh{ display:flex; gap:10px; align-items:flex-start; margin-top:10px; padding:12px 14px; border-radius:16px; font-size:13px; font-weight:650; line-height:1.5; color:var(--text-2);
+  background:color-mix(in srgb, var(--green, #12B76A) 9%, var(--card)); border:1px dashed color-mix(in srgb, var(--green, #12B76A) 45%, transparent); }
+.ish-qosh svg{ flex:none; color:var(--green, #12B76A); margin-top:1px; }
+.ish-qadam{ list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:0; }
+.ish-qadam li{ position:relative; display:flex; gap:14px; padding:0 0 16px; }
+.ish-qadam li:not(:last-child)::before{ content:''; position:absolute; left:17px; top:36px; bottom:0; width:2px; border-radius:2px;
+  background:linear-gradient(var(--blue), color-mix(in srgb, var(--blue) 15%, transparent)); }
+.ish-n{ flex:none; width:36px; height:36px; border-radius:50%; display:grid; place-items:center; font-size:15px; font-weight:700; color:#fff;
+  background:linear-gradient(145deg, var(--blue), #2E62E6); box-shadow:0 8px 16px -8px color-mix(in srgb, var(--blue) 80%, transparent); }
+.ish-qadam b{ display:block; margin-top:7px; font-size:14.5px; font-weight:800; color:var(--ink); }
+.ish-qadam i{ display:block; margin-top:3px; font-style:normal; font-size:12.5px; line-height:1.5; font-weight:600; color:var(--muted); }
+.ish-yur{ padding:6px 16px; border-radius:18px; background:var(--card); border:1px solid var(--line); box-shadow:var(--sh-1); }
+.ish-yur > div{ display:flex; justify-content:space-between; gap:14px; padding:11px 0; border-bottom:1px solid var(--line); font-size:13px; }
+.ish-yur > div span{ color:var(--muted); font-weight:650; flex:none; }
+.ish-yur > div b{ text-align:right; font-weight:750; color:var(--ink); word-break:break-word; }
+.ish-maxf{ display:block; padding:12px 0 8px; font-size:12.5px; font-weight:750; color:var(--blue); }
+.ish-cta{ display:flex; gap:10px; margin-top:20px; }
+.ish-cta .btn{ flex:1; display:flex; align-items:center; justify-content:center; }
+@media (min-width:900px){ .ish-hero{ padding:40px 30px 34px; } .ish-hero h2{ font-size:30px; } .ish-hero p{ font-size:15px; } }
+@media (prefers-reduced-motion:reduce){ .ish-k{ animation:none; } }
