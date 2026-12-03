@@ -125,6 +125,42 @@ async function shartnomaniTekshir(data, now, opts){
 
 exports.shartnomaniTekshir = shartnomaniTekshir;
 
+/* V236: ICHKI ESLATMALAR — faqat adminga.
+   1) admin belgilagan sana kelganda (bir marta);
+   2) raqamning operator krediti to'lov kuni (har oy bir marta).
+   Kunduzi (09–20 Toshkent) yuboriladi. Qaytaradi: patch yoki null. */
+async function ichkiTekshir(data, now, adminga){
+  const ich = data.ichki;
+  if(!ich || !K.kunduzmi(now)) return null;
+  const t = new Date(now + 5 * 3600000);
+  const bugunStr = t.toISOString().slice(0, 10);
+  const oyStr = bugunStr.slice(0, 7);
+  const sarl = `📄 ${data.contractId || ''} · 👤 ${data.customerName || ''}\n📱 ${data.number || ''}`
+    + (ich.egasi ? `\n🪪 Nomida: ${ich.egasi}` : '') + (ich.tarif ? `\n📶 Tarif: ${ich.tarif}` : '');
+  const yangi = Object.assign({}, ich);
+  let ozgardi = false;
+  if(ich.eslatma && ich.eslatma.sana && !ich.eslatma.yuborildi && ich.eslatma.sana <= bugunStr){
+    await adminga(`🔔 ESLATMA (${ich.eslatma.sana.split('-').reverse().join('.')})\n\n${sarl}`
+      + (ich.eslatma.matn ? `\n\n📝 ${ich.eslatma.matn}` : ''));
+    yangi.eslatma = Object.assign({}, ich.eslatma, { yuborildi: now });
+    ozgardi = true;
+  }
+  const op = ich.opKredit;
+  if(op && op.kun && ich.opOxirgi !== oyStr){
+    const oyOxiri = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0)).getUTCDate();
+    const maqsad = Math.min(op.kun, oyOxiri), bugunK = t.getUTCDate();
+    /* aynan o'sha kun (server o'sha kuni ishlamay qolsa — 2 kungacha yetib oladi) */
+    if(bugunK >= maqsad && bugunK <= maqsad + 2){
+      await adminga(`📶 OPERATOR KREDITI — bugun to'lov kuni (har oyning ${op.kun}-sanasi)\n\n${sarl}`
+        + (op.summa ? `\n💰 ${K.pul(op.summa)}` : ''));
+      yangi.opOxirgi = oyStr;
+      ozgardi = true;
+    }
+  }
+  return ozgardi ? { ichki: yangi } : null;
+}
+exports.ichkiTekshir = ichkiTekshir;
+
 exports.handler = async function (event) {
   /* XAVFSIZLIK (V73): jadval bo'yicha ishlaydi. V215: endi soatlik —
      "eng kam oraliq" 50 daqiqa. Qarang: lib/jadvalQalqon.js */
@@ -136,8 +172,11 @@ exports.handler = async function (event) {
     let n = 0;
     for(const doc of snap.docs){
       try{
-        const r = await shartnomaniTekshir(doc.data(), now);
-        if(r){ await doc.ref.update(r.patch); n++; }
+        const d0 = doc.data();
+        const r = await shartnomaniTekshir(d0, now);
+        let ip = null;
+        try{ ip = await ichkiTekshir(d0, now, notifyAdmin); }catch(e){ console.error('ICHKI ESLATMA XATOSI', doc.id, e && e.message); }
+        if(r || ip){ await doc.ref.update(Object.assign({}, r ? r.patch : {}, ip || {})); n++; }
       }catch(e){ console.error('KREDIT ESLATMA XATOSI', doc.id, e && e.message); }
     }
     return { statusCode: 200, body: 'ok: ' + n + ' ta shartnoma yangilandi' };

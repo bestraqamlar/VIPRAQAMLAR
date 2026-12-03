@@ -569,6 +569,45 @@ async function oyIzohOchir(body, decoded) {
   return { ok: true };
 }
 
+/* ==================================================================
+   V236 — ICHKI MA'LUMOT (faqat admin uchun, mijozga HECH QAYERDA
+   ko'rinmaydi: kabinet, bot va PDF bu maydonni o'qimaydi).
+     egasi      — raqam kimning nomida rasmiylashtirilgan
+     tarif      — raqamdagi tarif
+     opKredit   — raqamning operatordagi o'z krediti (har oy summa va kun)
+     eslatma    — belgilangan sanada adminga Telegram eslatma
+     izoh       — erkin izoh
+   ================================================================== */
+async function ichkiSaqla(body, decoded) {
+  const { ref, data } = await shartnomaOl(body, decoded);
+  const m = (v, n) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, n);
+  const sanaOk = (v) => /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : '';
+  const eski = data.ichki || {};
+  const eslSana = sanaOk(body.eslatmaSana);
+  const eslMatn = m(body.eslatmaMatn, 200);
+  const eskiEsl = eski.eslatma || {};
+  const opBor = !!body.opKredit;
+  const ichki = {
+    egasi: m(body.egasi, 120),
+    tarif: m(body.tarif, 80),
+    opKredit: opBor ? {
+      summa: Math.min(Math.max(Number(body.opSumma) || 0, 0), 1e10),
+      kun: Math.min(Math.max(Number(body.opKun) || 0, 0), 31),
+      oylar: Math.min(Math.max(Number(body.opOylar) || 0, 0), 120)
+    } : null,
+    eslatma: eslSana ? {
+      sana: eslSana, matn: eslMatn,
+      /* sana yoki matn o'zgarsa — eslatma qaytadan yuboriladi */
+      yuborildi: (eskiEsl.sana === eslSana && eskiEsl.matn === eslMatn) ? (eskiEsl.yuborildi || null) : null
+    } : null,
+    izoh: m(body.izoh, 500),
+    opOxirgi: eski.opOxirgi || '',
+    at: Date.now(), kim: decoded.email || decoded.uid || ''
+  };
+  await ref.update({ ichki });
+  return { ok: true, ichki };
+}
+
 async function updateStatus(body, decoded) {
   const id = String(body.id || '').slice(0, 40);
   const statusKey = String(body.status || '').slice(0, 30);
@@ -653,6 +692,7 @@ exports.handler = async function (event) {
       case 'botHavola':      result = await botHavolaOl(body, decoded); break;
       case 'eslatmaYubor':   result = await eslatmaYubor(body, decoded); break;
       case 'tgUzish':        result = await tgUzish(body, decoded); break;
+      case 'ichkiSaqla':     result = await ichkiSaqla(body, decoded); break;
       case 'oyIzoh':         result = await oyIzoh(body, decoded); break;
       case 'oyIzohOchir':    result = await oyIzohOchir(body, decoded); break;
       case 'migrate':        result = await migrateContracts(decoded); break;

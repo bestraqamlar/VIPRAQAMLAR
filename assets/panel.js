@@ -5257,8 +5257,13 @@ function kbBelgi(d){
   return '<span class="kb-tg" title="Telegram botga ulanmagan — eslatmalar bormaydi">✈️ —</span>';
 }
 function kbBolim(d){
+  /* V233: zamonaviy ko'rinish — holat sarlavhasi, amal tugmalari va
+     xabarlar tarixi vaqt chizig'i ko'rinishida; panelning qorong'i va
+     yorug' ranglariga moslashadi (avval qorong'ida OQ quti chiqardi). */
   const u = d.tgUlangan || {};
+  const on = !!d.customerChatId;
   const jurnal = Array.isArray(d.tgJurnal) ? d.tgJurnal.slice().reverse() : [];
+  const RANG = { oldin:'kok', tolandi:'yashil', yakun:'yashil', kechik:'sariq', bekor:'qizil', ulandi:'kok', uzildi:'kul', qolda:'binafsha', holat:'kul' };
   const qator = (j) => {
     const t = KB_TUR[j.tur] || ['•', j.tur || ''];
     const qoshimcha = [];
@@ -5267,31 +5272,41 @@ function kbBolim(d){
     if(j.tur === 'oldin' && j.kun !== undefined) qoshimcha.push(j.kun === 0 ? 'to‘lov kuni' : j.kun + ' kun oldin');
     if(j.tur === 'ulandi' && j.usul) qoshimcha.push(KB_USUL[j.usul] || j.usul);
     if(j.kim) qoshimcha.push(escapeHtml(String(j.kim)));
-    return '<li class="kb-j' + (j.ok === false ? ' xato' : '') + '">' +
+    return '<li class="kb-j r-' + (j.ok === false ? 'qizil' : (RANG[j.tur] || 'kul')) + (j.ok === false ? ' xato' : '') + '">' +
       '<span class="kb-j-ic">' + t[0] + '</span>' +
       '<span class="kb-j-m"><b>' + t[1] + '</b>' + (qoshimcha.length ? ' · ' + qoshimcha.join(' · ') : '') +
         (j.ok === false ? '<i>yetib bormadi: ' + escapeHtml(j.xato || '') + '</i>' : '') + '</span>' +
       '<span class="kb-j-v">' + kbVaqt(j.at) + '</span></li>';
   };
-  return '<div class="kb-box' + (d.customerChatId ? ' on' : '') + '">' +
+  const TG = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M21.6 4.3 2.9 11.5c-.9.35-.88 1.63.03 1.95l4.6 1.6 1.78 5.3c.23.68 1.1.86 1.58.33l2.5-2.75 4.7 3.45c.6.44 1.45.11 1.6-.62l3.2-15c.17-.78-.6-1.44-1.3-1.16zM9.5 14.3l-.3 3.2-1.2-3.6 8.9-5.6-7.4 6z"/></svg>';
+  const IC = {
+    havola: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></svg>',
+    eslat: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 4 10.5 14.5M21 4l-6.5 17-4-6.5L4 10.5z"/></svg>',
+    uz: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 15.5 4 20M15.5 8.5 20 4M7 11l6 6M9 9l2-2a4 4 0 0 1 6 6l-2 2M15 15l-2 2a4 4 0 0 1-6-6l2-2"/></svg>'
+  };
+  return '<div class="kb-box' + (on ? ' on' : '') + '">' +
     '<div class="kb-holat">' +
-      (d.customerChatId
-        ? '<span class="kb-dot on"></span><div><b>Telegram botga ulangan</b><i>' +
-            (u.at ? kbVaqt(u.at) : '') + (u.usul ? ' · ' + (KB_USUL[u.usul] || u.usul) : '') +
-            (u.username ? ' · @' + escapeHtml(u.username) : (u.ism ? ' · ' + escapeHtml(u.ism) : '')) + '</i></div>'
-        : '<span class="kb-dot"></span><div><b>Botga ulanmagan</b><i>Mijozga shaxsiy havolani yuboring — bir bosishda ulanadi va eslatmalar o‘zi boradi.</i></div>') +
+      '<span class="kb-avatar' + (on ? ' on' : '') + '">' + TG + '<span class="kb-dot' + (on ? ' on' : '') + '"></span></span>' +
+      '<div class="kb-holat-m">' +
+        (on
+          ? '<b>Telegram botga ulangan</b><i>' +
+              (u.at ? kbVaqt(u.at) : '') + (u.usul ? ' · ' + (KB_USUL[u.usul] || u.usul) : '') +
+              (u.username ? ' · @' + escapeHtml(u.username) : (u.ism ? ' · ' + escapeHtml(u.ism) : '')) + '</i>'
+          : '<b>Botga ulanmagan</b><i>Mijozga shaxsiy havolani yuboring — bir bosishda ulanadi va eslatmalar o‘zi boradi.</i>') +
+      '</div>' +
+      '<span class="kb-pill' + (on ? ' on' : '') + '">' + (on ? '● Faol' : '○ Ulanmagan') + '</span>' +
     '</div>' +
     '<div class="kb-amal">' +
-      '<button type="button" class="kb-btn" data-kbhavola="' + d.id + '">🔗 Bot havolasini nusxalash</button>' +
-      (d.customerChatId
-        ? '<button type="button" class="kb-btn" data-kbeslat="' + d.id + '">📨 Hozir eslatma yuborish</button>' +
-          '<button type="button" class="kb-btn xavf" data-kbuz="' + d.id + '">🔌 Uzish</button>'
+      '<button type="button" class="kb-btn asosiy" data-kbhavola="' + d.id + '">' + IC.havola + '<span>Bot havolasini nusxalash</span></button>' +
+      (on
+        ? '<button type="button" class="kb-btn" data-kbeslat="' + d.id + '">' + IC.eslat + '<span>Hozir eslatma yuborish</span></button>' +
+          '<button type="button" class="kb-btn xavf" data-kbuz="' + d.id + '">' + IC.uz + '<span>Uzish</span></button>'
         : '') +
     '</div>' +
-    '<div class="kb-jurnal-sarl">Xabarlar tarixi' + (jurnal.length ? ' <span>' + jurnal.length + '</span>' : '') + '</div>' +
+    '<div class="kb-jurnal-sarl"><span class="kb-js-t">Xabarlar tarixi</span>' + (jurnal.length ? ' <span class="kb-js-n">' + jurnal.length + '</span>' : '') + '</div>' +
     (jurnal.length
       ? '<ul class="kb-jurnal' + (jurnal.length > 6 ? ' qisqa' : '') + '">' + jurnal.map(qator).join('') + '</ul>' +
-        (jurnal.length > 6 ? '<button type="button" class="kb-hammasi" data-kbhammasi="1">Hammasini ko‘rsatish</button>' : '')
+        (jurnal.length > 6 ? '<button type="button" class="kb-hammasi" data-kbhammasi="1">Hammasini ko‘rsatish (' + jurnal.length + ')</button>' : '')
       : '<p class="kb-bosh">Hali xabar yuborilmagan.</p>') +
   '</div>';
 }
@@ -5525,6 +5540,113 @@ function izDelegatsiya(list){
   });
 }
 
+/* ==================================================================
+   V236: ICHKI MA'LUMOT — faqat admin uchun (mijozga ko'rinmaydi):
+   raqam kimning nomida, tarif, raqamning operator krediti (har oy
+   summa va kun), eslatma sanasi (kelganda Telegram'ga xabar) va izoh.
+   Server: admin-credit.js → ichkiSaqla; eslatmalar:
+   check-credit-payments.js → ichkiTekshir.
+   ================================================================== */
+function ichSana(ymd){ const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd || ''); return m ? m[3] + '.' + m[2] + '.' + m[1] : ''; }
+function ichBugun(){ return new Date(Date.now() + 5 * 3600000).toISOString().slice(0, 10); }
+function ichKunFarq(ymd){
+  const a = Date.parse(ymd + 'T00:00:00Z'), b = Date.parse(ichBugun() + 'T00:00:00Z');
+  return Math.round((a - b) / 86400000);
+}
+function ichEslHolat(e){
+  if(!e || !e.sana) return null;
+  if(e.yuborildi) return { k:'ok', t:'yuborildi ✓' };
+  const f = ichKunFarq(e.sana);
+  if(f < 0) return { k:'otgan', t: Math.abs(f) + ' kun o‘tdi' };
+  if(f === 0) return { k:'bugun', t:'bugun' };
+  return { k: f <= 3 ? 'yaqin' : 'kut', t: f + ' kun qoldi' };
+}
+function ichkiBelgi(d){
+  const e = d.ichki && d.ichki.eslatma;
+  const h = ichEslHolat(e);
+  if(!h || h.k === 'ok') return '';
+  return '<span class="ich-belgi ' + h.k + '" title="' + escapeHtml(e.matn || 'Eslatma') + '">🔔 ' + ichSana(e.sana).slice(0, 5) + '</span>';
+}
+function ichkiBolim(d, tahrir){
+  const i = d.ichki || {};
+  const op = i.opKredit, e = i.eslatma, h = ichEslHolat(e);
+  const val = (typeof crVal === 'function') ? crVal(d) : '';
+  const bosh = !i.egasi && !i.tarif && !op && !e && !i.izoh;
+  const kat = (ic, nom, qiymat, cls) => '<div class="ich-k' + (cls ? ' ' + cls : '') + (qiymat ? '' : ' bosh') + '">' +
+    '<span class="ich-ic">' + ic + '</span><span class="ich-m"><small>' + nom + '</small><b>' + (qiymat || '—') + '</b></span></div>';
+  const korinish =
+    '<div class="ich-grid">' +
+      kat('🪪', 'Kimning nomida', escapeHtml(i.egasi || '')) +
+      kat('📶', 'Tarif', escapeHtml(i.tarif || '')) +
+      kat('💳', 'Operator krediti', op ? ((op.summa ? qzMoney(op.summa) + " so'm" : '') + (op.kun ? ' · har oy ' + op.kun + '-sanada' : '') + (op.oylar ? ' · ' + op.oylar + ' oy' : '')) : '') +
+      kat('🔔', 'Eslatma', e ? ichSana(e.sana) + (h ? ' <em class="ich-h ' + h.k + '">' + h.t + '</em>' : '') + (e.matn ? '<i>' + escapeHtml(e.matn) + '</i>' : '') : '', h ? 'e-' + h.k : '') +
+    '</div>' +
+    (i.izoh ? '<div class="ich-izoh">📝 ' + escapeHtml(i.izoh) + '</div>' : '') +
+    (i.at ? '<div class="ich-oxir">Oxirgi o‘zgarish: ' + kbVaqt(i.at) + (i.kim ? ' · ' + escapeHtml(i.kim) : '') + '</div>' : '');
+  const forma =
+    '<div class="ich-forma">' +
+      '<label><span>🪪 Raqam kimning nomida</span><input type="text" class="ich-egasi" maxlength="120" value="' + escapeHtml(i.egasi || '') + '" placeholder="Masalan: Rustamov Asadbek (bizning firma)"></label>' +
+      '<label><span>📶 Tarif</span><input type="text" class="ich-tarif" maxlength="80" value="' + escapeHtml(i.tarif || '') + '" placeholder="Masalan: Beeline «Status 75»"></label>' +
+      '<label class="ich-check"><input type="checkbox" class="ich-op"' + (op ? ' checked' : '') + '><span>💳 Raqamning operatorda o‘z krediti bor</span></label>' +
+      '<div class="ich-op-q"' + (op ? '' : ' hidden') + '>' +
+        '<label><span>Har oy summa</span><input type="number" class="ich-opsumma" min="0" value="' + (op && op.summa ? op.summa : '') + '" placeholder="150000"></label>' +
+        '<label><span>Har oyning nechanchi sanasi</span><input type="number" class="ich-opkun" min="1" max="31" value="' + (op && op.kun ? op.kun : '') + '" placeholder="10"></label>' +
+        '<label><span>Necha oy qolgan (ixtiyoriy)</span><input type="number" class="ich-opoylar" min="0" max="120" value="' + (op && op.oylar ? op.oylar : '') + '" placeholder="12"></label>' +
+      '</div>' +
+      '<div class="ich-ikki">' +
+        '<label><span>🔔 Eslatish sanasi</span><input type="date" class="ich-esana" value="' + (e && e.sana ? e.sana : '') + '"></label>' +
+        '<label><span>Eslatma matni</span><input type="text" class="ich-ematn" maxlength="200" value="' + escapeHtml(e && e.matn || '') + '" placeholder="Masalan: nomiga o‘tkazish, tarifni almashtirish"></label>' +
+      '</div>' +
+      '<label><span>📝 Qo‘shimcha izoh</span><textarea class="ich-izohm" rows="2" maxlength="500" placeholder="Faqat o‘zimiz uchun">' + escapeHtml(i.izoh || '') + '</textarea></label>' +
+      '<p class="ich-sir">🔒 Bu ma’lumot mijozga hech qayerda ko‘rinmaydi (kabinet, bot, PDF). Eslatma sanasi va operator krediti kunida bot sizga Telegram’da yozadi.</p>' +
+      '<div class="ich-tugmalar"><button type="button" class="ich-saqla" data-ichsaqla="' + d.id + '">Saqlash</button>' +
+      '<button type="button" class="ich-bekor" data-ichbekor="' + d.id + '">Bekor qilish</button></div>' +
+    '</div>';
+  return '<div class="ich-box' + (tahrir ? ' tahrir' : '') + '" data-ichbox="' + d.id + '">' +
+    '<div class="ich-sarl"><span class="ich-qulf">🔒</span><b>Ichki ma’lumot</b><i>faqat siz uchun</i>' +
+      (tahrir ? '' : '<button type="button" class="ich-tahrir" data-ichtahrir="' + d.id + '">' + (bosh ? '＋ Qo‘shish' : '✎ Tahrirlash') + '</button>') + '</div>' +
+    (tahrir ? forma : (bosh ? '<p class="ich-bo">Raqam kimning nomida, tarifi, operator krediti va eslatma sanasini yozib qo‘ying — faqat siz ko‘rasiz.</p>' : korinish)) +
+  '</div>';
+}
+function ichJoyida(id, tahrir){
+  const d = currentCreditContracts.find(c => c.id === id); if(!d) return;
+  const box = document.querySelector('[data-ichbox="' + CSS.escape(id) + '"]');
+  if(box) box.outerHTML = ichkiBolim(d, tahrir);
+  const it = document.querySelector('.qz-item[data-id="' + CSS.escape(id) + '"] .qzc-num');
+  if(it){ const b = it.querySelector('.ich-belgi'); if(b) b.remove(); const y = ichkiBelgi(d); if(y) it.insertAdjacentHTML('beforeend', y); }
+}
+function ichDelegatsiya(list){
+  if(list._ichDeleg) return; list._ichDeleg = true;
+  list.addEventListener('change', (e) => {
+    const c = e.target.closest && e.target.closest('.ich-op');
+    if(c){ const q = c.closest('.ich-forma').querySelector('.ich-op-q'); if(q) q.hidden = !c.checked; }
+  });
+  list.addEventListener('click', async (e) => {
+    const t = e.target;
+    const tb = t.closest('[data-ichtahrir]'); if(tb){ e.stopPropagation(); ichJoyida(tb.dataset.ichtahrir, true); return; }
+    const bk = t.closest('[data-ichbekor]'); if(bk){ e.stopPropagation(); ichJoyida(bk.dataset.ichbekor, false); return; }
+    const sv = t.closest('[data-ichsaqla]');
+    if(sv){
+      e.stopPropagation();
+      const f = sv.closest('.ich-forma'), id = sv.dataset.ichsaqla;
+      const V = (c) => (f.querySelector(c) || {}).value || '';
+      const op = !!(f.querySelector('.ich-op') || {}).checked;
+      const tana = { id, egasi: V('.ich-egasi'), tarif: V('.ich-tarif'), opKredit: op,
+        opSumma: Number(V('.ich-opsumma')) || 0, opKun: Number(V('.ich-opkun')) || 0, opOylar: Number(V('.ich-opoylar')) || 0,
+        eslatmaSana: (f.querySelector('input[type="date"].ich-esana') || {}).value || '', eslatmaMatn: V('.ich-ematn'), izoh: V('.ich-izohm') };
+      if(op && (tana.opKun < 1 || tana.opKun > 31)){ alert('Operator krediti uchun to‘lov sanasini (1–31) kiriting'); return; }
+      sv.disabled = true; sv.textContent = 'Saqlanmoqda…';
+      try{
+        const r = await creCall('ichkiSaqla', tana);
+        const d = currentCreditContracts.find(c => c.id === id); if(d) d.ichki = r.ichki;
+        try{ vibrate(40); }catch(_){}
+        if(typeof kbToast === 'function') kbToast('🔒 Ichki ma’lumot saqlandi');
+        ichJoyida(id, false);
+      }catch(err){ sv.disabled = false; sv.textContent = 'Saqlash'; alert(xatoOdamcha(err.message)); }
+    }
+  });
+}
+
 function kbToast(matn, xato){
   let el = document.getElementById('kbToast');
   if(!el){ el = document.createElement('div'); el.id = 'kbToast'; document.body.appendChild(el); }
@@ -5720,7 +5842,7 @@ function renderCreditList(contracts){
              gaplashayotganda shartnoma raqamini aytishi kerak bo'ladi,
              ilgari esa uni ko'rish uchun kartochkani ochish kerak edi. */
           (d.contractId ? '<u class="qzc-shid">Shartnoma № ' + escapeHtml(String(d.contractId)) + '</u>' : '') +
-          kbBelgi(d) + izBelgi(d) +
+          kbBelgi(d) + izBelgi(d) + ichkiBelgi(d) +
         '</span>' +
         // 2-ustun: holati
         '<span class="qzc qzc-state">' + qzPill(a) + '</span>' +
@@ -5763,6 +5885,7 @@ function renderCreditList(contracts){
         '<p class="qz-hint">To\'langan: <b>' + qzMoney(a.paidSum) + crVal(d) + '</b> · Qolgan: <b>' + qzMoney(a.debt) + crVal(d) + '</b> · Har oyning ' + d.paymentDay + '-sanasida</p>' +
 
         '<div class="qz-section-title">✈️ Telegram bot</div>' + kbBolim(d) +
+        ichkiBolim(d) +
         '<div class="qz-section-title">Oylar bo\'yicha jadval</div>' +
         '<div class="credit-months" data-oylar="' + d.id + '">' + oyChiplar(d) + '</div>' +
         '<div class="oy-panel" data-oypanel="' + d.id + '" hidden></div>' +
@@ -5989,6 +6112,7 @@ function renderCreditList(contracts){
      deb aniq so'raladi (allaqachon to'langan bo'lsa — "bekor qilasizmi?"). */
   /* V216: oy katakchasi endi oy panelini ochadi (to'lov + izoh) — qarang: izDelegatsiya */
   izDelegatsiya(list);
+  ichDelegatsiya(list);   /* V236 */
 
   /* ---- shartnoma ma'lumotlarini saqlash ---- */
   list.querySelectorAll('.cr-save-btn').forEach(btn => {

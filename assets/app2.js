@@ -2106,8 +2106,7 @@ function ofisBloki(){
   const { lat, lng } = ofisKoord();
   const manzil = esc(SETTINGS.officeAddress || (LANG==='ru' ? 'г. Ташкент' : 'Toshkent shahri'));
   const nom = encodeURIComponent('VIP RAQAMLAR');
-  const xarita = `https://yandex.uz/maps/?pt=${lng},${lat}&z=17&l=map&text=${nom}`;
-  const yol    = `https://yandex.uz/maps/?rtext=~${lat},${lng}&rtt=auto`;
+  void nom;
   return `
     <div class="card ofis" style="margin-top:12px">
       <div class="ofis-top">
@@ -2123,14 +2122,11 @@ function ofisBloki(){
         <span class="ofis-dot"></span>
       </div>
       <div class="ofis-btns">
-        <a class="btn" href="${xarita}" target="_blank" rel="noopener">
-          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4.5 3.5 6.8v13L9 17.5l6 3 5.5-2.3v-13L15 7.5z"></path><path d="M9 4.5v13M15 7.5v13"></path></svg>
-          ${t('Xaritani ochish')}
-        </a>
-        <a class="btn ghost" href="${yol}" target="_blank" rel="noopener">
-          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h7a3 3 0 0 0 3-3V7"></path><path d="M13 4.5 16 7l-3 2.5"></path><circle cx="5" cy="17" r="2.4"></circle><path d="M7.4 17H18a3 3 0 0 0 0-6"></path></svg>
-          ${t("Yo'nalish")}
-        </a>
+        <!-- V233: ilova tanlovi (Yandex Xarita / Yandex Go / Google / Uklon) -->
+        <button type="button" class="btn" data-ofisochish style="flex:1">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 21 3l-8.5 18-2.2-7.3z"></path></svg>
+          ${LANG === 'ru' ? 'Как добраться' : 'Qanday borish mumkin'}
+        </button>
       </div>
     </div>`;
 }

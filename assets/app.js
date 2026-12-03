@@ -1026,6 +1026,134 @@ function tgNote(sarlavha, item){
      3. Eski usul — yashirin maydon + execCommand('copy')
    Qaysi biri ishlasa ham mijozga "Raqam nusxalandi" xabari chiqadi.
    ================================================================== */
+/* ==================================================================
+   V233: OFIS MANZILI — Profil bo'limida xarita kartochkasi va
+   "qaysi ilova bilan borasiz?" tanlovi (Yandex Xarita, Yandex Go,
+   Google Xarita, Uklon). Koordinata: admin → Sozlamalar
+   (site_settings/general → officeLat/officeLng/officeAddress).
+   ================================================================== */
+function ofisMalumot(){
+  const la = parseFloat(SETTINGS.officeLat), ln = parseFloat(SETTINGS.officeLng);
+  return {
+    lat: Number.isFinite(la) ? la : 41.289757,
+    lng: Number.isFinite(ln) ? ln : 69.201657,
+    manzil: String(SETTINGS.officeAddress || '').trim() || (LANG === 'ru' ? 'г. Ташкент' : 'Toshkent shahri')
+  };
+}
+const OFIS_PIN = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-5.5 7-11a7 7 0 1 0-14 0c0 5.5 7 11 7 11z"></path><circle cx="12" cy="10" r="2.6"></circle></svg>';
+function ofisProfil(){
+  const joy = document.getElementById('ofisProfil'); if(!joy) return;
+  const o = ofisMalumot();
+  const imzo = o.lat + '|' + o.lng + '|' + o.manzil + '|' + LANG;
+  if(joy.dataset.imzo === imzo) return;
+  joy.dataset.imzo = imzo;
+  joy.innerHTML = `<div class="ofk">
+    <div class="ofk-xarita" aria-hidden="true">
+      <svg class="ofk-kocha" viewBox="0 0 400 150" preserveAspectRatio="xMidYMid slice">
+        <path d="M-10 108 C80 92 140 120 220 98 S340 70 420 84" />
+        <path d="M-10 40 C60 52 120 30 200 44 S330 64 420 36" class="ing" />
+        <path d="M120 -10 C112 40 132 90 118 170" />
+        <path d="M300 -10 C292 50 312 100 298 170" class="ing" />
+        <path d="M-10 72 L420 64" class="ing" />
+      </svg>
+      <span class="ofk-pin"><i></i><b>${OFIS_PIN}</b></span>
+      <span class="ofk-teg">VIP RAQAMLAR</span>
+    </div>
+    <div class="ofk-past">
+      <div class="ofk-matn">
+        <small>${LANG === 'ru' ? 'Наш офис' : 'Bizning ofis'}</small>
+        <b>${esc(o.manzil)}</b>
+      </div>
+      <button type="button" class="ofk-nus" data-ofisnusxa aria-label="${LANG === 'ru' ? 'Скопировать адрес' : 'Manzilni nusxalash'}">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2.5"></rect><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"></path></svg>
+      </button>
+    </div>
+    <button type="button" class="ofk-och" data-ofisochish>
+      <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 21 3l-8.5 18-2.2-7.3z"></path></svg>
+      <span>${LANG === 'ru' ? 'Как добраться' : 'Qanday borish mumkin'}</span>
+      <span class="ofk-ilovalar" aria-hidden="true"><i class="ya"></i><i class="yg"></i><i class="gm"></i><i class="uk"></i></span>
+    </button>
+  </div>`;
+}
+/* Ilovalar. https havolalari telefonda ilova o'rnatilgan bo'lsa O'SHA
+   ilovani ochadi, bo'lmasa brauzerdagi xaritani yoki do'konni. */
+function ofisIlovalar(){
+  const o = ofisMalumot();
+  const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+  return [
+    { k:'ya', nom:'Yandex Xarita', izoh: LANG === 'ru' ? 'Маршрут на карте' : 'Xaritada yo‘nalish',
+      url:`https://yandex.uz/maps/?rtext=~${o.lat},${o.lng}&rtt=auto&pt=${o.lng},${o.lat}&z=16` },
+    { k:'yg', nom:'Yandex Go', izoh: LANG === 'ru' ? 'Вызвать такси' : 'Taksi chaqirish',
+      url:`https://3.redirect.appmetrica.yandex.com/route?end-lat=${o.lat}&end-lon=${o.lng}&ref=vipraqamlar.uz&appmetrica_tracking_id=1178268795219780156` },
+    { k:'gm', nom:'Google Xarita', izoh: LANG === 'ru' ? 'Маршрут в Google' : 'Google’da yo‘nalish',
+      url:`https://www.google.com/maps/dir/?api=1&destination=${o.lat},${o.lng}` },
+    { k:'uk', nom:'Uklon', izoh: LANG === 'ru' ? 'Адрес скопируется' : 'Manzil nusxalanadi', nusxa:true,
+      url: ios ? 'https://apps.apple.com/app/id654646098' : 'https://play.google.com/store/search?q=uklon&c=apps' }
+  ];
+}
+function ofisTanlovOch(){
+  let ov = document.getElementById('ofisTanlov');
+  if(!ov){
+    ov = document.createElement('div');
+    ov.id = 'ofisTanlov'; ov.className = 'oft'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true');
+    document.body.appendChild(ov);
+    ov.addEventListener('click', (e) => {
+      if(e.target === ov || e.target.closest('[data-oftyop]')){ ofisTanlovYop(); return; }
+      const a = e.target.closest('[data-oftilova]');
+      if(a){
+        const il = ofisIlovalar().find(x => x.k === a.dataset.oftilova);
+        if(il && il.nusxa){
+          const o = ofisMalumot();
+          nusxaOl(o.manzil + ' (' + o.lat.toFixed(6) + ', ' + o.lng.toFixed(6) + ')',
+            LANG === 'ru' ? 'Адрес скопирован — вставьте в «Куда» в Uklon' : 'Manzil nusxalandi — Uklon’da «Qayerga» ga qo‘ying');
+        }
+        try{ trackPush && trackPush({ t:'ofis', a: a.dataset.oftilova }); }catch(_){}
+        setTimeout(ofisTanlovYop, 150);
+        return;   /* havola o'zi ochiladi (target=_blank) */
+      }
+      if(e.target.closest('[data-ofisnusxa]')){ const o = ofisMalumot(); nusxaOl(o.manzil, LANG === 'ru' ? 'Адрес скопирован' : 'Manzil nusxalandi'); }
+    });
+    document.addEventListener('keydown', (e) => { if(e.key === 'Escape' && ov.classList.contains('on')) ofisTanlovYop(); });
+  }
+  const o = ofisMalumot();
+  ov.innerHTML = `<div class="oft-pn">
+    <span class="oft-grip" aria-hidden="true"></span>
+    <div class="oft-sarl">
+      <span class="oft-pin">${OFIS_PIN}</span>
+      <div><b>${LANG === 'ru' ? 'Чем откроем?' : 'Qaysi ilova bilan borasiz?'}</b><i>${esc(o.manzil)}</i></div>
+      <button type="button" class="oft-x" data-oftyop aria-label="Yopish"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="oft-royxat">${ofisIlovalar().map((x, i) => `
+      <a class="oft-il" style="--i:${i}" data-oftilova="${x.k}" href="${esc(x.url)}" target="_blank" rel="noopener">
+        <span class="oft-ic ${x.k}" aria-hidden="true">${OFT_IC[x.k]}</span>
+        <span class="oft-m"><b>${x.nom}</b><i>${x.izoh}</i></span>
+        <svg class="oft-o" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+      </a>`).join('')}
+    </div>
+    <button type="button" class="oft-nus" data-ofisnusxa>
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2.5"></rect><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"></path></svg>
+      ${LANG === 'ru' ? 'Скопировать адрес' : 'Manzilni nusxalash'}
+    </button>
+  </div>`;
+  requestAnimationFrame(() => { ov.classList.add('on'); document.documentElement.classList.add('oft-ochiq'); });
+}
+function ofisTanlovYop(){
+  const ov = document.getElementById('ofisTanlov'); if(!ov) return;
+  ov.classList.remove('on'); document.documentElement.classList.remove('oft-ochiq');
+}
+/* Ilova belgilari — umumiy shakllar (rasmiy logotip emas), ilova ranglarida */
+const OFT_IC = {
+  ya: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s6.5-5.2 6.5-10.6A6.5 6.5 0 0 0 5.5 10.4C5.5 15.8 12 21 12 21z"/><circle cx="12" cy="10.2" r="2.4" fill="currentColor"/></svg>',
+  yg: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M5 16.5V12l1.6-4.2A2 2 0 0 1 8.5 6.5h7a2 2 0 0 1 1.9 1.3L19 12v4.5"/><path d="M4 16.5h16v1.8a1 1 0 0 1-1 1h-1.5a1 1 0 0 1-1-1v-.8H7.5v.8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M5.5 12h13"/></svg>',
+  gm: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4.5 3.5 6.8v13L9 17.5l6 3 5.5-2.3v-13L15 7.5z"/><path d="M9 4.5v13M15 7.5v13"/></svg>',
+  uk: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M7 5v8a5 5 0 0 0 10 0V5"/><path d="M4 19.5h16"/></svg>'
+};
+document.addEventListener('click', (e) => {
+  if(e.target.closest && e.target.closest('[data-ofisochish]')){ e.preventDefault(); ofisTanlovOch(); return; }
+  if(e.target.closest && e.target.closest('#ofisProfil [data-ofisnusxa]')){ const o = ofisMalumot(); nusxaOl(o.manzil, LANG === 'ru' ? 'Адрес скопирован' : 'Manzil nusxalandi'); }
+});
+try{ if(document.readyState !== 'loading') ofisProfil(); else document.addEventListener('DOMContentLoaded', ofisProfil); }catch(e){}
+
 function nusxaOl(txt, xabar){
   const ok = ()=>{
     haptic('ok');
@@ -1716,6 +1844,7 @@ async function sozlamalarniYukla(){
   const tgUrl = tidyLink(s.telegramLink, 't.me', 'vip_raqamlar_uz');
   if(tgA && tgUrl) tgA.href = tgUrl;
   const akTg = $('#akTg'); if(akTg && tgUrl) akTg.href = tgUrl;   /* V228: Aksiya bannerida ham */
+  try{ ofisProfil(); }catch(e){}                                  /* V233: ofis manzili */
 
   /* Instagram — HAR DOIM rasmiy kanal. Admin paneldagi qiymat qanday
      bo'lishidan qat'i nazar, boshqa sahifaga olib ketmaydi. */
@@ -4259,12 +4388,18 @@ function avtoQidiruvniYoz(){
 
 /* Yozish — 120 ms jim turgandan keyin qidiradi (har harfda emas) */
 function avtoYozildi(){
-  const reg = $('#avReg'), raq = $('#avRaqam');
+  const reg = $('#avReg'), raq = $('#avRaqam'), h1 = $('#avH1'), h2 = $('#avH2');
   if(reg){ const v = reg.value.replace(/\D/g, '').slice(0, 2); if(reg.value !== v) reg.value = v; }
-  if(raq){ const v = raq.value.replace(/\D/g, '').slice(0, 4); if(raq.value !== v) raq.value = v; }
-  /* Hudud kodi 2 xona bo'ldi — darhol asosiy raqamga o'tamiz */
-  if(reg && document.activeElement === reg && reg.value.length === 2 && raq && !raq.value) raq.focus();
-  const pl = $('#avPlate'); if(pl) pl.classList.toggle('toldi', !!(raq && raq.value));
+  if(raq){ const v = raq.value.replace(/\D/g, '').slice(0, 3); if(raq.value !== v) raq.value = v; }
+  /* V236: harflar — faqat lotin, katta */
+  const harf = (el, n) => { if(!el) return; const v = el.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, n); if(el.value !== v) el.value = v; };
+  harf(h1, 1); harf(h2, 2);
+  /* Plastinka bo'ylab o'zi keyingi katakka o'tadi: 01 → A → 123 → BC */
+  const a = document.activeElement;
+  if(a === reg && reg.value.length === 2) (h1 && !h1.value ? h1 : raq).focus();
+  else if(a === h1 && h1.value.length === 1 && raq) raq.focus();
+  else if(a === raq && raq.value.length === 3 && h2 && !h2.value) h2.focus();
+  const pl = $('#avPlate'); if(pl) pl.classList.toggle('toldi', !!((raq && raq.value) || (h1 && h1.value) || (h2 && h2.value) || (reg && reg.value)));
   clearTimeout(AV_TM);
   AV_TM = setTimeout(() => {
     const v = avtoQiymat();
@@ -4276,7 +4411,14 @@ function avtoYozildi(){
   }, 120);
 }
 document.addEventListener('input', (e) => {
-  if(e.target && (e.target.id === 'avRaqam' || e.target.id === 'avReg')) avtoYozildi();
+  if(e.target && (e.target.id === 'avRaqam' || e.target.id === 'avReg' || e.target.id === 'avH1' || e.target.id === 'avH2')) avtoYozildi();
+});
+/* V236: bo'sh katakda Backspace — oldingi katakka qaytadi */
+document.addEventListener('keydown', (e) => {
+  if(e.key !== 'Backspace' || !e.target || e.target.value) return;
+  const tartib = ['avReg', 'avH1', 'avRaqam', 'avH2'];
+  const i = tartib.indexOf(e.target.id);
+  if(i > 0){ const old = document.getElementById(tartib[i - 1]); if(old){ e.preventDefault(); old.focus(); old.value = old.value.slice(0, -1); avtoYozildi(); } }
 });
 document.addEventListener('click', (e) => {
   const mi = e.target.closest('[data-avmisol]');
@@ -4293,7 +4435,7 @@ document.addEventListener('click', (e) => {
     return;
   }
   if(e.target.closest('#avTozala')){
-    ['#avRaqam', '#avReg'].forEach(s => { const el = $(s); if(el) el.value = ''; });
+    ['#avRaqam', '#avReg', '#avH1', '#avH2'].forEach(s => { const el = $(s); if(el) el.value = ''; });
     avtoYozildi();
     const r = $('#avRaqam'); if(r) r.focus();
   }
@@ -4714,7 +4856,7 @@ function ikkinchiQism(){
   if(IKKINCHI_QISM) return IKKINCHI_QISM;
   IKKINCHI_QISM = new Promise((bajarildi, xato)=>{
     const s = document.createElement('script');
-    s.src = '/assets/app2.js?v=230';   /* V202: sw.js dagi V bilan BIR XIL bo'lishi SHART — aks holda oflayn rejimda bu fayl umuman yuklanmaydi */
+    s.src = '/assets/app2.js?v=237';   /* V202: sw.js dagi V bilan BIR XIL bo'lishi SHART — aks holda oflayn rejimda bu fayl umuman yuklanmaydi */
     s.async = true;
     s.onload = ()=> bajarildi(true);
     s.onerror = ()=>{ IKKINCHI_QISM = null; xato(new Error('app2 yuklanmadi')); };

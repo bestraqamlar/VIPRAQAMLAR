@@ -214,8 +214,8 @@ try{ if(localStorage.getItem('vip_avto_k') === '0') document.documentElement.cla
      assets/app.js boshidagi izoh). Yo'l ILDIZDAN boshlanadi —
      `/raqam/...` kabi chuqur manzillarda ham to'g'ri topilsin
      (ilgari shriftlarda aynan shu xato bo'lgan edi). -->
-<link rel="prefetch" as="style" href="/assets/sayt.css?v=230">
-<link rel="preload" as="script" href="/assets/app.js?v=230">
+<link rel="prefetch" as="style" href="/assets/sayt.css?v=237">
+<link rel="preload" as="script" href="/assets/app.js?v=237">
 <!-- V145: `preload` -> `prefetch`.
      `preload` brauzerga "bu fayl SHU SAHIFA uchun darhol kerak" deydi
      va uni birinchi chizish bilan RAQOBATLASHTIRADI. Firebase esa
@@ -835,12 +835,12 @@ html.low .screen.on { animation: auto ease 0s 1 normal none running none; }
      (brauzer uni darhol kerak emas deb biladi), kelgach `onload`
      uni `all` ga o'tkazadi va uslublar qo'llanadi. JS o'chiq
      bo'lsa `noscript` zaxirasi ishlaydi. -->
-<link rel="stylesheet" href="/assets/sayt.css?v=230" media="print" onload="this.media='all';this.onload=null">
+<link rel="stylesheet" href="/assets/sayt.css?v=237" media="print" onload="this.media='all';this.onload=null">
 <!-- V156: rang va zichlik qatlami. sayt.css dan KEYIN yuklanadi —
      u faqat tokenlarni va bir nechta o'lchamni qayta belgilaydi. -->
-<link rel="stylesheet" href="/assets/sayt-dizayn.css?v=230" media="print" onload="this.media='all';this.onload=null">
-<noscript><link rel="stylesheet" href="/assets/sayt-dizayn.css?v=230"></noscript>
-<noscript><link rel="stylesheet" href="/assets/sayt.css?v=230"></noscript>
+<link rel="stylesheet" href="/assets/sayt-dizayn.css?v=237" media="print" onload="this.media='all';this.onload=null">
+<noscript><link rel="stylesheet" href="/assets/sayt-dizayn.css?v=237"></noscript>
+<noscript><link rel="stylesheet" href="/assets/sayt.css?v=237"></noscript>
 </head>
 <body>
 <!-- V159: jonli fon. Ikkita yumshoq dog' juda sekin suriladi.
@@ -1057,9 +1057,10 @@ html.low .screen.on { animation: auto ease 0s 1 normal none running none; }
           <input id="avReg" type="text" inputmode="numeric" maxlength="2" autocomplete="off" placeholder="01" aria-label="Hudud kodi (ixtiyoriy)">
         </label>
         <span class="pl-main">
-          <span class="pl-harf" aria-hidden="true">A</span>
-          <input id="avRaqam" type="text" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="782" aria-label="Avtomobil raqamidagi sonlar">
-          <span class="pl-harf" aria-hidden="true">BC</span>
+          <!-- V236: harflar ham yoziladi (faqat lotin, katta). Qidiruv sonlar bo'yicha. -->
+          <input id="avH1" class="pl-hi" type="text" maxlength="1" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="O" aria-label="Birinchi harf">
+          <input id="avRaqam" type="text" inputmode="numeric" maxlength="3" autocomplete="off" placeholder="070" aria-label="Avtomobil raqamidagi sonlar">
+          <input id="avH2" class="pl-hi pl-hi2" type="text" maxlength="2" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="OO" aria-label="Oxirgi harflar">
         </span>
         <span class="pl-uz" aria-hidden="true"><i class="pl-flag"></i><em>UZ</em></span>
         <button type="button" class="pl-x" id="avTozala" aria-label="Tozalash">
@@ -1254,6 +1255,11 @@ html.low .screen.on { animation: auto ease 0s 1 normal none running none; }
         <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13M13 6.5 18.5 12 13 17.5"></path></svg>
       </span>
     </a>
+
+    <!-- V233: OFIS MANZILI — xarita kartochkasi; "Xaritada ochish" bosilsa
+         ilova tanlanadi: Yandex Xarita, Yandex Go, Google Xarita, Uklon.
+         Ma'lumot: admin → Sozlamalar → ofis manzili (app.js → ofisProfil) -->
+    <div id="ofisProfil"></div>
 
     <div class="eyebrow" style="margin-top:22px" data-t="Bo'limlar">Bo'limlar</div>
     <div class="ptiles" style="margin-top:12px">
@@ -1487,7 +1493,7 @@ html.low .screen.on { animation: auto ease 0s 1 normal none running none; }
      izoh). Sabab: uch fayl sekin telefonda 793 ms asosiy oqimni band
      qilardi, holbuki katalog ular bilan emas, `api-index` funksiyasi
      bilan keladi. -->
-<script defer src="/assets/app.js?v=230"></script>
+<script defer src="/assets/app.js?v=237"></script>
 <!-- ==================================================================
      "JONSIZ SAYT" QALQONI (V138)
      ------------------------------------------------------------------
