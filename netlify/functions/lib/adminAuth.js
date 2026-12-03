@@ -133,8 +133,8 @@ async function requireAdmin(event, opts) {
      (Firestore qoidalari ham xuddi shu shartni tekshiradi.) */
   /* V262: tasdiqlangan seans ham 24 soatdan keyin yaroqsiz — o'g'irlangan
      uzoq muddatli seans bilan kirib bo'lmaydi (qayta kirish + qayta tasdiq). */
-  if (decoded.tfaOn === true && Date.now() / 1000 - Number(decoded.auth_time) > 86400 && !(opts && opts.tfaShartEmas)) {
-    const err = new Error('Seans muddati tugadi (24 soat). Qaytadan kiring.');
+  if (decoded.tfaOn === true && Date.now() / 1000 - Number(decoded.tfaAt || decoded.auth_time) > 86400 && !(opts && opts.tfaShartEmas)) {
+    const err = new Error('Kirish tasdig‘i muddati tugadi (24 soat) — qayta tasdiqlang.');
     err.statusCode = 401;
     err.tfaKerak = true;
     throw err;
@@ -200,4 +200,14 @@ async function requireSuperAdmin(event) {
   return decoded;
 }
 
-module.exports = { requireAdmin, requireSuperAdmin };
+/* V266: shu seans tasdiqlanganmi va tasdiq 24 soatdan eskirmaganmi.
+   (Ilgari 24 soat KIRISH vaqtidan hisoblanardi — bir necha kun avval
+   kirgan admin tasdiqlansa ham darhol "yopiq" bo'lib qolardi va panel
+   saqlangan nusxaga o'tib, tugmalar ishlamay qolardi.) */
+function tfaYangimi(decoded) {
+  if (!decoded || decoded.tfaOn !== true) return true;
+  if (Number(decoded.tfa) !== Number(decoded.auth_time)) return false;
+  return Date.now() / 1000 - Number(decoded.tfaAt || decoded.auth_time) <= 86400;
+}
+
+module.exports = { tfaYangimi, requireAdmin, requireSuperAdmin };

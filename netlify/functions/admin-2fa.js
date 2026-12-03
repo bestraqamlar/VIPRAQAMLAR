@@ -104,7 +104,7 @@ exports.handler = async function (event) {
     const snap = await ref.get();
     const d = snap.exists ? (snap.data() || {}) : {};
     const yoqilgan = decoded.tfaOn === true && !!d.sir;
-    const shuKirishOk = decoded.tfaOn !== true || Number(decoded.tfa) === Number(decoded.auth_time);
+    const shuKirishOk = require('./lib/adminAuth').tfaYangimi(decoded);
 
     if (amal === 'holat') return javob(200, { ok: true, yoqilgan, tasdiqlangan: shuKirishOk });
 
@@ -128,7 +128,7 @@ exports.handler = async function (event) {
       const r = await kodTekshir(ref, d, b.kod, 'kutish');
       if (!r.ok) return javob(r.kod, { ok: false, error: r.xato });
       await ref.set({ sir: d.kutish, kutish: admin.firestore.FieldValue.delete(), yoqilganAt: Date.now(), email: decoded.email || '' }, { merge: true });
-      await claimQosh(decoded.uid, { tfaOn: true, tfa: decoded.auth_time });
+      await claimQosh(decoded.uid, { tfaOn: true, tfa: decoded.auth_time, tfaAt: Math.floor(Date.now() / 1000) });
       await J.yoz(decoded, { bolim: 'admins', amal: 'ruxsat', obyekt: decoded.email || decoded.uid, matn: '2FA (ikki bosqichli kirish) yoqildi' });
       return javob(200, { ok: true, yangilash: true });
     }
@@ -138,7 +138,7 @@ exports.handler = async function (event) {
       if (shuKirishOk) return javob(200, { ok: true });
       const r = await kodTekshir(ref, d, b.kod, 'sir');
       if (!r.ok) return javob(r.kod, { ok: false, error: r.xato });
-      await claimQosh(decoded.uid, { tfa: decoded.auth_time });
+      await claimQosh(decoded.uid, { tfa: decoded.auth_time, tfaAt: Math.floor(Date.now() / 1000) });
       return javob(200, { ok: true, yangilash: true });
     }
 

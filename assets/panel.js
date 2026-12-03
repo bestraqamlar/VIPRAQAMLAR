@@ -5268,6 +5268,11 @@ async function loadCreditContracts(){
     renderCreditList(currentCreditContracts);
     krdNavbatniChiz();
   }catch(err){
+    /* V266: sabab kirish tasdig'i (24 soat o'tgan) bo'lsa — tasdiq oynasi
+       chiqadi, tasdiqlangach ro'yxat o'zi qayta yuklanadi */
+    if(/tasdiq|Authenticator/i.test(String(err && err.message))){
+      if(await tfaQayta()) return loadCreditContracts();
+    }
     const kesh = krdKeshdanOl();
     if(!kesh){
       list.innerHTML = '<div class="krd-ogoh">' + escapeHtml(xatoOdamcha(err.message))
@@ -6233,11 +6238,26 @@ function qzRenderFilters(contracts){
 
   const kbHisob = '<div class="kb-hisob" title="Faol shartnomalar ichida">✈️ Botga ulangan: <b>' + c.tgbor + '</b> / ' + c.all +
     '<span class="kb-hisob-bar"><span style="width:' + (c.all ? Math.round(c.tgbor / c.all * 100) : 0) + '%"></span></span></div>';
-  box.innerHTML = krTaqsimot(contracts) + kbHisob + defs.map(f =>
-    '<button type="button" class="qz-chip' + f.cls + (qzFilter === f.key ? ' is-active' : '') + '" data-qzfilter="' + f.key + '">' +
-      f.label + '<span class="qz-chip-count">' + f.n + '</span>' +
+  /* V267: holat filtrlari — yuqoridagi ko'rsatkich kartochkalari uslubida
+     kichik plitkalar (bosiladi). Rangli chiziq, katta son, nom. */
+  /* V268: emoji o'rniga zamonaviy chiziqli ikonkalar (rangli plashkada) */
+  const QS = (d) => '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>';
+  const QT_IC = {
+    all:      QS('<path d="M3 12h4l3-8 4 16 3-8h4"/>'),
+    overdue:  QS('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M5 3 2 6M19 3l3 3"/>'),
+    muammoli: QS('<path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9z"/><path d="M12 8v5M12 16.5v.5"/>'),
+    soon:     QS('<rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4M8 14h3"/>'),
+    done:     QS('<rect x="2.5" y="3.5" width="19" height="5" rx="1.5"/><path d="M4.5 8.5v10a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-10M10 12.5h4"/>'),
+    tgyoq:    QS('<path d="M21 4 3 11l6 2.5M21 4l-4 16-5.5-6.5M21 4 9 13.5V19l3-3.5"/><path d="M3 3l18 18" opacity=".9"/>'),
+    vada:     QS('<path d="M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1z"/><path d="M16 5.5h1.5A1.5 1.5 0 0 1 19 7v13a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 20V7a1.5 1.5 0 0 1 1.5-1.5H8"/><path d="m9 14 2 2 4-4"/>')
+  };
+  box.innerHTML = krTaqsimot(contracts) + kbHisob + '<div class="qz-tiles">' + defs.map((f, i) =>
+    '<button type="button" class="qz-chip qz-tile qt-' + f.key + f.cls + (qzFilter === f.key ? ' is-active' : '') + (f.n ? '' : ' is-bosh') + '" data-qzfilter="' + f.key + '" style="--i:' + i + '">' +
+      '<i class="qt-ic" aria-hidden="true">' + (QT_IC[f.key] || '•') + '</i>' +
+      '<span class="qt-l" title="' + f.label.replace(/^[✈️🤝]+\s*/u, '') + '">' + ({ tgyoq:'Bot yo‘q', vada:'Va‘dalar' }[f.key] || f.label.replace(/^[✈️🤝]+\s*/u, '')) + '</span>' +
+      '<b class="qt-n qz-chip-count">' + f.n + '</b>' +
     '</button>'
-  ).join('');
+  ).join('') + '</div>';
 
   box.querySelectorAll('[data-qzfilter]').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -6588,7 +6608,7 @@ function renderCreditList(contracts){
     btn.addEventListener('click', async (e) => {
       e.stopPropagation();
       const contract = currentCreditContracts.find(c => c.id === btn.dataset.id);
-      if(!contract) return;
+      if(!contract){ krKeshdaBosildi(); return; }   /* V266: jim turmasin */
       const month = await confirmCreditPayment(contract, Number(btn.dataset.month));
       if(month == null) return;
       btn.disabled = true;
@@ -6611,7 +6631,7 @@ function renderCreditList(contracts){
     btn.addEventListener('click', async (e) => {
       e.stopPropagation();
       const contract = currentCreditContracts.find(c => c.id === btn.dataset.id);
-      if(!contract) return;
+      if(!contract){ krKeshdaBosildi(); return; }   /* V266: jim turmasin */
       const month = await confirmCreditPayment(contract, Number(btn.dataset.month));
       if(month == null) return;
       btn.disabled = true;
@@ -17040,4 +17060,90 @@ setTimeout(function tfaKut(){ if(window.__WHOAMI) tfaTaklifYangila(); else setTi
       msg.textContent = '✓ Saqlandi — saytda "Kafolatlar" sahifasida ko‘rinadi'; msg.style.color = '';
     }catch(err){ msg.textContent = 'Xato: ' + err.message; msg.style.color = 'var(--red, #F04438)'; }
   });
+})();
+
+
+/* ==================================================================
+   V266 — SEANS DAVOMIDA KIRISH TASDIG'INI NAZORAT QILISH
+   Tasdiq 24 soat amal qiladi. Muddat tugasa (panel ochiq turgan
+   bo'lsa ham) tasdiq oynasi o'zi chiqadi — tugmalar "jim" ishlamay
+   qolmaydi. Tasdiqlangach panel ma'lumoti qayta yuklanadi.
+   ================================================================== */
+let TFA_QAYTA_BAND = null;
+async function tfaQayta(){
+  if(TFA_QAYTA_BAND) return TFA_QAYTA_BAND;
+  TFA_QAYTA_BAND = (async () => {
+    try{
+      const u = firebase.auth().currentUser; if(!u) return false;
+      const tok = await u.getIdToken(true);
+      const r = await fetch('/.netlify/functions/admin-whoami', { headers:{ 'Authorization':'Bearer ' + tok } });
+      const w = await r.json().catch(() => ({}));
+      if(!w || !w.ok) return false;
+      window.__WHOAMI = w;
+      if(!(w.tfaOn && !w.tfaOk)) return false;
+      await tfaDarvoza();
+      return true;
+    }catch(e){ return false; }
+    finally{ setTimeout(() => { TFA_QAYTA_BAND = null; }, 1000); }
+  })();
+  return TFA_QAYTA_BAND;
+}
+setInterval(async () => {
+  if(document.hidden || !(window.__WHOAMI && window.__WHOAMI.tfaOn)) return;
+  try{
+    const u = firebase.auth().currentUser; if(!u || typeof u.getIdTokenResult !== 'function') return;
+    const c = (await u.getIdTokenResult()).claims || {};
+    const eski = Date.now() / 1000 - Number(c.tfaAt || c.auth_time || 0) > 86400 - 60;
+    if(c.tfaOn && (Number(c.tfa) !== Number(c.auth_time) || eski)){
+      if(await tfaQayta()){ try{ if(typeof loadCreditContracts === 'function' && document.getElementById('paneCredit') && document.getElementById('paneCredit').classList.contains('active')) loadCreditContracts(); }catch(e){} try{ if(typeof refreshOrders === 'function') refreshOrders(); }catch(e){} }
+    }
+  }catch(e){}
+}, 5 * 60000);
+function krKeshdaBosildi(){
+  const t = 'Bu saqlangan nusxa — baza bilan aloqa tiklanmoqda…';
+  if(typeof kbToast === 'function') kbToast(t, true); else alert(t);
+  try{ loadCreditContracts(); }catch(e){}
+}
+
+/* ==================================================================
+   V267 — SONLAR "SANAB" CHIQADI (ko'rsatkich kartochkalari)
+   Faqat sof butun son yozilgan joylarda (masalan "12", "1 250"),
+   o'zgarganda oldingi qiymatdan yangisigacha ~0.6 s. Harakatni
+   kamaytirish yoqilgan bo'lsa — darhol.
+   ================================================================== */
+(function sonlarniJonlantir(){
+  const SEL = '.qz-stat-value, .kpi-n, .dash-stat-num, .qt-n, .zk-stat-num';
+  const kamHarakat = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const fmt = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  const ESKI = new Map();
+  function jonlantir(el){
+    if(el.children.length) return;                       /* ichida boshqa element bor — tegmaymiz */
+    const t = el.textContent.trim();
+    if(!/^\d{1,3}( ?\d{3})*$/.test(t)) return;
+    const yangi = Number(t.replace(/\s/g, ''));
+    /* qayta chizilganda (filtr bosilganda) har safar 0 dan sanamasin —
+       oldingi qiymat kartochka nomi bo'yicha eslab qolinadi */
+    const ota = el.closest('[data-qzfilter], .qz-stat, .kpi, .dash-stat-card, .zk-stat');
+    const kalit = ota ? (ota.dataset.qzfilter || (ota.querySelector('.qz-stat-label, .kpi-l, .dash-stat-label, span') || {}).textContent || '') : '';
+    const eski = el.dataset.son != null ? Number(el.dataset.son) : (kalit && ESKI.has(kalit) ? ESKI.get(kalit) : 0);
+    el.dataset.son = String(yangi);
+    if(kalit) ESKI.set(kalit, yangi);
+    if(kamHarakat || yangi === eski || yangi > 1e7) return;
+    el.dataset.jon = '1';
+    const t0 = performance.now(), dur = 650;
+    const qadam = (t) => {
+      const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+      const v = Math.round(eski + (yangi - eski) * e);
+      el.textContent = fmt(v);
+      if(k < 1 && el.isConnected && el.dataset.son === String(yangi)) requestAnimationFrame(qadam);
+      else{ if(el.dataset.son === String(yangi)) el.textContent = fmt(yangi); delete el.dataset.jon; }
+    };
+    requestAnimationFrame(qadam);
+  }
+  let rejada = false;
+  const tekshir = () => { rejada = false; document.querySelectorAll(SEL).forEach(el => { if(el.dataset.jon) return; const t = el.textContent.trim().replace(/\s/g, ''); if(el.dataset.son !== t) jonlantir(el); }); };
+  try{
+    new MutationObserver(() => { if(!rejada){ rejada = true; requestAnimationFrame(tekshir); } })
+      .observe(document.body, { childList:true, subtree:true });
+  }catch(e){}
 })();

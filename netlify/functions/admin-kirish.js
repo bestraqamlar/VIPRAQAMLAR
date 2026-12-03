@@ -28,7 +28,7 @@ async function claimQosh(uid, qosh, olib) {
   (olib || []).forEach(k => { delete c[k]; });
   await admin.auth().setCustomUserClaims(uid, c);
 }
-async function ochish(decoded) { await claimQosh(decoded.uid, { tfa: decoded.auth_time }); }
+async function ochish(decoded) { await claimQosh(decoded.uid, { tfa: decoded.auth_time, tfaAt: Math.floor(Date.now() / 1000) }); }
 
 async function hammaAdminlar() {
   const r = []; let sahifa;
@@ -47,7 +47,7 @@ exports.handler = async function (event) {
   catch (err) { return javob(err.statusCode || 401, { ok: false, error: err.message }); }
   let b = {}; try { b = JSON.parse(event.body || '{}'); } catch (e) {}
   const db = admin.firestore();
-  const ochiq = decoded.tfaOn !== true || Number(decoded.tfa) === Number(decoded.auth_time);
+  const ochiq = require('./lib/adminAuth').tfaYangimi(decoded);
 
   try {
     if (b.action === 'sorov') {
@@ -93,12 +93,15 @@ exports.handler = async function (event) {
         }
         await ref.set({ holat: 'ok', hal: Date.now(), halIsm: 'kod orqali' }, { merge: true });
         await K.xabarniYangila(d, '✅ Kod bilan kirildi');
-        d.holat = 'ok';
+        d.holat = 'ok'; d.hal = Date.now();
       }
       if (d.holat === 'kutish' && Date.now() > d.gacha) { await ref.set({ holat: 'eskirdi' }, { merge: true }); await K.xabarniYangila(d, '⌛ Eskirdi'); return javob(200, { ok: true, holat: 'eskirdi' }); }
       if (d.holat === 'ok') {
+        /* V266: eski (5 daqiqadan oldingi) ruxsat bilan seansni "yangilab"
+           bo'lmaydi — har 24 soatda YANGI tasdiq kerak. */
+        if (Date.now() - Number(d.hal || 0) > K.UMR) return javob(200, { ok: true, holat: 'eskirdi' });
+        await ochish(decoded);
         if (!d.ishlatildi) {
-          await ochish(decoded);
           await ref.set({ ishlatildi: Date.now() }, { merge: true });
           await J.yoz(decoded, { bolim: 'admins', amal: 'ruxsat', obyekt: decoded.email || decoded.uid, matn: 'Panelga kirish tasdiqlandi (' + (d.halIsm || 'Telegram') + ') · IP ' + (d.ip || '?') + (d.geo ? ' · ' + d.geo : '') });
         }
@@ -129,7 +132,7 @@ exports.handler = async function (event) {
       for (const u of adminlar) {
         if (b.yoq) {
           /* o'zini qulflab qo'ymasin: shu seansi darhol tasdiqlangan */
-          await claimQosh(u.uid, u.uid === decoded.uid ? { tfaOn: true, tfa: decoded.auth_time } : { tfaOn: true });
+          await claimQosh(u.uid, u.uid === decoded.uid ? { tfaOn: true, tfa: decoded.auth_time, tfaAt: Math.floor(Date.now() / 1000) } : { tfaOn: true });
         } else if (!authOn.has(u.uid)) {
           await claimQosh(u.uid, null, ['tfaOn', 'tfa']);
         }

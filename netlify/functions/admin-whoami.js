@@ -37,7 +37,7 @@ exports.handler = async function (event) {
         email: decoded.email || null,
         /* V260: 2FA holati */
         tfaOn: decoded.tfaOn === true,
-        tfaOk: decoded.tfaOn !== true || Number(decoded.tfa) === Number(decoded.auth_time)
+        tfaOk: require('./lib/adminAuth').tfaYangimi(decoded)
       })
     };
   } catch (err) {
