@@ -5283,10 +5283,22 @@ function kbVaqt(ms){
   const ik = n => String(n).padStart(2, '0');
   return ik(d.getDate()) + '.' + ik(d.getMonth() + 1) + '.' + d.getFullYear() + ' ' + ik(d.getHours()) + ':' + ik(d.getMinutes());
 }
-function kbBelgi(d){
-  if(d.customerChatId){
+/* V251: shartnomaning Telegram QURILMALARI (server: lib/kreditXabar.js →
+   qurilmalar() bilan bir xil). Eski shartnoma: customerChatId = 1-qurilma. */
+function kbQurilmalar(d){
+  const q = (Array.isArray(d.tgQurilmalar) ? d.tgQurilmalar : []).map(x => Object.assign({}, x, { chatId: String(x.chatId) }));
+  if(d.customerChatId && !q.some(x => x.chatId === String(d.customerChatId))){
     const u = d.tgUlangan || {};
-    return '<span class="kb-tg on" title="Telegram botga ulangan' + (u.at ? ' · ' + kbVaqt(u.at) : '') + '">✈️ <b>✓</b></span>';
+    q.push({ chatId: String(d.customerChatId), ism: u.ism || null, username: u.username || null, usul: u.usul || null, at: u.at || null, faol: true });
+  }
+  return q.sort((a, b) => ((b.faol !== false) - (a.faol !== false)) || ((b.at || 0) - (a.at || 0)));
+}
+function kbFaolSoni(d){ return kbQurilmalar(d).filter(x => x.faol !== false).length; }
+function kbBelgi(d){
+  const n = kbFaolSoni(d);
+  if(n){
+    const u = d.tgUlangan || {};
+    return '<span class="kb-tg on" title="Telegram botga ulangan: ' + n + ' ta qurilma' + (u.at ? ' · oxirgisi ' + kbVaqt(u.at) : '') + '">✈️ <b>' + (n > 1 ? n : '✓') + '</b></span>';
   }
   return '<span class="kb-tg" title="Telegram botga ulanmagan — eslatmalar bormaydi">✈️ —</span>';
 }
@@ -5295,7 +5307,9 @@ function kbBolim(d){
      xabarlar tarixi vaqt chizig'i ko'rinishida; panelning qorong'i va
      yorug' ranglariga moslashadi (avval qorong'ida OQ quti chiqardi). */
   const u = d.tgUlangan || {};
-  const on = !!d.customerChatId;
+  const qur = kbQurilmalar(d);
+  const faolN = qur.filter(x => x.faol !== false).length;
+  const on = faolN > 0;
   const jurnal = Array.isArray(d.tgJurnal) ? d.tgJurnal.slice().reverse() : [];
   const RANG = { oldin:'kok', tolandi:'yashil', yakun:'yashil', kechik:'sariq', bekor:'qizil', ulandi:'kok', uzildi:'kul', qolda:'binafsha', holat:'kul' };
   const qator = (j) => {
@@ -5305,6 +5319,8 @@ function kbBolim(d){
     if(j.tur === 'kechik' && j.kun) qoshimcha.push(j.kun + ' kun kechikkan');
     if(j.tur === 'oldin' && j.kun !== undefined) qoshimcha.push(j.kun === 0 ? 'to‘lov kuni' : j.kun + ' kun oldin');
     if(j.tur === 'ulandi' && j.usul) qoshimcha.push(KB_USUL[j.usul] || j.usul);
+    if(j.qurilma) qoshimcha.push('📱 ' + escapeHtml(String(j.qurilma)));
+    if(j.hammasi) qoshimcha.push('barcha qurilmalar');
     if(j.kim) qoshimcha.push(escapeHtml(String(j.kim)));
     return '<li class="kb-j r-' + (j.ok === false ? 'qizil' : (RANG[j.tur] || 'kul')) + (j.ok === false ? ' xato' : '') + '">' +
       '<span class="kb-j-ic">' + t[0] + '</span>' +
@@ -5323,7 +5339,7 @@ function kbBolim(d){
       '<span class="kb-avatar' + (on ? ' on' : '') + '">' + TG + '<span class="kb-dot' + (on ? ' on' : '') + '"></span></span>' +
       '<div class="kb-holat-m">' +
         (on
-          ? '<b>Telegram botga ulangan</b><i>' +
+          ? '<b>Telegram botga ulangan' + (faolN > 1 ? ' · ' + faolN + ' ta qurilma' : '') + '</b><i>' +
               (u.at ? kbVaqt(u.at) : '') + (u.usul ? ' · ' + (KB_USUL[u.usul] || u.usul) : '') +
               (u.username ? ' · @' + escapeHtml(u.username) : (u.ism ? ' · ' + escapeHtml(u.ism) : '')) + '</i>'
           : '<b>Botga ulanmagan</b><i>Mijozga shaxsiy havolani yuboring — bir bosishda ulanadi va eslatmalar o‘zi boradi.</i>') +
@@ -5334,9 +5350,27 @@ function kbBolim(d){
       '<button type="button" class="kb-btn asosiy" data-kbhavola="' + d.id + '">' + IC.havola + '<span>Bot havolasini nusxalash</span></button>' +
       (on
         ? '<button type="button" class="kb-btn" data-kbeslat="' + d.id + '">' + IC.eslat + '<span>Hozir eslatma yuborish</span></button>' +
-          '<button type="button" class="kb-btn xavf" data-kbuz="' + d.id + '">' + IC.uz + '<span>Uzish</span></button>'
+          '<button type="button" class="kb-btn xavf" data-kbuz="' + d.id + '">' + IC.uz + '<span>' + (faolN > 1 ? 'Hammasini uzish' : 'Uzish') + '</span></button>'
         : '') +
     '</div>' +
+    /* V251: ULANGAN QURILMALAR — har birini alohida uzish / qayta yoqish */
+    (qur.length
+      ? '<div class="kb-jurnal-sarl"><span class="kb-js-t">Qurilmalar</span> <span class="kb-js-n">' + faolN + ' / ' + qur.length + '</span></div>' +
+        '<ul class="kb-qur">' + qur.map(x => {
+          const faol = x.faol !== false;
+          const nom = x.ism || (x.username ? '@' + x.username : 'Telegram foydalanuvchi');
+          const bosh = String(nom).replace(/^@/, '').trim().split(/\s+/).map(w => w[0] || '').join('').slice(0, 2).toUpperCase() || 'TG';
+          const izoh = [x.username && x.ism ? '@' + escapeHtml(x.username) : '', KB_USUL[x.usul] || escapeHtml(x.usul || ''),
+            x.at ? 'ulangan ' + kbVaqt(x.at) : '', 'ID ' + escapeHtml(String(x.chatId).slice(0, 4)) + '…' + escapeHtml(String(x.chatId).slice(-3))].filter(Boolean).join(' · ');
+          return '<li class="kb-q' + (faol ? ' faol' : '') + '">' +
+            '<span class="kb-q-av">' + escapeHtml(bosh) + '<i></i></span>' +
+            '<span class="kb-q-m"><b>' + escapeHtml(nom) + '</b><i>' + izoh + '</i>' +
+              (!faol ? '<em>uzilgan' + (x.uzilganAt ? ' ' + kbVaqt(x.uzilganAt) : '') + (x.uzganKim ? ' · ' + escapeHtml(String(x.uzganKim).replace(/@.*/, '')) : '') + '</em>' : '') + '</span>' +
+            '<button type="button" class="kb-q-b' + (faol ? ' uz' : ' yoq') + '" data-kbq="' + d.id + '|' + escapeHtml(x.chatId) + '|' + (faol ? 'uzish' : 'yoqish') + '">' +
+              (faol ? 'Uzish' : 'Qayta yoqish') + '</button>' +
+          '</li>';
+        }).join('') + '</ul>'
+      : '') +
     '<div class="kb-jurnal-sarl"><span class="kb-js-t">Xabarlar tarixi</span>' + (jurnal.length ? ' <span class="kb-js-n">' + jurnal.length + '</span>' : '') + '</div>' +
     (jurnal.length
       ? '<ul class="kb-jurnal' + (jurnal.length > 6 ? ' qisqa' : '') + '">' + jurnal.map(qator).join('') + '</ul>' +
@@ -5707,7 +5741,8 @@ function ygBlok(id, kalit, ikon, sarlavha, xulosa, tana){
 }
 function kbXulosa(d){
   const n = Array.isArray(d.tgJurnal) ? d.tgJurnal.length : 0;
-  return (d.customerChatId ? '<em class="yg-p yashil">● Ulangan</em>' : '<em class="yg-p kul">○ Ulanmagan</em>') +
+  const fn = kbFaolSoni(d);
+  return (fn ? '<em class="yg-p yashil">● ' + (fn > 1 ? fn + ' qurilma' : 'Ulangan') + '</em>' : '<em class="yg-p kul">○ Ulanmagan</em>') +
     (n ? '<em class="yg-p">' + n + ' xabar</em>' : '');
 }
 function ichXulosa(d){
@@ -6285,10 +6320,24 @@ function renderCreditList(contracts){
   list.querySelectorAll('[data-kbuz]').forEach(btn => {
     btn.addEventListener('click', async (e) => {
       e.stopPropagation();
-      if(!confirm('Shartnoma Telegram\u2018dan uzilsinmi? Mijozga eslatmalar bormay qoladi (havola orqali qayta ulanishi mumkin).')) return;
+      if(!confirm('Shartnomaga ulangan BARCHA Telegram qurilmalari uzilsinmi? Mijozga eslatmalar bormay qoladi. Qurilmalar ro‘yxatda qoladi — keyin har birini qayta yoqish mumkin.')) return;
       btn.disabled = true;
       try{ await creCall('tgUzish', { id: btn.dataset.kbuz }); kbToast('✓ Uzildi'); loadCreditContracts(); }
       catch(err){ kbToast(xatoOdamcha(err.message), true); btn.disabled = false; }
+    });
+  });
+  /* V251: bitta qurilmani uzish / qayta yoqish */
+  list.querySelectorAll('[data-kbq]').forEach(btn => {
+    btn.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      const [id, chatId, amal] = btn.dataset.kbq.split('|');
+      if(amal === 'uzish' && !confirm('Shu qurilma uzilsinmi? Unga eslatmalar bormay qoladi va u o‘zi qayta ulana olmaydi (faqat siz qayta yoqasiz).')) return;
+      btn.disabled = true;
+      try{
+        await creCall('tgQurilma', { id, chatId, amal });
+        kbToast(amal === 'uzish' ? '✓ Qurilma uzildi' : '✓ Qurilma qayta yoqildi');
+        loadCreditContracts();
+      }catch(err){ kbToast(xatoOdamcha(err.message), true); btn.disabled = false; }
     });
   });
   list.querySelectorAll('[data-kbhammasi]').forEach(btn => {

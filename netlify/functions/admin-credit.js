@@ -356,6 +356,9 @@ async function addContract(body, decoded) {
     jadvalV: JADVAL_V,
     additionalInfo: info, createdAt: startTs, payments, contractStatus: 'active',
     customerChatId, passportNumber, birthDate, permanentAddress, jshshir, tuzilish,
+    /* V251: qurilmalar ro'yxati (buyurtmadan topilgan chat — 1-qurilma) */
+    tgQurilmalar: customerChatId ? [{ chatId: String(customerChatId), usul: 'buyurtma', at: Date.now(), birinchi: Date.now(), faol: true }] : [],
+    tgChatIdlar: customerChatId ? [String(customerChatId)] : [],
     // Kim qo'shgani — HAR DOIM tekshirilgan tokendan olinadi, mijoz
     // tomonidan yuborilmaydi (qarang: getSummary/list izolyatsiya mantig'i).
     addedByUid: decoded.uid
@@ -425,9 +428,9 @@ async function updatePayment(body, decoded) {
      ko'rinadi, jadval esa 3 kun ichida qayta urinadi. */
   const patch = { payments };
   let xabar = null;
-  if (tolandi && data.customerChatId && !(tolandi.tg && tolandi.tg.tolandi)) {
+  if (tolandi && K.faolChatlar(data).length && !(tolandi.tg && tolandi.tg.tolandi)) {
     const joriy = Object.assign({}, data, { payments });
-    const r = await K.yubor(data.customerChatId, K.matnTolandi(joriy, tolandi));
+    const r = await K.yuborHammaga(data, K.matnTolandi(joriy, tolandi));   /* V251: barcha faol qurilmalarga */
     tolandi.tg = Object.assign({}, tolandi.tg || {}, { tolandi: Date.now() });
     patch.tgJurnal = K.jurnalgaQosh(data.tgJurnal, K.jurnalYozuvi(K.holat(joriy).hammasi ? 'yakun' : 'tolandi', r, { oy: tolandi.month }));
     xabar = r.ok ? 'yuborildi' : ('yuborilmadi: ' + r.xato);
@@ -563,15 +566,15 @@ async function shartnomaOl(body, decoded) {
 }
 async function botHavolaOl(body, decoded) {
   const { data, id } = await shartnomaOl(body, decoded);
-  return { havola: K.botHavola(data.contractId || id), ulangan: !!data.customerChatId };
+  return { havola: K.botHavola(data.contractId || id), ulangan: K.faolChatlar(data).length > 0 };
 }
 async function eslatmaYubor(body, decoded) {
   const { ref, data } = await shartnomaOl(body, decoded);
-  if (!data.customerChatId) {
+  if (!K.faolChatlar(data).length) {
     const err = new Error('Mijoz botga ulanmagan — avval unga bot havolasini yuboring'); err.statusCode = 400; throw err;
   }
   const m = K.matnHolat(data, Date.now());
-  const r = await K.yubor(data.customerChatId, m.matn);
+  const r = await K.yuborHammaga(data, m.matn);
   await ref.update({ tgJurnal: K.jurnalgaQosh(data.tgJurnal, K.jurnalYozuvi('qolda', r, { asl: m.tur, kim: decoded.email || decoded.uid || '' })) });
   await J.yoz(decoded, { bolim: 'credit', amal: 'eslatma', obyektId: body.id, obyekt: jBelgi(data, body.id),
     matn: 'Mijozga Telegram eslatma yuborildi' + (r.ok ? '' : ' (yetib bormadi: ' + r.xato + ')') });
@@ -580,12 +583,36 @@ async function eslatmaYubor(body, decoded) {
 }
 async function tgUzish(body, decoded) {
   const { ref, data } = await shartnomaOl(body, decoded);
-  await ref.update({
-    customerChatId: null, tgUlangan: null,
-    tgJurnal: K.jurnalgaQosh(data.tgJurnal, K.jurnalYozuvi('uzildi', { ok: true }, { kim: decoded.email || decoded.uid || '' }))
-  });
-  await J.yoz(decoded, { bolim: 'credit', amal: 'telegram', obyektId: body.id, obyekt: jBelgi(data, body.id), matn: "Mijoz Telegram'dan uzildi" });
-  return { ok: true };
+  /* V251: HAMMA qurilma uziladi, lekin ro'yxatda qoladi (keyin qayta yoqish mumkin) */
+  const kim = decoded.email || decoded.uid || '';
+  const q = K.qurilmalar(data).map(x => x.faol === false ? x : Object.assign({}, x, { faol: false, uzilganAt: Date.now(), uzganKim: kim }));
+  await ref.update(Object.assign(K.qurilmaPatch(q), {
+    tgUlangan: null,
+    tgJurnal: K.jurnalgaQosh(data.tgJurnal, K.jurnalYozuvi('uzildi', { ok: true }, { kim, hammasi: true }))
+  }));
+  await J.yoz(decoded, { bolim: 'credit', amal: 'telegram', obyektId: body.id, obyekt: jBelgi(data, body.id), matn: "Mijozning barcha Telegram qurilmalari uzildi" });
+  return { ok: true, tgQurilmalar: K.qurilmaPatch(q).tgQurilmalar };
+}
+/* V251: BITTA qurilmani uzish yoki qayta yoqish */
+async function tgQurilma(body, decoded) {
+  const { ref, data } = await shartnomaOl(body, decoded);
+  const chatId = String(body.chatId || '').slice(0, 30);
+  const amal = body.amal === 'yoqish' ? 'yoqish' : 'uzish';
+  const kim = decoded.email || decoded.uid || '';
+  const q = K.qurilmalar(data);
+  const i = q.findIndex(x => x.chatId === chatId);
+  if (i < 0) { const err = new Error('Qurilma topilmadi'); err.statusCode = 404; throw err; }
+  q[i] = amal === 'uzish'
+    ? Object.assign({}, q[i], { faol: false, uzilganAt: Date.now(), uzganKim: kim })
+    : Object.assign({}, q[i], { faol: true, uzilganAt: null, uzganKim: null, qaytaYoqildi: Date.now(), yoqganKim: kim });
+  const patch = K.qurilmaPatch(q);
+  const nom = q[i].ism || (q[i].username ? '@' + q[i].username : 'chat ' + chatId);
+  await ref.update(Object.assign({}, patch, {
+    tgJurnal: K.jurnalgaQosh(data.tgJurnal, K.jurnalYozuvi(amal === 'uzish' ? 'uzildi' : 'ulandi', { ok: true }, { kim, qurilma: nom, qolda: true }))
+  }));
+  await J.yoz(decoded, { bolim: 'credit', amal: 'telegram', obyektId: body.id, obyekt: jBelgi(data, body.id),
+    matn: (amal === 'uzish' ? 'Telegram qurilmasi uzildi: ' : 'Telegram qurilmasi qayta yoqildi: ') + nom });
+  return { ok: true, tgQurilmalar: patch.tgQurilmalar, customerChatId: patch.customerChatId };
 }
 
 /* V242: SHARTNOMA PDF (admin) — "Muvaffaqiyatli" oynasidagi
@@ -780,6 +807,7 @@ exports.handler = async function (event) {
       case 'botHavola':      result = await botHavolaOl(body, decoded); break;
       case 'eslatmaYubor':   result = await eslatmaYubor(body, decoded); break;
       case 'tgUzish':        result = await tgUzish(body, decoded); break;
+      case 'tgQurilma':      result = await tgQurilma(body, decoded); break;
       case 'ichkiSaqla':     result = await ichkiSaqla(body, decoded); break;
       case 'oyIzoh':         result = await oyIzoh(body, decoded); break;
       case 'oyIzohOchir':    result = await oyIzohOchir(body, decoded); break;

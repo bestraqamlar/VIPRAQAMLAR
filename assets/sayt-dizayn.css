@@ -3182,3 +3182,172 @@ html.low .ofk-och::after{ display:none; }
 .avk-namuna .plate.sm .pl-main b{ background:rgba(255,196,0,.24); box-shadow:inset 0 -0.08em 0 rgba(230,164,0,.85);
   border-radius:calc(var(--pl-h) * .07); padding:0 .05em; }
 .plate .pl-reg, .plate .pl-main{ align-items:center; }
+
+
+/* =====================================================================
+   36. V249 — avto qidiruv: harflar doim xira namuna; bosh sahifa
+   kartochkasi matni telefonda markazda
+   ===================================================================== */
+.plate.toldi .pl-harf, .plate .pl-harf{ color:rgba(18,20,23,.2) !important; }
+@media (max-width:899px){
+  .avto-kirish .avk-matn{ display:flex; flex-direction:column; align-items:center; text-align:center; }
+  .avto-kirish .avk-matn h3{ max-width:340px; }
+  .avto-kirish .avk-matn .avk-teg{ align-self:flex-start; }   /* "YANGI" — chap chekkada */
+}
+
+/* V251: Avto bo'limi — pastdagi "Eng zo'r raqamlar" */
+#avTop:not(:empty){ margin-top:28px; }
+.av-top-s{ display:flex; align-items:center; gap:10px; }
+.av-top-s > span{ flex:1; }
+.av-top-hammasi{ font-size:12.5px; font-weight:750; color:var(--blue-text); text-decoration:none; white-space:nowrap; }
+.av-top-hammasi:hover{ text-decoration:underline; }
+.av-top-l{ margin-top:12px; }
+
+/* =====================================================================
+   37. V252 — KABINET: "Raqam bilan" / "Telegram kod" tanlovi;
+       KOMPYUTERDA Buyurtmalarim va Shartnoma sahifalari — gorizontal;
+       AKSIYA banneri — katta LED tablo
+   ===================================================================== */
+.oq-rejim{ display:grid; grid-template-columns:1fr 1fr; gap:4px; padding:4px; margin-bottom:16px; border-radius:14px;
+  background:var(--card-2); border:1px solid var(--line); }
+.oq-rejim button{ height:40px; border:0; border-radius:11px; background:none; color:var(--text-3); font:inherit; font-size:13.5px; font-weight:750;
+  display:inline-flex; align-items:center; justify-content:center; gap:7px; cursor:pointer; transition:background .2s, color .2s, box-shadow .2s; }
+.oq-rejim button.on{ background:var(--card); color:var(--ink); box-shadow:var(--sh-1), inset 0 0 0 1px var(--line); }
+html[data-theme="dark"] .oq-rejim button.on{ background:#2A3A5E; color:#fff; box-shadow:0 6px 16px -10px rgba(0,0,0,.6); }
+.oq-rejim button[data-oqrejim="tg"].on svg{ color:#229ED9; }
+.oq-r-raqam[hidden], .oq-r-tg[hidden]{ display:none !important; }
+
+.oq-chek{ display:flex; align-items:center; gap:12px; margin:14px 0; padding:14px 16px; border-radius:18px;
+  background:color-mix(in srgb, var(--blue) 9%, var(--card)); border:1px solid color-mix(in srgb, var(--blue) 25%, var(--line)); }
+.oq-chek-ic{ flex:none; width:38px; height:38px; border-radius:12px; display:grid; place-items:center; font-size:18px; background:var(--card); }
+.oq-chek > div{ flex:1; min-width:0; }
+.oq-chek b{ display:block; font-size:14px; font-weight:800; color:var(--ink); }
+.oq-chek i{ display:block; margin-top:3px; font-style:normal; font-size:12px; line-height:1.45; color:var(--text-3); font-weight:600; }
+.oq-chek-b{ flex:none; height:38px; padding:0 14px; border:0; border-radius:11px; font:inherit; font-size:12.5px; font-weight:800; cursor:pointer;
+  color:#fff; background:linear-gradient(135deg, #2AABEE, #229ED9); }
+@media (max-width:520px){ .oq-chek{ flex-wrap:wrap; } .oq-chek-b{ width:100%; } }
+
+/* ---- KOMPYUTER: chapda forma, o'ngda natija ---- */
+@media (min-width:900px){
+  .kab-ust{ max-width:1240px !important; display:grid; grid-template-columns:minmax(360px, 420px) minmax(0, 1fr);
+    gap:18px 28px; align-items:start; grid-auto-flow:row dense; }
+  .kab-ust > *{ grid-column:1; margin-top:0 !important; }
+  .kab-ust > #oqResult, .kab-ust > #ctResult{ grid-column:2; grid-row:1 / span 6; min-width:0; }
+  /* hali hech narsa qidirilmagan — o'ng tomon bo'sh qolmasin */
+  .kab-ust > #oqResult:empty, .kab-ust > #ctResult:empty{ display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px;
+    min-height:380px; border-radius:26px; border:1.5px dashed var(--line-2); text-align:center; padding:40px;
+    background:radial-gradient(420px 240px at 50% 30%, color-mix(in srgb, var(--blue) 10%, transparent), transparent 70%), var(--card-2); }
+  .kab-ust > #oqResult:empty::before, .kab-ust > #ctResult:empty::before{ content:''; width:78px; height:78px; border-radius:24px;
+    background:var(--card) no-repeat center/38px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236E86C9' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7.5 12 4l8 3.5v9L12 20l-8-3.5z'/%3E%3Cpath d='M4 7.5 12 11l8-3.5M12 11v9'/%3E%3C/svg%3E");
+    box-shadow:var(--sh-2); }
+  .kab-ust > #ctResult:empty::before{
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23B8933E' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='5' y='3' width='14' height='18' rx='2'/%3E%3Cpath d='M9 8h6M9 12h6M9 16h3'/%3E%3C/svg%3E"); }
+  .kab-ust > #oqResult:empty::after{ content:'Buyurtmalaringiz shu yerda chiqadi'; font-size:15px; font-weight:750; color:var(--text-3); }
+  .kab-ust > #ctResult:empty::after{ content:'Shartnoma holati va to‘lov jadvali shu yerda chiqadi'; font-size:15px; font-weight:750; color:var(--text-3); }
+  html[lang="ru"] .kab-ust > #oqResult:empty::after{ content:'Здесь появятся ваши заказы'; }
+  html[lang="ru"] .kab-ust > #ctResult:empty::after{ content:'Здесь появится статус договора и график платежей'; }
+
+  /* kirilgan: forma yashirin — natija butun enga, buyurtmalar 2 ustunda */
+  .kab-ust:has(#oqForma[style*="none"]){ grid-template-columns:minmax(0, 1fr); }
+  .kab-ust:has(#oqForma[style*="none"]) > #oqResult{ grid-column:1; grid-row:auto; display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:16px; align-items:start; }
+  .kab-ust:has(#oqForma[style*="none"]) > #oqResult > *{ grid-column:1 / -1; margin:0 !important; }
+  .kab-ust:has(#oqForma[style*="none"]) > #oqResult > .rescard{ grid-column:auto; }
+  .kab-ust:has(#oqForma[style*="none"]) > [data-goroute="contract"]{ max-width:520px; }
+}
+
+/* ---- AKSIYA BANNERI — kompyuterda katta, ikki ustunli ---- */
+@media (min-width:900px){
+  #akBanner{ display:grid; grid-template-columns:minmax(0, 1fr) minmax(400px, 600px); grid-template-rows:auto auto 1fr;
+    column-gap:44px; align-items:center; padding:32px 36px; min-height:210px; border-radius:28px; }
+  #akBanner .ak-b-teg{ grid-column:1; grid-row:1; justify-self:start; transform:scale(1.08); transform-origin:left center; }
+  #akBanner .ak-b-izoh{ grid-column:1; grid-row:2; margin-top:14px; font-size:30px; line-height:1.18; font-weight:800; letter-spacing:-.02em; color:var(--ink); max-width:460px; }
+  #akBanner .ak-tg{ position:static; grid-column:1; grid-row:3; justify-self:start; align-self:start; margin-top:18px; height:38px; padding:0 16px; font-size:13px; }
+  #akBanner .ak-led{ grid-column:2; grid-row:1 / 4; max-width:none; margin:0; min-height:150px; padding:26px 30px 22px;
+    flex-direction:column; align-items:flex-start; justify-content:center; gap:10px; border-radius:18px;
+    box-shadow:inset 0 0 0 1px rgba(255,150,70,.22), inset 0 0 30px rgba(0,0,0,.9), 0 24px 50px -20px rgba(255,110,40,.35), 0 18px 40px -18px rgba(0,0,0,.7); }
+  #akBanner .ak-led-r{ font-size:54px; letter-spacing:.06em; line-height:1; }
+  #akBanner .ak-led-n{ font-size:19px; }
+  /* yonib turgan "jonli" chiroq va ramka nuri */
+  #akBanner .ak-led::before{ content:''; position:absolute; top:16px; right:18px; width:9px; height:9px; border-radius:50%;
+    background:#FF6B2C; box-shadow:0 0 10px 2px rgba(255,107,44,.8); animation:akJonli 1.4s ease-in-out infinite; }
+  #akBanner .ak-led:hover{ box-shadow:inset 0 0 0 1px rgba(255,170,90,.45), inset 0 0 30px rgba(0,0,0,.9), 0 28px 56px -18px rgba(255,110,40,.5), 0 18px 40px -18px rgba(0,0,0,.7); }
+}
+@media (min-width:1400px){ #akBanner .ak-led-r{ font-size:62px; } #akBanner{ min-height:230px; } }
+@keyframes akJonli{ 0%,100%{ opacity:1; } 50%{ opacity:.25; } }
+@media (prefers-reduced-motion:reduce){ #akBanner .ak-led::before{ animation:none; } }
+@media (min-width:900px){
+  /* boshlang'ich ko'rsatma (hintbox) o'ng ustunni to'ldiradi */
+  .kab-ust > #oqResult > .hintbox:only-child, .kab-ust > #ctResult > .hintbox:only-child{
+    min-height:380px; display:flex; flex-direction:column; align-items:center; justify-content:center; margin:0;
+    border-radius:26px; border:1.5px dashed var(--line-2); padding:40px;
+    background:radial-gradient(420px 240px at 50% 30%, color-mix(in srgb, var(--blue) 10%, transparent), transparent 70%), var(--card-2); }
+  .kab-ust > #oqResult > .hintbox:only-child .hi, .kab-ust > #ctResult > .hintbox:only-child .hi{ transform:scale(1.35); margin-bottom:14px; }
+  .kab-ust > #oqResult > .hintbox:only-child h4, .kab-ust > #ctResult > .hintbox:only-child h4{ font-size:19px; }
+  .kab-ust > #oqResult > .hintbox:only-child p, .kab-ust > #ctResult > .hintbox:only-child p{ max-width:420px; font-size:13.5px; }
+  /* kirilgan kabinet: bank-kartochka yarim enda, yonida banner / reyting */
+  .kab-ust:has(#oqForma[style*="none"]) > #oqResult > .prf{ grid-column:auto; }
+  .kab-ust:has(#oqForma[style*="none"]) > #oqResult > .prf + .oq-chek,
+  .kab-ust:has(#oqForma[style*="none"]) > #oqResult > .prf + .kab-kr{ grid-column:auto; align-self:stretch; display:flex; flex-direction:column; justify-content:center; }
+  .kab-ust:has(#oqForma[style*="none"]) > #oqResult > .prf + .oq-chek{ flex-direction:column; align-items:flex-start; padding:24px; gap:14px; }
+  .kab-ust:has(#oqForma[style*="none"]) > #oqResult > .prf + .oq-chek .oq-chek-b{ height:44px; padding:0 20px; }
+}
+
+
+/* =====================================================================
+   38. V253 — kompyuter sarlavhasida "VR" o'rniga O'Z LOGOTIPIMIZ
+   (VIP — oq harflar, qizil chiziq; brend-qora "ilova belgisi" ichida)
+   ===================================================================== */
+.dh-logo .mark.mark-logo{ position:relative; width:60px; height:42px; border-radius:13px; overflow:hidden; flex:none;
+  background:radial-gradient(70px 40px at 85% 0%, rgba(226,30,48,.32), transparent 70%), linear-gradient(160deg, #1A1D24 0%, #07080B 100%);
+  box-shadow:0 0 0 1px rgba(255,255,255,.08) inset, 0 8px 18px -8px rgba(0,0,0,.65), 0 0 0 1px rgba(0,0,0,.25);
+  transition:transform .25s cubic-bezier(.2,.8,.2,1), box-shadow .25s; }
+.dh-logo .mark.mark-logo img{ width:44px; height:auto; display:block; filter:drop-shadow(0 1px 2px rgba(0,0,0,.5)); }
+.dh-logo .mark.mark-logo::after{ content:''; position:absolute; inset:0; pointer-events:none;
+  background:linear-gradient(115deg, transparent 35%, rgba(255,255,255,.16) 50%, transparent 65%); transform:translateX(-120%);
+  animation:markYalt 6s 1.5s ease-in-out infinite; }
+@keyframes markYalt{ 0%{ transform:translateX(-120%); } 18%,100%{ transform:translateX(120%); } }
+.dh-logo:hover .mark.mark-logo{ transform:translateY(-1px) scale(1.04); box-shadow:0 0 0 1px rgba(255,255,255,.12) inset, 0 12px 24px -8px rgba(226,30,48,.45); }
+@media (prefers-reduced-motion:reduce){ .dh-logo .mark.mark-logo::after{ animation:none; display:none; } }
+
+/* =====================================================================
+   39. V255 — PASTKI MENYU: O'ZIMIZNING IKONKALAR TO'PLAMI
+   ---------------------------------------------------------------------
+   * faol emas: ikki tonli (chiziq + xira ichki bo'yoq);
+   * faol: gradient (Aksiya — to'q sariq), biroz ko'tariladi, ostida
+     yumshoq nur va kichik yozuv paydo bo'ladi.
+   ===================================================================== */
+#nav a .ic-o .du{ opacity:.16; transition:opacity .2s; }
+#nav a:hover .ic-o .du{ opacity:.26; }
+#nav a.nav-ak .ic-o .du{ opacity:.2; }
+#nav a svg{ width:25px; height:25px; }
+#nav a .ic-f{ filter:drop-shadow(0 3px 7px rgba(61,107,255,.5)); }
+#nav a.nav-ak .ic-f{ filter:drop-shadow(0 3px 7px rgba(255,110,60,.55)); }
+#nav a span.lbl{ display:block !important; position:absolute; left:0; right:0; bottom:3px; text-align:center;
+  font-size:9px; font-weight:800; letter-spacing:.03em; line-height:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  opacity:0; transform:translateY(5px) scale(.9); transition:opacity .2s, transform .28s cubic-bezier(.2,.9,.3,1.3); pointer-events:none; }
+#nav a.on span.lbl{ opacity:1; transform:none; }
+#nav a.on .ic-f{ top:calc(50% - 5px); }
+#nav a.nav-ak.on span.lbl{ color:#FF8A4D; }
+/* faol tugma ostidagi nuqta-nur */
+#nav a::after{ content:''; position:absolute; left:50%; top:50%; width:22px; height:22px; margin:-16px 0 0 -11px; border-radius:50%;
+  background:radial-gradient(circle, rgba(79,134,255,.45), transparent 70%); opacity:0; transform:scale(.4); transition:opacity .25s, transform .3s; pointer-events:none; z-index:0; }
+#nav a.on::after{ opacity:1; transform:scale(1.6); }
+#nav a.nav-ak::after{ background:radial-gradient(circle, rgba(255,120,60,.45), transparent 70%); }
+html:not([data-theme="dark"]) #nav a.on span.lbl{ color:#2448D8; }
+html:not([data-theme="dark"]) #nav a.nav-ak.on span.lbl{ color:#E8632B; }
+@media (prefers-reduced-motion:reduce){ #nav a span.lbl, #nav a::after{ transition:none; } }
+html.low #nav a .ic-f{ filter:none; }
+html.low #nav a::after{ display:none; }
+/* V256: Avto ikonkasi — keng va past siluet, boshqa ikonkalar bilan bir xil "og'irlikda" */
+#nav a[data-nav="avto"] svg{ width:32px; height:24px; }
+/* V257: Avto ikonkasida kichik DAVLAT RAQAMI — "007" (avto raqam ekani bilinsin) */
+#nav a[data-nav="avto"] .nav-plita{ position:absolute; z-index:2; left:50%; top:50%; margin:5px 0 0 7px;
+  display:inline-flex; align-items:center; height:8.5px; padding:0 2.5px 0 2px; border-radius:2px;
+  font:700 7.2px/1 'Avto Raqam', 'Arial Narrow', Arial, sans-serif; font-style:normal; letter-spacing:.02em; color:#111418;
+  background:linear-gradient(180deg, #fff, #E9ECEF); box-shadow:0 0 0 1px #111418, 0 0 0 2px rgba(255,255,255,.85), 0 3px 6px -2px rgba(0,0,0,.6);
+  transform:translateX(-2px); transition:transform .28s cubic-bezier(.2,.9,.3,1.3); pointer-events:none; }
+#nav a[data-nav="avto"] .nav-plita::after{ content:''; width:2px; height:5px; margin-left:1.5px; border-radius:.5px;
+  background:linear-gradient(180deg, #1C9BE0 0 33%, #fff 33% 66%, #21A64A 66%); }
+#nav a[data-nav="avto"].on .nav-plita{ transform:translate(-2px, -5px); }
+#nav a[data-nav="avto"] svg{ transform:translateX(-3px); }
+#nav a[data-nav="avto"] .ic-f{ margin-left:-3px; }

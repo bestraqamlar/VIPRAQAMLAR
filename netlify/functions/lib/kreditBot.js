@@ -50,10 +50,30 @@ function yaratish(ctx){
   const { db, sendHtml, saveSession, withRetry, mainMenuKeyboard } = ctx;
   const C = () => db.collection('credit_contracts');
 
+  /* V251: shu chat FAOL qurilma bo'lgan barcha shartnomalar (yangi
+     `tgChatIdlar` + eski `customerChatId` — ikkalasidan, takrorsiz) */
   async function mening(chatId){
-    const s = await withRetry(() => C().where('customerChatId', '==', String(chatId)).get());
-    return s.docs.map(d => ({ ref: d.ref, id: d.id, data: d.data() }));
+    const id = String(chatId);
+    const [a, b] = await Promise.all([
+      withRetry(() => C().where('tgChatIdlar', 'array-contains', id).get()).catch(() => ({ docs: [] })),
+      withRetry(() => C().where('customerChatId', '==', id).get())
+    ]);
+    const bor = {}, out = [];
+    for(const d of a.docs.concat(b.docs)){
+      if(bor[d.id]) continue;
+      const data = d.data();
+      if(!K.faolChatlar(data).includes(id)) continue;     /* admin uzgan qurilma */
+      bor[d.id] = 1; out.push({ ref: d.ref, id: d.id, data });
+    }
+    return out;
   }
+
+  /* V251: admin UZIB qo'ygan qurilmami? (mijoz o'zi qayta ulana olmaydi) */
+  function adminUzgan(c, chatId){
+    const q = K.qurilmalar(c.data).find(x => x.chatId === String(chatId));
+    return !!(q && q.faol === false && q.uzganKim);
+  }
+  const UZILGAN_MATN = '⚠️ Bu Telegram hisobi shartnomadan admin tomonidan uzilgan. Qayta ulash uchun menejerga murojaat qiling: ';
 
   /* Bir yoki bir nechta shartnomani shu chatga bog'laydi */
   async function bogla(royxat, chatId, from, usul){
@@ -62,13 +82,21 @@ function yaratish(ctx){
       ism: [from && from.first_name, from && from.last_name].filter(Boolean).join(' ').slice(0, 80) || null,
       username: (from && from.username) || null
     };
+    /* V251: qurilma RO'YXATGA qo'shiladi — avvalgi qurilmalar o'chmaydi */
     for(const c of royxat){
-      const qayta = c.data.customerChatId && String(c.data.customerChatId) !== String(chatId);
-      await withRetry(() => c.ref.update({
-        customerChatId: String(chatId), tgUlangan,
-        tgJurnal: K.jurnalgaQosh(c.data.tgJurnal, K.jurnalYozuvi('ulandi', { ok: true }, { usul, qayta: !!qayta }))
-      }));
-      c.data.customerChatId = String(chatId);
+      if(adminUzgan(c, chatId)) continue;
+      const q = K.qurilmalar(c.data);
+      const i = q.findIndex(x => x.chatId === String(chatId));
+      const yangi = { chatId: String(chatId), ism: tgUlangan.ism, username: tgUlangan.username, usul, at: tgUlangan.at, faol: true, uzilganAt: null, uzganKim: null };
+      const qayta = i >= 0;
+      if(qayta) q[i] = Object.assign({}, q[i], yangi, { birinchi: q[i].birinchi || q[i].at || tgUlangan.at });
+      else q.push(Object.assign({ birinchi: tgUlangan.at }, yangi));
+      const patch = Object.assign(K.qurilmaPatch(q), {
+        tgUlangan,
+        tgJurnal: K.jurnalgaQosh(c.data.tgJurnal, K.jurnalYozuvi('ulandi', { ok: true }, { usul, qayta, qurilma: tgUlangan.ism || tgUlangan.username || String(chatId), soni: q.filter(x => x.faol !== false).length }))
+      });
+      await withRetry(() => c.ref.update(patch));
+      Object.assign(c.data, patch);
     }
   }
 
@@ -109,7 +137,11 @@ function yaratish(ctx){
       return;
     }
     const c = { ref: doc.ref, id: doc.id, data: doc.data() };
-    if(String(c.data.customerChatId || '') !== String(chatId)){
+    if(adminUzgan(c, chatId)){
+      await sendHtml(chatId, UZILGAN_MATN + K.SUPPORT_PHONE, mainMenuKeyboard());
+      return;
+    }
+    if(!K.faolChatlar(c.data).includes(String(chatId))){
       await bogla([c], chatId, from, 'havola');
       await sendHtml(chatId, XUSH(1), mainMenuKeyboard());
     }else{
@@ -232,6 +264,13 @@ function yaratish(ctx){
         await sendHtml(chatId, `❌ Mos kelmadi. Yana ${URINISH_MAX - urinish} ta urinish qoldi.`, bekorKb());
         return true;
       }
+      const ruxsat = mos.filter(c => !adminUzgan(c, chatId));
+      if(!ruxsat.length){
+        await saveSession(chatId, { step: 'menu' });
+        await sendHtml(chatId, UZILGAN_MATN + K.SUPPORT_PHONE, mainMenuKeyboard());
+        return true;
+      }
+      mos = ruxsat;
       await bogla(mos, chatId, from, session.krUsul === 'pasport' ? 'telefon+pasport' : 'telefon+raqam');
       await saveSession(chatId, { step: 'menu' });
       await sendHtml(chatId, XUSH(mos.length), mainMenuKeyboard());
@@ -257,7 +296,7 @@ function yaratish(ctx){
       const id = data.split('|')[1];
       const d = await withRetry(() => C().doc(id).get());
       /* faqat O'Z shartnomasi */
-      if(!d.exists || String(d.data().customerChatId || '') !== String(chatId)){
+      if(!d.exists || !K.faolChatlar(d.data()).includes(String(chatId))){
         await sendHtml(chatId, 'Shartnoma topilmadi.', mainMenuKeyboard());
         return true;
       }

@@ -1222,6 +1222,12 @@ exports.handler = async function (event) {
           return { statusCode: 200, body: 'ok' };
         }
         const cdata = doc.data();
+        /* V251: PDF'da pasport ma'lumotlari bor — faqat shu shartnomaga
+           ULANGAN (faol) qurilmaga beriladi */
+        if(!require('./lib/kreditXabar').faolChatlar(cdata).includes(String(chatId))){
+          await send(chatId, 'Bu shartnoma sizning Telegram hisobingizga ulanmagan. «📄 Shartnomalarim» orqali ulaning.', mainMenuKeyboard());
+          return { statusCode: 200, body: 'ok' };
+        }
         const pdfBuffer = await buildContractPdfBuffer(cdata);
         const token = process.env.CUSTOMER_BOT_TOKEN;
         const form = new FormData();
@@ -2057,12 +2063,15 @@ exports.handler = async function (event) {
     // eslatmalari (2 kun oldin / kuni / kechiksa) shu chatga avtomatik
     // yuborilishi uchun chat ID'sini shartnomaga bog'lab qo'yamiz
     // (agar hali bog'lanmagan bo'lsa).
-    if(!cdata.customerChatId){
-      /* V215: ulanish vaqti, usuli va jurnal yozuvi bilan (admin ko'radi) */
+    /* V251: bir shartnoma bir nechta qurilmaga ulanadi (avvalgilari o'chmaydi).
+       Admin uzib qo'ygan qurilma bo'lsa — qayta ulanmaydi, menejerga yo'naltiriladi. */
+    const KX = require('./lib/kreditXabar');
+    const ql = KX.qurilmalar(cdata).find(x => x.chatId === String(chatId));
+    if(ql && ql.faol === false){
+      await sendHtml(chatId, '⚠️ Bu Telegram hisobi shartnomadan admin tomonidan uzilgan. Qayta ulash uchun menejerga murojaat qiling: +998878880101');
+    }else if(!ql){
       await KB.bogla([{ ref: doc.ref, id: doc.id, data: cdata }], chatId, message.from || {}, 'shartnoma+raqam');
       await sendHtml(chatId, '✅ Shartnoma shu Telegram\u2018ga ulandi — endi to\u2018lov eslatmalari va tasdiqlar avtomatik keladi.');
-    }else if(String(cdata.customerChatId) !== String(chatId)){
-      await sendHtml(chatId, '⚠️ Bu shartnoma boshqa Telegram hisobiga ulangan. Eslatmalarni shu yerga olish uchun menejerga murojaat qiling: +998878880101');
     }
 
     const now = Date.now();

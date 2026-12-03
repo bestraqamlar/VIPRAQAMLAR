@@ -63,4 +63,37 @@ function ochib(token) {
   } catch (e) { return null; }
 }
 
-module.exports = { kabinetToken: { yarat, ochib, AMAL_KUN } };
+/* ==================================================================
+   V252: CHEKLANGAN token — "telefon + buyurtma raqamining oxirgi 4 ta
+   raqami" bilan kirganda beriladi. Ko'rinishi:  B<tel9>.<muddat>.<imzo>
+   U bilan FAQAT buyurtmalar ko'rinadi (shartnoma, to'lov jadvali,
+   reyting — yo'q). Eski `ochib()` uni QABUL QILMAYDI (B harfi tufayli),
+   ya'ni u boshqa hech qayerda to'liq token o'rnida ishlamaydi.
+   ================================================================== */
+const B_KUN = 30;
+function yaratB(tel9, kunlar) {
+  const tel = String(tel9).replace(/\D/g, '').slice(-9);
+  if (tel.length !== 9) throw new Error('Telefon raqami xato');
+  const muddat = Date.now() + (Number(kunlar) || B_KUN) * 24 * 60 * 60 * 1000;
+  const asos = 'B' + tel + '.' + muddat;
+  return asos + '.' + imzo('buyurtma|' + asos);
+}
+/* To'liq yoki cheklangan tokenni ochadi: { tel, cheklangan } yoki null */
+function ochibHar(token) {
+  const t = String(token || '');
+  if (t.charAt(0) !== 'B') { const tel = ochib(t); return tel ? { tel, cheklangan: false } : null; }
+  try {
+    const q = t.split('.');
+    if (q.length !== 3) return null;
+    const [bt, muddat, sig] = q;
+    const tel = bt.slice(1);
+    if (!/^\d{9}$/.test(tel) || !/^\d{10,16}$/.test(muddat)) return null;
+    if (Date.now() > Number(muddat)) return null;
+    const kutilgan = Buffer.from(imzo('buyurtma|' + bt + '.' + muddat), 'utf8');
+    const kelgan = Buffer.from(sig, 'utf8');
+    if (kutilgan.length !== kelgan.length || !crypto.timingSafeEqual(kutilgan, kelgan)) return null;
+    return { tel, cheklangan: true };
+  } catch (e) { return null; }
+}
+
+module.exports = { kabinetToken: { yarat, ochib, AMAL_KUN, yaratB, ochibHar, B_KUN } };

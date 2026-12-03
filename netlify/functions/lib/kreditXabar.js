@@ -250,6 +250,50 @@ async function yubor(chatId, matn, kb){
   }
 }
 
+/* ==================================================================
+   V251 — BIR SHARTNOMA, BIR NECHTA QURILMA (Telegram chat)
+   ------------------------------------------------------------------
+   Ilgari shartnomada bitta `customerChatId` bor edi — mijoz boshqa
+   telefondan ulansa, eskisi O'CHIB ketardi va hech qayerda qolmasdi.
+   Endi `tgQurilmalar` ro'yxati:
+     { chatId, ism, username, usul, at (oxirgi ulanish), birinchi,
+       faol (true/false), uzilganAt, uzganKim }
+   `tgChatIdlar` — FAOL chatlar (bot qidiruvi uchun, array-contains).
+   `customerChatId` — eng oxirgi ulangan faol qurilma (eski kod uchun).
+   Eski shartnomalar: `customerChatId` o'zi 1-qurilma sifatida o'qiladi.
+   ================================================================== */
+const QURILMA_MAX = 12;
+function qurilmalar(d){
+  const q = (Array.isArray(d && d.tgQurilmalar) ? d.tgQurilmalar : []).map(x => Object.assign({}, x, { chatId: String(x.chatId) }));
+  if(d && d.customerChatId && !q.some(x => x.chatId === String(d.customerChatId))){
+    const u = d.tgUlangan || {};
+    q.push({ chatId: String(d.customerChatId), ism: u.ism || null, username: u.username || null,
+             usul: u.usul || null, at: u.at || null, birinchi: u.at || null, faol: true });
+  }
+  return q;
+}
+function faolChatlar(d){ return qurilmalar(d).filter(x => x.faol !== false).map(x => x.chatId); }
+function qurilmaPatch(q){
+  /* juda ko'payib ketmasin: faollari + eng yangi uzilganlari */
+  const faol = q.filter(x => x.faol !== false);
+  const uzilgan = q.filter(x => x.faol === false).sort((a, b) => (b.uzilganAt || b.at || 0) - (a.uzilganAt || a.at || 0));
+  const toza = faol.concat(uzilgan).slice(0, Math.max(QURILMA_MAX, faol.length));
+  const asosiy = faol.slice().sort((a, b) => (b.at || 0) - (a.at || 0))[0];
+  return { tgQurilmalar: toza, tgChatIdlar: faol.map(x => x.chatId), customerChatId: asosiy ? asosiy.chatId : null };
+}
+/* Barcha FAOL qurilmalarga yuboradi. Bittasiga yetsa ham ok:true. */
+async function yuborHammaga(d, matn, kb, yuborFn){
+  const chats = faolChatlar(d);
+  if(!chats.length) return { ok: false, xato: 'bot yoki chat yo‘q', soni: 0, jami: 0 };
+  const f = yuborFn || yubor;
+  const nat = [];
+  for(const c of chats) nat.push(Object.assign({ chatId: c }, await f(c, matn, kb)));
+  const yetdi = nat.filter(n => n.ok).length;
+  return yetdi
+    ? { ok: true, soni: yetdi, jami: nat.length, xato: yetdi < nat.length ? nat.filter(n => !n.ok).map(n => n.xato).join('; ') : undefined }
+    : { ok: false, soni: 0, jami: nat.length, xato: nat.map(n => n.xato).join('; '), blok: nat.every(n => n.blok) };
+}
+
 /* Jurnal yozuvi (shartnoma hujjatida `tgJurnal`, oxirgi 80 tasi) */
 const JURNAL_MAX = 80;
 const TUR_NOMI = {
@@ -319,6 +363,7 @@ function tinchGacha(p){
 }
 
 module.exports = {
+  qurilmalar, faolChatlar, qurilmaPatch, yuborHammaga, QURILMA_MAX,
   summa, vadaOxiri, tinchGacha,
   KUN, TOSHKENT, OLDIN, KECHIK, BEKOR_KUN, SUPPORT_PHONE, TUR_NOMI,
   kunT, soatT, kunduzmi, sana, pul, esc, chiroyliRaqam,

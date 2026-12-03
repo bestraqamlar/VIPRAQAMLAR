@@ -1217,6 +1217,15 @@ async function lookupOrders(kirishToken){
     /* V126: kabinet endi PROFILDAN boshlanadi — kim kirgan, qancha
        vaqtdan beri mijoz, nechta buyurtma va qachon to'lov. */
     let html = profilHtml(data.profile, phone, shartnomalar);
+    /* V252: telefon + oxirgi 4 raqam bilan kirilgan — faqat buyurtmalar */
+    if(data.cheklangan){
+      html += `<div class="oq-chek">
+        <span class="oq-chek-ic" aria-hidden="true">🔒</span>
+        <div><b>${LANG==='ru' ? 'Показаны только заказы' : 'Faqat buyurtmalar ko‘rsatilmoqda'}</b>
+        <i>${LANG==='ru' ? 'Договор, график платежей и рейтинг — после входа через код Telegram.' : 'Shartnoma, to‘lov jadvali va reyting — Telegram kodi orqali kirilganda ko‘rinadi.'}</i></div>
+        <button type="button" class="oq-chek-b" data-oqtgga>${LANG==='ru' ? 'Войти через Telegram' : 'Telegram orqali kirish'}</button>
+      </div>`;
+    }
 
     /* ---------- BUYURTMALAR (bosqichlar bilan) ---------- */
     if(buyurtmalar.length){
@@ -1381,6 +1390,89 @@ async function kodTekshir(){
   }
 }
 
+/* ==================================================================
+   V252: "RAQAM BILAN" KIRISH — telefon + buyurtma qilingan raqamning
+   oxirgi 4 ta raqami. Telegram shart emas. Faqat BUYURTMALAR ochiladi
+   (server cheklangan token beradi: netlify/functions/api-kabinet-raqam.js).
+   ================================================================== */
+let RAQAM_TEKSHIRILMOQDA = false;
+async function raqamBilanKir(){
+  if(RAQAM_TEKSHIRILMOQDA) return;
+  const phone = extractRawDigits(($('#oqPhone') || {}).value || '').slice(-9);
+  const oxirgi4 = (($('#oqOxirgiVal') || {}).value || '').replace(/\D/g, '');
+  if(phone.length !== 9){ toast(LANG==='ru'?'Введите полный номер телефона':"To'liq telefon raqamini kiriting",'bad'); const el = $('#oqPhone'); if(el) el.focus(); return; }
+  if(oxirgi4.length !== 4){ toast(LANG==='ru'?'Введите последние 4 цифры номера':"Raqamning oxirgi 4 ta raqamini kiriting",'bad'); const b0 = $$('#oqOxirgi input')[0]; if(b0) b0.focus(); return; }
+  RAQAM_TEKSHIRILMOQDA = true;
+  const btn = $('#oqRaqamBtn'); const asl = btn ? btn.innerHTML : '';
+  if(btn){ btn.disabled = true; btn.textContent = t('Tekshirilmoqda…'); }
+  try{
+    const res = await withClientTimeout(fetch(FN + 'api-kabinet-raqam', {
+      method:'POST',
+      headers:{ 'Content-Type':'application/json', ...(await getAppCheckHeaders()) },
+      body: JSON.stringify({ phone, oxirgi4 })
+    }), kutishVaqti(14000));
+    const data = await res.json().catch(() => ({}));
+    if(data && data.ok && data.token){
+      kabEslab(phone, data.token);
+      $$('#oqOxirgi input').forEach(b => b.value = '');
+      const hv = $('#oqOxirgiVal'); if(hv) hv.value = '';
+      haptic('medium');
+      KAB_YUKLANDI = true;
+      await lookupOrders(data.token);
+      return;
+    }
+    toast((data && data.error) || (LANG==='ru' ? 'Заказ не найден' : 'Buyurtma topilmadi'), 'bad');
+    $$('#oqOxirgi input').forEach(b => b.value = '');
+    const hv = $('#oqOxirgiVal'); if(hv) hv.value = '';
+    const b0 = $$('#oqOxirgi input')[0]; if(b0) b0.focus();
+  }catch(err){
+    toast(xatoMatni(err), 'bad');
+  }finally{
+    if(btn){ btn.disabled = false; btn.innerHTML = asl; }
+    RAQAM_TEKSHIRILMOQDA = false;
+  }
+}
+function oqRejim(r){
+  $$('[data-oqrejim]').forEach(b => { const on = b.dataset.oqrejim === r; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
+  const a = $('.oq-r-raqam'), g = $('.oq-r-tg');
+  if(a) a.hidden = r !== 'raqam';
+  if(g) g.hidden = r !== 'tg';
+}
+document.addEventListener('click', (e) => {
+  const r = e.target.closest && e.target.closest('[data-oqrejim]');
+  if(r){ oqRejim(r.dataset.oqrejim); return; }
+  if(e.target.closest && e.target.closest('[data-oqtgga]')){
+    /* cheklangan kabinetdan to'liq kirishga: forma Telegram rejimida ochiladi */
+    const tel = (kabEslaganni() || {}).tel || '';
+    KAB_YUKLANDI = false; kabUnut();
+    const el = $('#oqPhone'); if(el && tel) el.value = formatUzNumber(tel);
+    oqRejim('tg');
+    const t0 = $('#oqTushuntirish'); if(t0) t0.style.display = '';
+    try{ $('#oqForma').scrollIntoView({ behavior:'smooth', block:'center' }); }catch(_){}
+  }
+});
+(function(){
+  const rb = $('#oqRaqamBtn'); if(rb) rb.addEventListener('click', raqamBilanKir);
+  const boxes = $$('#oqOxirgi input'), hidden = $('#oqOxirgiVal');
+  if(!boxes.length || !hidden) return;
+  const sync = () => hidden.value = boxes.map(b => b.value).join('');
+  boxes.forEach((b, i) => {
+    b.addEventListener('input', () => {
+      const v = b.value.replace(/\D/g, '');
+      if(v.length > 1){ v.slice(0, 4).split('').forEach((c, k) => { if(boxes[i + k]) boxes[i + k].value = c; }); }
+      else b.value = v;
+      const keyingi = boxes.find(x => !x.value); if(b.value && keyingi) keyingi.focus();
+      sync();
+      if(hidden.value.length === 4) raqamBilanKir();
+    });
+    b.addEventListener('keydown', (e) => {
+      if(e.key === 'Backspace' && !b.value && boxes[i - 1]) boxes[i - 1].focus();
+      if(e.key === 'Enter') raqamBilanKir();
+    });
+    b.addEventListener('focus', () => b.select());
+  });
+})();
+
 /* ------------------------------------------------------------------
    «BIR BOSISHDA KIRISH» — Telegram xabaridagi tugma
    Bot yuborgan havola: /#/kirish?k=<bir martalik kalit>
@@ -1512,7 +1604,7 @@ function kukiOchir(nom){
   try{ document.cookie = nom + '=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/'; }catch(e){}
 }
 
-const TOKEN_SHAKLI = /^\d{9}\.\d{10,16}\.[\w-]{8,64}$/;
+const TOKEN_SHAKLI = /^B?\d{9}\.\d{10,16}\.[\w-]{8,64}$/;   /* V252: B — cheklangan (faqat buyurtmalar) */
 
 /* Tokenni qayerdan topsa — o'shandan oladi, va ikkinchi joyga
    qaytarib yozib qo'yadi (biri yo'qolgan bo'lsa tiklanadi). */
@@ -1524,11 +1616,11 @@ function kabTokenOl(){
   }catch(e){}
   if(!t){
     const c = kukiOl(KAB_COOKIE);
-    if(TOKEN_SHAKLI.test(c)){ t = c; tel = c.split('.')[0]; }
+    if(TOKEN_SHAKLI.test(c)){ t = c; tel = c.split('.')[0].replace(/^B/, ''); }
   }
   if(t){
     /* Ikkala joyda ham turishini ta'minlaymiz */
-    try{ localStorage.setItem(KAB_KALIT, JSON.stringify({ tel: tel || t.split('.')[0], token: t, at: Date.now() })); }catch(e){}
+    try{ localStorage.setItem(KAB_KALIT, JSON.stringify({ tel: tel || t.split('.')[0].replace(/^B/, ''), token: t, at: Date.now() })); }catch(e){}
     if(kukiOl(KAB_COOKIE) !== t) kukiYoz(KAB_COOKIE, t, 365);
   }
   return t;
@@ -1537,7 +1629,7 @@ function kabTokenOl(){
 function kabEslaganni(){
   const t = kabTokenOl();
   if(!t) return null;
-  return { tel: t.split('.')[0], token: t };
+  return { tel: t.split('.')[0].replace(/^B/, ''), token: t };
 }
 function kabEslab(tel, token){
   if(!TOKEN_SHAKLI.test(String(token||''))) return;

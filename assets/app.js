@@ -200,6 +200,13 @@ const RU = {
   'Aksiya': 'Акция',
   'Avto raqamga mos': 'Под номер авто',
   'Avtomobil raqamingizga moslab raqam oling': 'Подберите номер под номер вашего авто',
+  /* V252 */
+  'Raqam bilan': 'По номеру',
+  'Telegram kod': 'Код Telegram',
+  'Buyurtma qilgan raqamingizning oxirgi 4 ta raqami': 'Последние 4 цифры заказанного номера',
+  "Masalan, 90 777 12 34 raqamini buyurtma qilgan bo'lsangiz — 1234": 'Например, если вы заказали 90 777 12 34 — введите 1234',
+  "Buyurtmalarni ko'rish": 'Посмотреть заказы',
+  "Buyurtmangizni ko'rish uchun telefon raqamingiz va buyurtma qilgan raqamingizning oxirgi 4 ta raqamini yozing. Shartnoma va to'lovlar — Telegram kodi orqali.": 'Чтобы посмотреть заказ, введите свой телефон и последние 4 цифры заказанного номера. Договор и платежи — через код Telegram.',
   "Mashinangiz raqamini yozing — o'sha sonlar qatnashgan telefon raqamini topamiz": 'Введите номер машины — найдём телефонный номер с теми же цифрами',
   'Avtomobil raqamingizga mos telefon raqami': 'Телефонный номер под номер вашего авто',
   "Mashinangiz raqamidagi sonlarni yozing — ular qatnashgan telefon raqamlarini darhol topamiz.": 'Введите цифры номера машины — мгновенно найдём телефонные номера с ними.',
@@ -236,7 +243,7 @@ const RU = {
   "hozir":"сейчас","daqiqa oldin":"мин. назад","soat oldin":"ч. назад",
   "kecha":"вчера","kun oldin":"дн. назад",
   "Chiroyli raqamlar":"Красивые номера","Bosh sahifa":"Главная","Katalog":"Каталог","Sevimlilar":"Избранное",
-  "Sevimli":"Избранное","Buyurtmalarim":"Мои заказы","Buyurtma":"Заказ","Ma'lumot":"Информация","Yana":"Ещё",
+  "Sevimli":"Избранное","Asosiy":"Главная","Avto":"Авто","Avto raqam":"Авто номер","Saqlangan raqamlar":"Сохранённые номера","Buyurtmalarim":"Мои заказы","Buyurtma":"Заказ","Ma'lumot":"Информация","Yana":"Ещё",
   "Bog'lanish":"Связаться","Xush kelibsiz":"Добро пожаловать","Operatorlar":"Операторы","Hammasi":"Все",
   "Tavsiya etiladi":"Рекомендуем","Bir xil":"Одинаковые","Juft":"Парные","Ikki juft":"Две пары","Ketma-ket":"По порядку","Yumaloq":"Круглые","Yangi":"Новые","Kun tavsiyasi":"Выбор дня","KUN TAVSIYASI":"ВЫБОР ДНЯ","Sizga tavsiya qilamiz":"Рекомендуем вам","Mijozlar fikri":"Отзывы клиентов",
   "Kerakli raqamingiz yo'qmi?":"Не нашли нужный номер?","Oxirgi 4 ta raqamni ayting — biz topamiz":"Назовите последние 4 цифры — мы найдём",
@@ -319,6 +326,7 @@ let LANG = 'uz';
 function t(s){ if(LANG !== 'ru') return s; return RU[s] || s; }
 function applyLang(birinchi){
   document.documentElement.lang = LANG;
+  try{ if(typeof updateFavBadge === 'function' && typeof FAVORITES !== 'undefined') setTimeout(updateFavBadge, 0); }catch(e){}   /* V254 */
   /* V137 — TUZATILGAN XATO (mijoz aytgan: "yozuvlar o'zgaryabdi").
      ------------------------------------------------------------
      V132 da tezlik uchun shunday qilingan edi: "til o'zbek bo'lsa,
@@ -1493,7 +1501,8 @@ function renderRoute(keepScroll){
      yangi bo'lim ochilayotganda ekran "sakrab" tushardi. */
   if(!keepScroll) window.scrollTo(0,0);
   $$('.screen').forEach(s => s.classList.toggle('on', s.dataset.route === r));
-  const navKey = (r === 'orders' || r === 'contract') ? 'more' : (r === 'avto' ? 'home' : r);
+  /* V254: Avto — o'z menyu tugmasi; Sevimlilar — Profil ichida */
+  const navKey = (r === 'orders' || r === 'contract' || r === 'fav') ? 'more' : r;
   $$('#nav a, .dh-nav a').forEach(a => a.classList.toggle('on', a.dataset.nav === navKey));
   /* Og'ir ish — ekranga chiqqandan keyin (yuqoridagi izohga qarang) */
   ekranIshiniRejalashtir(r);
@@ -1551,6 +1560,12 @@ function updateFavBadge(){
   ['#navFavBadge','#dhFavBadge','#profFavBadge'].forEach(sel => {
     const b = $(sel); if(b) b.style.display = 'none';
   });
+  /* V254: Profil'dagi "Sevimlilar" kartochkasida — nechta raqam saqlangan */
+  const el = $('#profFavSoni');
+  if(el){
+    const n = FAVORITES.length;
+    el.textContent = n ? (n + (LANG === 'ru' ? ' ном.' : ' ta raqam')) : t('Saqlangan raqamlar');
+  }
 }
 
 /* ---------- Sevimlilarni tozalash ----------
@@ -4279,11 +4294,33 @@ function avtoServerdan(){
   }, 380);
 }
 
+/* ==================================================================
+   V251: AVTO BO'LIMI — pastda "ENG ZO'R RAQAMLAR" (eng qimmatlari).
+   Mijoz hali hech narsa yozmagan bo'lsa ko'rinadi; yozishni boshlasa
+   yashiriladi (natijalarga xalaqit bermaydi). Dollarli raqamlar faqat
+   TARTIBLASH uchun taxminiy kurs bilan solishtiriladi — narxi o'zgarmaydi.
+   ================================================================== */
+const AV_TOP_SONI = 12, AV_TOP_KURS = 12800;
+function avtoEngZor(korinsin){
+  const box = $('#avTop'); if(!box) return;
+  if(!korinsin){ if(box.innerHTML) box.innerHTML = ''; box.dataset.sig = ''; return; }
+  const qiymat = (n) => (Number(n.price) || 0) * (isUsd(n) ? AV_TOP_KURS : 1);
+  const top = NUMBERS.filter(n => !n.reserved && !n.live && vipmi(n) && Number(n.price) > 0)
+    .sort((a, b) => qiymat(b) - qiymat(a)).slice(0, AV_TOP_SONI);
+  const sig = top.map(n => n.id).join(',') + '|' + LANG;
+  if(box.dataset.sig === sig) return;
+  box.dataset.sig = sig;
+  if(!top.length){ box.innerHTML = ''; return; }
+  box.innerHTML = `<div class="av-sarl av-top-s"><span>💎 ${LANG === 'ru' ? 'Лучшие номера' : 'Eng zo‘r raqamlar'}</span>`
+    + `<a class="av-top-hammasi" href="#/katalog">${LANG === 'ru' ? 'Весь каталог' : 'Barcha katalog'} →</a></div>`
+    + `<div class="list av-top-l">${top.map((n, i) => numCard(n).replace('<article class="numcard', `<article style="--i:${i}" class="av-kel numcard`)).join('')}</div>`;
+}
 function renderAvto(){
   const box = $('#avList');
   if(!box) return;
   const info = $('#avInfo'), more = $('#avMore');
   const q = AV_Q;
+  avtoEngZor(q.length < 2);
 
   /* Hali yozilmagan */
   if(q.length < 2){
@@ -4398,11 +4435,12 @@ function avtoYozildi(){
   if(reg && document.activeElement === reg && reg.value.length === 2 && raq) raq.focus();
   /* V238: harflar YOZILMAYDI — son yozilganda o'zi chiqadi (uchalasi bir xil, "I" siz),
      son o'chirilsa yana xira "O / OO" namunaga qaytadi */
+  /* V249: harflar UMUMAN o'zgarmaydi — doim xira "O / OO" namuna bo'lib
+     turadi, mijoz faqat o'rtadagi 3 ta sonni yozadi (mijoz so'rovi) */
   const bor = !!(raq && raq.value);
-  if(bor && !AV_PL_HARF) AV_PL_HARF = AV_HARF[Math.floor(Math.random() * AV_HARF.length)];
-  if(!bor) AV_PL_HARF = '';
-  if(h1) h1.textContent = AV_PL_HARF || 'O';
-  if(h2) h2.textContent = AV_PL_HARF ? AV_PL_HARF + AV_PL_HARF : 'OO';
+  AV_PL_HARF = '';
+  if(h1 && h1.textContent !== 'O') h1.textContent = 'O';
+  if(h2 && h2.textContent !== 'OO') h2.textContent = 'OO';
   const pl = $('#avPlate'); if(pl) pl.classList.toggle('toldi', bor);
   clearTimeout(AV_TM);
   AV_TM = setTimeout(() => {
@@ -4861,7 +4899,7 @@ function ikkinchiQism(){
   if(IKKINCHI_QISM) return IKKINCHI_QISM;
   IKKINCHI_QISM = new Promise((bajarildi, xato)=>{
     const s = document.createElement('script');
-    s.src = '/assets/app2.js?v=243';   /* V202: sw.js dagi V bilan BIR XIL bo'lishi SHART — aks holda oflayn rejimda bu fayl umuman yuklanmaydi */
+    s.src = '/assets/app2.js?v=257';   /* V202: sw.js dagi V bilan BIR XIL bo'lishi SHART — aks holda oflayn rejimda bu fayl umuman yuklanmaydi */
     s.async = true;
     s.onload = ()=> bajarildi(true);
     s.onerror = ()=>{ IKKINCHI_QISM = null; xato(new Error('app2 yuklanmadi')); };
@@ -5816,8 +5854,8 @@ function initHints(){
   if(o && !o.innerHTML.trim()) o.innerHTML = hintBox(
     '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7.5 12 4l8 3.5v9L12 20l-8-3.5z"></path><path d="M4 7.5 12 11l8-3.5M12 11v9"></path></svg>',
     LANG==='ru' ? 'Здесь появятся ваши заказы' : 'Buyurtmalaringiz shu yerda chiqadi',
-    LANG==='ru' ? 'Введите номер телефона — отправим 4-значный код в Telegram.'
-                : "Telefon raqamingizni kiriting — Telegram'ga 4 xonali kod yuboramiz.");
+    LANG==='ru' ? 'Введите телефон и последние 4 цифры заказанного номера — заказы появятся здесь.'
+                : "Telefon raqamingiz va buyurtma qilgan raqamingizning oxirgi 4 ta raqamini kiriting — buyurtmalaringiz shu yerda chiqadi.");
   if(c && !c.innerHTML.trim()) c.innerHTML = hintBox(
     '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"></rect><path d="M9 8h6M9 12h6M9 16h3"></path></svg>',
     LANG==='ru' ? 'Статус договора и график' : "Shartnoma holati va to'lovlar jadvali",

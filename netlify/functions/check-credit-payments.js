@@ -61,7 +61,9 @@ async function shartnomaniTekshir(data, now, opts){
   let payments = data.payments.map(p => Object.assign({}, p, { tg: Object.assign({}, p.tg || {}) }));
   let jurnal = Array.isArray(data.tgJurnal) ? data.tgJurnal.slice() : [];
   let changed = false;
-  const chat = data.customerChatId || null;
+  /* V251: barcha FAOL qurilmalarga yuboriladi */
+  const chat = K.faolChatlar(data).length ? true : null;
+  const yuborH = (matn) => K.yuborHammaga(data, matn, null, yubor);
   const kunduz = K.kunduzmi(now);
   const xulosa = [];
 
@@ -81,7 +83,7 @@ async function shartnomaniTekshir(data, now, opts){
   if(h.kechikkan.length && h.kechikKun > K.BEKOR_KUN){
     await adminga(`🚫 Shartnoma AVTOMATIK BEKOR QILINDI (30 kundan ortiq to'lov kechikkani uchun)\n\n📄 ${data.contractId}\n👤 ${data.customerName}\n📱 ${data.number}`);
     if(chat){
-      const r = await yubor(chat, K.matnBekor(joriy));
+      const r = await yuborH(K.matnBekor(joriy));
       jurnal = K.jurnalgaQosh(jurnal, K.jurnalYozuvi('bekor', r, { kun: h.kechikKun }));
     }
     xulosa.push('bekor');
@@ -92,7 +94,7 @@ async function shartnomaniTekshir(data, now, opts){
     /* (3) Zaxira: to'lov tasdig'i darhol ketmagan bo'lsa (3 kun ichida) */
     for(const p of payments){
       if(p.status === 'paid' && p.paidAt && !p.tg.tolandi && (now - p.paidAt) < 3 * K.KUN){
-        const r = await yubor(chat, K.matnTolandi(Object.assign({}, data, { payments }), p));
+        const r = await yuborH(K.matnTolandi(Object.assign({}, data, { payments }), p));
         p.tg.tolandi = now; changed = true;
         jurnal = K.jurnalgaQosh(jurnal, K.jurnalYozuvi('tolandi', r, { oy: p.month }));
         xulosa.push('tolandi:' + p.month);
@@ -108,7 +110,7 @@ async function shartnomaniTekshir(data, now, opts){
       if(tp && now < K.tinchGacha(tp)){ xulosa.push('tinch:' + e.oy); e = null; }
     }
     if(e){
-      const r = await yubor(chat, e.matn);
+      const r = await yuborH(e.matn);
       const p = payments.find(x => x.month === e.oy);
       /* Yuborilmasa ham belgilanadi: mijoz botni bloklagan bo'lsa,
          har soatda qayta-qayta urinib yotmaslik uchun. Xato jurnalda. */

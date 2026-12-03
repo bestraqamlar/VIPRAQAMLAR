@@ -152,7 +152,10 @@ exports.handler = async function (event) {
        4 ta raqam "parol" darajasidagi himoya emas va serverda ochiq
        qolishi xavfsizlik teshigi edi. Endi kabinet faqat Telegram
        kodi orqali olingan IMZOLANGAN TOKEN bilan ochiladi. */
-    const tokenTel = kirish.token ? kabinetToken.ochib(kirish.token) : null;
+    /* V252: cheklangan token (telefon + raqamning oxirgi 4 tasi) — faqat buyurtmalar */
+    const tokOch = kirish.token ? kabinetToken.ochibHar(kirish.token) : null;
+    const tokenTel = tokOch ? tokOch.tel : null;
+    const cheklangan = !!(tokOch && tokOch.cheklangan);
     const tel9 = tokenTel || '';
 
     /* Xato xabari HAR DOIM bir xil: "topilmadi" va "noto'g'ri kalit"
@@ -167,7 +170,7 @@ exports.handler = async function (event) {
 
     const [buyurtmaSnap, shartnomaSnap] = await Promise.all([
       db.collection('orders').where('phoneNormalized', '==', tel9).limit(50).get(),
-      db.collection('credit_contracts').where('phoneNormalized', '==', tel9).limit(20).get()
+      cheklangan ? Promise.resolve({ docs: [] }) : db.collection('credit_contracts').where('phoneNormalized', '==', tel9).limit(20).get()
         .catch(() => ({ docs: [] }))
     ]);
 
@@ -332,6 +335,7 @@ exports.handler = async function (event) {
 
     return javob(200, {
       ok: true,
+      cheklangan,            /* V252: true — faqat buyurtmalar (telefon + oxirgi 4 raqam bilan kirilgan) */
       profile: profil,
       orders: chiqBuyurtmalar,
       contracts: chiqShartnomalar
