@@ -206,7 +206,7 @@ const RU = {
   'Buyurtma qilgan raqamingizning oxirgi 4 ta raqami': 'Последние 4 цифры заказанного номера',
   "Masalan, 90 777 12 34 raqamini buyurtma qilgan bo'lsangiz — 1234": 'Например, если вы заказали 90 777 12 34 — введите 1234',
   "Buyurtmalarni ko'rish": 'Посмотреть заказы',
-  "Buyurtmangizni ko'rish uchun telefon raqamingiz va buyurtma qilgan raqamingizning oxirgi 4 ta raqamini yozing. Shartnoma va to'lovlar — Telegram kodi orqali.": 'Чтобы посмотреть заказ, введите свой телефон и последние 4 цифры заказанного номера. Договор и платежи — через код Telegram.',
+  "Telefon raqamingiz va buyurtma qilgan raqamingizning oxirgi 4 ta raqamini yozing — buyurtmangiz holati darhol ochiladi.": 'Введите свой телефон и последние 4 цифры заказанного номера — статус заказа откроется сразу.',
   "Mashinangiz raqamini yozing — o'sha sonlar qatnashgan telefon raqamini topamiz": 'Введите номер машины — найдём телефонный номер с теми же цифрами',
   'Avtomobil raqamingizga mos telefon raqami': 'Телефонный номер под номер вашего авто',
   "Mashinangiz raqamidagi sonlarni yozing — ular qatnashgan telefon raqamlarini darhol topamiz.": 'Введите цифры номера машины — мгновенно найдём телефонные номера с ними.',
@@ -4377,9 +4377,11 @@ function renderAvto(){
         <span class="ill">${ILL.qidiruv}</span>
         <h3>${LANG === 'ru' ? 'Пока нет номера с ' : ''}${esc(q)}${LANG === 'ru' ? '' : ' bilan raqam hozircha yo‘q'}</h3>
         <p>${LANG === 'ru'
-            ? 'Мы можем подобрать такой номер под заказ у оператора.'
-            : "Bunday raqamni operatordan maxsus buyurtma bilan topib berishimiz mumkin."}</p>
-        <button class="btn" data-sheet="custom">${esc(t('Maxsus buyurtma'))}</button>
+            ? 'Оставьте заказ — подберём для вас номер с этими цифрами.'
+            : "Zakaz qoldiring — shu sonlar qatnashgan raqamni siz uchun topib beramiz."}</p>
+        <button class="btn av-zakaz-b" data-avzakaz>
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          ${LANG === 'ru' ? 'Заказать' : 'Zakaz qilish'}</button>
       </div>`;
     if(more) more.style.display = 'none';
     return;
@@ -4388,6 +4390,7 @@ function renderAvto(){
   if(info) info.innerHTML = `<div class="av-sarl">
       <span>${LANG === 'ru' ? 'Подходящие номера' : 'Mos raqamlar'}</span>${qHtml}
       ${AV_SERVER_BAND ? `<i class="av-izl">${LANG === 'ru' ? 'ищем ещё…' : 'yana qidirilmoqda…'}</i>` : ''}
+      <button type="button" class="av-zk-mini" data-avzakaz title="${LANG === 'ru' ? 'Не нашли подходящий? Закажите' : 'Mosini topmadingizmi? Zakaz qiling'}"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>${LANG === 'ru' ? 'Заказ' : 'Zakaz'}</button>
     </div>`;
 
   const kesim = list.slice(0, AV_SHOWN);
@@ -4481,6 +4484,144 @@ document.addEventListener('click', (e) => {
     avtoYozildi();
     const r = $('#avRaqam'); if(r) r.focus();
   }
+});
+
+/* ==================================================================
+   V258 — AVTO RAQAM BO'YICHA ZAKAZ
+   ------------------------------------------------------------------
+   Qidirilgan son bilan raqam topilmasa "Zakaz qilish" chiqadi. Alohida
+   oynada: telefon raqamida qatnashadigan 3 ta son (+998 •• XXX •• ••),
+   ixtiyoriy qo'shimcha istak, ism, telefon, viloyat. Yuborilgach —
+   "3 ish kuni ichida ko'rib chiqamiz" oynasi, tezkor aloqa va Telegram
+   kanal. Yozuv SERVER orqali tushadi (netlify/functions/api-avto-zakaz.js):
+   maydonlar tekshiriladi, IP va telefon bo'yicha chegara, takror yo'q.
+   ================================================================== */
+const AVZ = { son:'', band:false, sorovId:'' };
+const AVZ_TEL = '+998 87 888 01 01', AVZ_TEL_H = 'tel:+998878880101';
+function avzMatn(uz, ru){ return LANG === 'ru' ? ru : uz; }
+function avzOch(){
+  AVZ.son = (AV_Q || '').replace(/\D/g, '').slice(0, 3);
+  AVZ.sorovId = 'av' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  $('#genTitle').textContent = avzMatn('Avto raqamga mos zakaz', 'Заказ под номер авто');
+  $('#genFoot').style.display = 'none';
+  const s = AVZ.son.padEnd(3, ' ').split('');
+  const reg = (($('#avReg') || {}).value || '').replace(/\D/g, '');
+  $('#genBody').innerHTML = `<div class="avz">
+    <div class="avz-hero">
+      <span class="avz-ust">${avzMatn('Telefon raqamingiz qanday bo‘lsin?', 'Каким должен быть номер?')}</span>
+      <div class="avz-mask sg" id="avzMask" aria-label="${avzMatn('Telefon raqami namunasi', 'Шаблон номера')}">
+        <span class="avz-m-k">+998</span><span class="avz-m-x">••</span>
+        <span class="avz-uch" id="avzUch">${[0,1,2].map(i => `<input type="text" inputmode="numeric" maxlength="1" value="${esc(s[i].trim())}" aria-label="${i + 1}" data-avz="${i}">`).join('')}</span>
+        <span class="avz-m-x">••</span><span class="avz-m-x">••</span>
+      </div>
+      <p class="avz-iz">${avzMatn('Avtomobil raqamingizdagi 3 ta sonni yozing — shu sonlar qatnashgan eng chiroyli raqamlarni siz uchun topamiz.', 'Введите 3 цифры с номера авто — подберём для вас самые красивые номера с этими цифрами.')}</p>
+      ${reg ? `<span class="avz-reg">${avzMatn('Hudud', 'Регион')}: <b class="sg">${esc(reg)}</b></span>` : ''}
+    </div>
+    <button type="button" class="avz-qosh" id="avzQoshB" aria-expanded="false">
+      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+      <span>${avzMatn('Qo‘shimcha istak (ixtiyoriy)', 'Дополнительное пожелание (необязательно)')}</span></button>
+    <div class="fld avz-izoh" id="avzIzohF" hidden>
+      <div class="inp" style="height:auto;padding:10px 14px"><textarea id="avzIzoh" rows="2" maxlength="300" placeholder="${avzMatn('Masalan: Beeline bo‘lsin, oxiri 77 bilan tugasa…', 'Например: Beeline, чтобы заканчивался на 77…')}"></textarea></div>
+    </div>
+    <div class="fld" style="margin-top:14px" id="avzIsmF"><label for="avzIsm">${avzMatn('Ismingiz', 'Ваше имя')}</label>
+      <div class="inp"><input id="avzIsm" type="text" maxlength="60" autocomplete="name" placeholder="${avzMatn('Ism familiya', 'Имя фамилия')}"></div></div>
+    <div class="fld" style="margin-top:12px" id="avzTelF"><label for="avzTel">${avzMatn('Telefon raqamingiz', 'Ваш телефон')}</label>
+      <div class="inp"><span class="sg" style="font-size:14.5px;font-weight:700;color:var(--text-3)">+998</span><span style="width:1px;height:22px;background:var(--line-2)"></span><input id="avzTel" type="tel" inputmode="tel" autocomplete="tel" placeholder="90 123 45 67"></div></div>
+    <div class="fld" style="margin-top:12px" id="avzVilF"><label for="avzVil">${avzMatn('Viloyat', 'Регион')}</label>
+      <div class="inp"><select id="avzVil"><option value="">${avzMatn('Tanlang', 'Выберите')}</option>${REGIONS.map(r => `<option value="${esc(r)}">${esc(r)}</option>`).join('')}</select>
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="var(--faint)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></div></div>
+    <button class="btn avz-yubor" id="avzYubor" style="margin-top:18px">
+      <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 4 10.5 14.5M21 4l-6.5 17-4-6.5L4 10.5z"/></svg>
+      <span>${avzMatn('Yuborish', 'Отправить')}</span></button>
+    <div class="avz-xavf">🔒 ${avzMatn('Ma’lumotlaringiz faqat siz bilan bog‘lanish uchun ishlatiladi.', 'Ваши данные используются только для связи с вами.')}</div>
+  </div>`;
+  openSheet('shGen');
+  setTimeout(() => {
+    const boxes = $$('#avzUch input');
+    boxes.forEach((b, i) => {
+      b.addEventListener('input', () => {
+        const v = b.value.replace(/\D/g, '');
+        if(v.length > 1) v.slice(0, 3).split('').forEach((c, k) => { if(boxes[i + k]) boxes[i + k].value = c; });
+        else b.value = v;
+        if(b.value && boxes[i + 1] && !boxes[i + 1].value) boxes[i + 1].focus();
+        AVZ.son = boxes.map(x => x.value).join('');
+        $('#avzMask').classList.remove('bad');
+      });
+      b.addEventListener('keydown', (e) => { if(e.key === 'Backspace' && !b.value && boxes[i - 1]) boxes[i - 1].focus(); });
+      b.addEventListener('focus', () => b.select());
+    });
+    const tel = $('#avzTel');
+    if(tel){
+      tel.addEventListener('input', () => $('#avzTelF').classList.remove('bad'));
+      tel.addEventListener('blur', () => { const r = extractRawDigits(tel.value); if(r) tel.value = formatUzNumber(r); });
+    }
+    const ism = $('#avzIsm'); if(ism) ism.addEventListener('input', () => $('#avzIsmF').classList.remove('bad'));
+    const vil = $('#avzVil'); if(vil) vil.addEventListener('change', () => $('#avzVilF').classList.remove('bad'));
+    const bosh = boxes.find(x => !x.value) || null;
+    if(bosh) try{ bosh.focus({ preventScroll:true }); }catch(e){}
+  }, 0);
+}
+async function avzYubor(){
+  if(AVZ.band) return;
+  const son = $$('#avzUch input').map(x => x.value).join('').replace(/\D/g, '');
+  const ism = (($('#avzIsm') || {}).value || '').trim().replace(/\s+/g, ' ');
+  const raw = extractRawDigits(($('#avzTel') || {}).value || '');
+  const vil = ($('#avzVil') || {}).value || '';
+  const izoh = (($('#avzIzoh') || {}).value || '').trim();
+  const reg = (($('#avReg') || {}).value || '').replace(/\D/g, '').slice(0, 2);
+  let ok = true;
+  if(son.length !== 3){ $('#avzMask').classList.add('bad'); ok = false; }
+  const ismOk = ism.length >= 2 && /\p{L}.*\p{L}/u.test(ism);
+  $('#avzIsmF').classList.toggle('bad', !ismOk); if(!ismOk) ok = false;
+  $('#avzTelF').classList.toggle('bad', raw.length !== 9); if(raw.length !== 9) ok = false;
+  $('#avzVilF').classList.toggle('bad', !vil); if(!vil) ok = false;
+  if(!ok){ toast(avzMatn('Hamma maydonlarni to‘ldiring', 'Заполните все поля'), 'bad'); haptic('error'); return; }
+  AVZ.band = true;
+  const btn = $('#avzYubor'); const asl = btn.innerHTML; btn.disabled = true; btn.textContent = t('Yuborilmoqda…');
+  try{
+    const res = await withClientTimeout(fetch(FN + 'api-avto-zakaz', {
+      method:'POST', headers:{ 'Content-Type':'application/json', ...(await getAppCheckHeaders()) },
+      body: JSON.stringify({ son, hudud: reg, izoh, ism, tel: raw, viloyat: vil, til: LANG, sorovId: AVZ.sorovId })
+    }), kutishVaqti(14000));
+    const j = await res.json().catch(() => ({}));
+    if(!res.ok || !j.ok) throw new Error(j.error || avzMatn('Yuborib bo‘lmadi. Qayta urinib ko‘ring.', 'Не удалось отправить. Попробуйте ещё раз.'));
+    haptic('success');
+    avzTayyor(son);
+  }catch(err){
+    toast(err && err.message && !/fetch|network|timeout/i.test(err.message) ? err.message : xatoMatni(err), 'bad');
+    btn.disabled = false; btn.innerHTML = asl;
+  }finally{ AVZ.band = false; }
+}
+function avzTayyor(son){
+  $('#genTitle').textContent = avzMatn('Zakaz qabul qilindi', 'Заказ принят');
+  $('#genBody').innerHTML = `<div class="avz avz-ok">
+    <div class="avz-kut" aria-hidden="true">
+      <span class="avz-halqa"></span><span class="avz-halqa h2"></span>
+      <span class="avz-soat"><svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h10M7 21h10"/><path d="M8 3c0 4.5 8 5 8 9s-8 4.5-8 9"/><path d="M16 3c0 4.5-8 5-8 9s8 4.5 8 9"/><path class="avz-qum" d="M10 18.5h4"/></svg></span>
+    </div>
+    <h3>${avzMatn('Zakazingiz qabul qilindi!', 'Ваш заказ принят!')}</h3>
+    <div class="avz-tanl sg">+998 •• <b>${esc(son)}</b> •• ••</div>
+    <p>${avzMatn('Buyurtmangiz <b>3 ish kuni ichida</b> ko‘rib chiqiladi va sizga eng zo‘r saralangan raqamlardan tavsiya etamiz.', 'Заказ будет рассмотрен <b>в течение 3 рабочих дней</b>, и мы предложим вам лучшие отобранные номера.')}</p>
+    <a class="avz-tez" href="${AVZ_TEL_H}">
+      <span class="avz-tez-ic"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 3.5h3l1.5 4-2 1.5a11 11 0 0 0 6 6l1.5-2 4 1.5v3a1.5 1.5 0 0 1-1.7 1.5A16.5 16.5 0 0 1 5 5.2 1.5 1.5 0 0 1 6.5 3.5z"/></svg></span>
+      <span class="avz-tez-tx"><i>${avzMatn('Tezkor aloqa', 'Быстрая связь')}</i><b class="sg">${AVZ_TEL}</b></span>
+      <span class="avz-tez-b">${avzMatn('Qo‘ng‘iroq', 'Позвонить')}</span>
+    </a>
+    <a class="tgcard avz-tg" href="https://t.me/vip_raqamlar_uz" target="_blank" rel="noopener">
+      <span class="tg-ic"><svg viewBox="0 0 24 24" width="23" height="23" fill="currentColor" aria-hidden="true"><path d="M21.6 4.3 2.9 11.5c-.9.35-.88 1.63.03 1.95l4.6 1.6 1.78 5.3c.23.68 1.1.86 1.58.33l2.5-2.75 4.7 3.45c.6.44 1.45.11 1.6-.62l3.2-15c.17-.78-.6-1.44-1.3-1.16zM9.5 14.3l-.3 3.2-1.2-3.6 8.9-5.6-7.4 6z"></path></svg></span>
+      <span class="tg-tx"><b>${avzMatn('Aksiyadagi raqamlar', 'Номера по акции')}</b><i>${avzMatn('Telegram kanalimizda har kuni yangilari', 'Каждый день новые в нашем Telegram-канале')}</i></span>
+      <span class="tg-btn"><span>${avzMatn('O‘tish', 'Перейти')}</span><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13M13 6.5 18.5 12 13 17.5"></path></svg></span>
+    </a>
+    <button class="btn ghost" data-close style="margin-top:12px">${avzMatn('Yopish', 'Закрыть')}</button>
+  </div>`;
+  const pn = $('#shGen .bodyscroll'); if(pn) pn.scrollTop = 0;
+}
+document.addEventListener('click', (e) => {
+  if(!e.target.closest) return;
+  if(e.target.closest('[data-avzakaz]')){ e.preventDefault(); avzOch(); return; }
+  if(e.target.closest('#avzYubor')){ avzYubor(); return; }
+  const q = e.target.closest('#avzQoshB');
+  if(q){ const f = $('#avzIzohF'); if(f){ f.hidden = !f.hidden; q.setAttribute('aria-expanded', f.hidden ? 'false' : 'true'); q.classList.toggle('on', !f.hidden); if(!f.hidden){ const ta = $('#avzIzoh'); if(ta) ta.focus(); } } }
 });
 
 /* "Misol" tugmalari — bazada HAQIQATAN mavjud uchliklardan
@@ -4899,7 +5040,7 @@ function ikkinchiQism(){
   if(IKKINCHI_QISM) return IKKINCHI_QISM;
   IKKINCHI_QISM = new Promise((bajarildi, xato)=>{
     const s = document.createElement('script');
-    s.src = '/assets/app2.js?v=257';   /* V202: sw.js dagi V bilan BIR XIL bo'lishi SHART — aks holda oflayn rejimda bu fayl umuman yuklanmaydi */
+    s.src = '/assets/app2.js?v=258';   /* V202: sw.js dagi V bilan BIR XIL bo'lishi SHART — aks holda oflayn rejimda bu fayl umuman yuklanmaydi */
     s.async = true;
     s.onload = ()=> bajarildi(true);
     s.onerror = ()=>{ IKKINCHI_QISM = null; xato(new Error('app2 yuklanmadi')); };

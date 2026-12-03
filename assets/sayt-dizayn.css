@@ -3351,3 +3351,81 @@ html.low #nav a::after{ display:none; }
 #nav a[data-nav="avto"].on .nav-plita{ transform:translate(-2px, -5px); }
 #nav a[data-nav="avto"] svg{ transform:translateX(-3px); }
 #nav a[data-nav="avto"] .ic-f{ margin-left:-3px; }
+
+/* ==================================================================
+   40 — V258: kabinet (faqat telefon + 4 raqam, kataklar markazda)
+   ================================================================== */
+.oq-4{ text-align:center; }
+.oq-4 > label{ display:block; text-align:center; }
+.oq-4 .digits{ margin-left:auto !important; margin-right:auto !important; }
+.oq-4 .hint{ text-align:center; }
+.oq-r-tg{ display:none !important; }
+
+/* ==================================================================
+   41 — V258: AVTO ZAKAZ (topilmasa "Zakaz qilish" → alohida oyna)
+   ================================================================== */
+.av-zakaz-b{ display:inline-flex; align-items:center; justify-content:center; gap:8px; width:auto; min-width:200px; padding:0 26px; margin-top:16px;
+  box-shadow:0 14px 28px -14px color-mix(in srgb, var(--blue) 80%, transparent); animation:avzPuls 2.4s ease-in-out 1s 3; }
+@keyframes avzPuls{ 0%,100%{ transform:none; } 50%{ transform:translateY(-2px) scale(1.03); } }
+.av-zk-mini{ margin-left:auto; display:inline-flex; align-items:center; gap:4px; height:28px; padding:0 11px; border-radius:99px; cursor:pointer;
+  border:1px solid color-mix(in srgb, var(--blue) 35%, transparent); background:color-mix(in srgb, var(--blue) 9%, transparent);
+  color:var(--blue); font:inherit; font-size:12px; font-weight:800; }
+.av-zk-mini:hover{ background:color-mix(in srgb, var(--blue) 15%, transparent); }
+
+.avz{ padding:2px 0 8px; }
+.avz-hero{ position:relative; overflow:hidden; text-align:center; padding:18px 14px 16px; border-radius:22px; color:#fff;
+  background:radial-gradient(220px 140px at 100% 0%, rgba(230,200,119,.25), transparent 70%), var(--navy-grad, linear-gradient(150deg,#1B2A4A,#0E1628));
+  box-shadow:0 18px 40px -24px rgba(10,20,40,.8); }
+.avz-ust{ display:block; font-size:12.5px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color:#E6C877; }
+.avz-mask{ display:flex; align-items:center; justify-content:center; gap:7px; margin:14px auto 4px; font-size:22px; font-weight:700; }
+.avz-m-k{ color:#fff; }
+.avz-m-x{ color:rgba(255,255,255,.38); letter-spacing:.06em; }
+.avz-uch{ display:inline-flex; gap:5px; padding:4px; border-radius:14px; background:rgba(255,255,255,.1); box-shadow:inset 0 0 0 1.5px rgba(230,200,119,.55); }
+.avz-uch input{ width:38px; height:46px; padding:0; border:0; border-radius:10px; text-align:center; outline:none; appearance:none;
+  background:#fff; color:#0E1628; font:700 23px/46px 'Space Grotesk', monospace; caret-color:transparent;
+  box-shadow:0 4px 10px -6px rgba(0,0,0,.6); transition:transform .15s, box-shadow .15s; }
+.avz-uch input:focus{ transform:translateY(-2px); box-shadow:0 0 0 3px rgba(230,200,119,.75), 0 8px 16px -8px rgba(0,0,0,.6); }
+.avz-uch input::placeholder{ color:#B8C2D3; }
+.avz-mask.bad .avz-uch{ box-shadow:inset 0 0 0 2px #F04438; animation:avzSilk .35s; }
+@keyframes avzSilk{ 25%{ transform:translateX(-4px); } 75%{ transform:translateX(4px); } }
+.avz-iz{ margin:10px auto 0; max-width:330px; font-size:12.5px; line-height:1.5; font-weight:600; color:#B9C6DA; }
+.avz-reg{ display:inline-block; margin-top:9px; padding:3px 10px; border-radius:99px; font-size:11.5px; font-weight:700; color:#D7E0EE; background:rgba(255,255,255,.08); }
+.avz-qosh{ display:inline-flex; align-items:center; gap:6px; margin-top:12px; padding:6px 4px; border:0; background:none; cursor:pointer;
+  font:inherit; font-size:12.5px; font-weight:750; color:var(--blue); }
+.avz-qosh svg{ transition:transform .2s; }
+.avz-qosh.on svg{ transform:rotate(45deg); }
+.avz-izoh[hidden]{ display:none !important; }
+.avz-izoh textarea{ width:100%; border:0; outline:none; resize:vertical; background:none; color:var(--ink); font:inherit; font-size:14px; font-weight:600; line-height:1.45; }
+.avz-yubor{ display:flex; align-items:center; justify-content:center; gap:8px; }
+.avz-xavf{ margin-top:10px; text-align:center; font-size:11.5px; font-weight:600; color:var(--muted-2, var(--muted)); }
+
+/* yuborilgandan keyin */
+.avz-ok{ text-align:center; padding-top:8px; }
+.avz-kut{ position:relative; width:104px; height:104px; margin:6px auto 4px; display:grid; place-items:center; }
+.avz-halqa{ position:absolute; inset:0; border-radius:50%; border:2px solid color-mix(in srgb, var(--gold, #D4AF37) 55%, transparent); animation:avzHalqa 2.2s ease-out infinite; }
+.avz-halqa.h2{ animation-delay:1.1s; }
+@keyframes avzHalqa{ from{ transform:scale(.62); opacity:1; } to{ transform:scale(1.12); opacity:0; } }
+.avz-soat{ position:relative; width:72px; height:72px; border-radius:50%; display:grid; place-items:center; color:#E6C877;
+  background:var(--navy-grad, linear-gradient(150deg,#1B2A4A,#0E1628)); box-shadow:0 14px 30px -14px rgba(10,20,40,.9), inset 0 1px 0 rgba(255,255,255,.15); }
+.avz-soat svg{ animation:avzAylan 3s cubic-bezier(.7,0,.3,1) infinite; }
+@keyframes avzAylan{ 0%,40%{ transform:rotate(0); } 50%,90%{ transform:rotate(180deg); } 100%{ transform:rotate(360deg); } }
+.avz-ok h3{ margin-top:10px; font-size:20px; font-weight:800; color:var(--ink); }
+.avz-tanl{ display:inline-block; margin-top:10px; padding:6px 14px; border-radius:12px; font-size:18px; font-weight:700; letter-spacing:.04em;
+  color:var(--ink); background:var(--card); border:1px solid var(--line-2); }
+.avz-tanl b{ color:var(--blue); }
+.avz-ok > p{ margin:12px auto 0; max-width:340px; font-size:13.5px; line-height:1.6; font-weight:600; color:var(--text-2, var(--muted)); }
+.avz-ok > p b{ color:var(--ink); }
+.avz-tez{ display:flex; align-items:center; gap:11px; margin-top:18px; padding:12px 12px 12px 14px; border-radius:20px; text-align:left; color:inherit;
+  background:radial-gradient(150px 120px at 0% 0%, color-mix(in srgb, var(--green, #12B76A) 16%, transparent), transparent 70%), var(--card);
+  border:1px solid var(--line); box-shadow:var(--sh-1); transition:transform .18s; }
+.avz-tez:hover{ transform:translateY(-2px); }
+.avz-tez-ic{ flex:none; width:42px; height:42px; border-radius:50%; display:grid; place-items:center; color:#fff;
+  background:linear-gradient(145deg,#2CCB7F,#12A060); box-shadow:0 6px 16px -8px rgba(18,183,106,.9); }
+.avz-tez-tx{ flex:1; min-width:0; }
+.avz-tez-tx i{ display:block; font-style:normal; font-size:11px; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; }
+.avz-tez-tx b{ display:block; margin-top:2px; font-size:16px; font-weight:700; color:var(--ink); }
+.avz-tez-b{ flex:none; height:36px; padding:0 13px; border-radius:12px; display:flex; align-items:center; font-size:12px; font-weight:700; color:#fff;
+  background:linear-gradient(#22B573,#12925A); box-shadow:0 6px 16px -8px rgba(18,183,106,.95); }
+.avz-tg{ margin-top:10px; text-align:left; }
+@media (prefers-reduced-motion:reduce){ .avz-halqa, .avz-soat svg, .av-zakaz-b{ animation:none; } }
+@media (max-width:360px){ .avz-mask{ font-size:18px; gap:5px; } .avz-uch input{ width:33px; height:42px; } }

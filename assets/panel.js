@@ -1106,7 +1106,7 @@ async function loadCustomOrders(){
       return `
         <div class="zk-order-card" data-id="${o.id}" style="animation-delay:${Math.min(i * 0.03, 0.4)}s;">
           <div class="zk-order-summary" data-id="${o.id}">
-            <span class="zk-order-pattern">••••${escapeHtml(o.pattern)}</span>
+            <span class="zk-order-pattern">${o.avto ? '🚗 •• ' + escapeHtml(o.pattern) + ' •• ••' : '••••' + escapeHtml(o.pattern)}</span>
             <span class="zk-order-summary-name">${escapeHtml(o.name)}</span>
             <span class="zk-order-badge ${badgeClass}">${escapeHtml(o.status || 'Yangi')}</span>
             <span class="zk-order-arrow">▾</span>
@@ -1126,6 +1126,8 @@ async function loadCustomOrders(){
               ${o.installmentAvailable ? `<span>Bo'lib to'lash</span><span>${escapeHtml(o.installmentMonths)} oyga, oyiga ${formatPrice(o.installmentMonthly)}${o.downPayment ? ' (bosh to\'lov ' + formatPrice(o.downPayment) + ')' : ''}</span>` : ''}
               ${o.ownershipTransfer !== undefined ? `<span>Nomiga o'tkazish</span><span>${o.ownershipTransfer ? "✅ Mijoz nomiga" : "➖ O'tkazilmaydi"}</span>` : ''}
               ${o.tariffMonths ? `<span>Tarif muddati</span><span>${escapeHtml(o.tariffMonths)} oydan keyin almashtirish mumkin</span>` : ''}
+              ${o.avto ? `<span>Kerakli raqam</span><span>+998 •• <b>${escapeHtml(o.pattern)}</b> •• ••${o.avtoHudud ? ' (avto hududi ' + escapeHtml(o.avtoHudud) + ')' : ''}</span>` : ''}
+              ${o.izoh ? `<span>Istak</span><span>${escapeHtml(o.izoh)}</span>` : ''}
               ${o.source ? `<span>Manba</span><span>${escapeHtml(o.source)}</span>` : ''}
             </div>
             <select class="zk-status-select ${badgeClass}" data-id="${o.id}">
@@ -5957,7 +5959,7 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest && e.target.closest('[data-krpdf]');
   if(b){ e.stopPropagation(); krPdf(b); return; }
   const t = e.target.closest && e.target.closest('[data-krfiltr]');
-  if(t){ KR_FILTR = KR_FILTR === t.dataset.krfiltr ? '' : t.dataset.krfiltr; renderCreditList(currentCreditContracts); }
+  if(t){ const f = t.dataset.krfiltr || ''; KR_FILTR = (!f || KR_FILTR === f) ? '' : f; renderCreditList(currentCreditContracts); }
 });
 /* Ro'yxat tepasidagi taqsimot (faol mijozlar bo'yicha) */
 function krTaqsimot(contracts){
@@ -5969,7 +5971,7 @@ function krTaqsimot(contracts){
   return '<div class="kr-taqsim">' +
     '<div class="kr-t-sarl"><b>📊 Kredit reytingi</b><i>' + kalitlar.size + ' faol mijoz' + (KR_FILTR ? ' · filtr: ' + KR_FILTR + ' <u data-krfiltr="' + KR_FILTR + '">✕</u>' : '') + '</i></div>' +
     '<div class="kr-t-bar">' + ['A','B','C','D','E','N'].map(g => n[g] ? '<span class="kr-' + g + '" style="flex:' + n[g] + '" title="' + KR.DARAJA[g].nom + ': ' + n[g] + '"></span>' : '').join('') + '</div>' +
-    '<div class="kr-t-ch">' + ['A','B','C','D','E','N'].map(g => '<button type="button" class="kr-tc kr-' + g + (KR_FILTR === g ? ' on' : '') + '" data-krfiltr="' + g + '"><b>' + (g === 'N' ? '•' : g) + '</b>' + KR.DARAJA[g].nom + '<span>' + n[g] + '</span></button>').join('') + '</div>' +
+    '<div class="kr-t-ch">' + '<button type="button" class="kr-tc kr-hamma' + (KR_FILTR ? '' : ' on') + '" data-krfiltr=""><b>✓</b>Barchasi<span>' + kalitlar.size + '</span></button>' + ['A','B','C','D','E','N'].map(g => '<button type="button" class="kr-tc kr-' + g + (KR_FILTR === g ? ' on' : '') + '" data-krfiltr="' + g + '"><b>' + (g === 'N' ? '•' : g) + '</b>' + KR.DARAJA[g].nom + '<span>' + n[g] + '</span></button>').join('') + '</div>' +
   '</div>';
 }
 
@@ -15911,7 +15913,7 @@ function stChiz(){
     if(kalit === '|'){ quti.hidden = true; oxirgi = ''; return; }
     if(kalit === oxirgi) return;
     oxirgi = kalit;
-    quti.hidden = false; quti.className = 'kr-ogoh yuk'; quti.innerHTML = '<span class="kr-og-ic">⏳</span><div><b>Kredit tarixi tekshirilmoqda…</b></div>';
+    quti.hidden = false; quti.className = 'kr-ogoh yuk kichik'; quti.innerHTML = '<span class="kr-og-sp"></span><b>Kredit tarixi tekshirilmoqda…</b>';
     try{
       const tok = await firebase.auth().currentUser.getIdToken();
       const res = await fetch('/.netlify/functions/admin-kredit-tarixi', { method:'POST', headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + tok },
@@ -15920,8 +15922,8 @@ function stChiz(){
       if(oxirgi !== kalit) return;
       if(!res.ok || !j.ok) throw new Error(j.error || ('HTTP ' + res.status));
       if(!j.topildi){
-        quti.className = 'kr-ogoh yangi';
-        quti.innerHTML = '<span class="kr-og-ic">✨</span><div><b>Yangi mijoz</b><i>Bu pasport/telefon bilan oldin shartnoma bo‘lmagan.</i></div>';
+        quti.className = 'kr-ogoh yangi kichik';
+        quti.innerHTML = '<span class="kr-og-nuq">✓</span><b>Yangi mijoz</b><i>oldin shartnoma bo‘lmagan</i>';
         return;
       }
       const p = j.profil, xavf = p.daraja === 'D' || p.daraja === 'E';
@@ -15933,8 +15935,8 @@ function stChiz(){
           (p.hozirgiDpd ? ' · <u>hozir ' + p.hozirgiDpd + ' kun kechikmoqda</u>' : '') +
           (p.qarz ? ' · qarz ' + qzMoney(p.qarz) : '') + (j.boshqaAdmin ? ' · boshqa admin shartnomasi ham bor' : '') + '</i></div>';
     }catch(err){
-      quti.className = 'kr-ogoh yuk';
-      quti.innerHTML = '<span class="kr-og-ic">ℹ️</span><div><b>Tarixni tekshirib bo‘lmadi</b><i>' + escapeHtml(xatoOdamcha(err.message)) + '</i></div>';
+      quti.className = 'kr-ogoh yuk kichik';
+      quti.innerHTML = '<span class="kr-og-nuq">!</span><b>Tarixni tekshirib bo‘lmadi</b><i>' + escapeHtml(xatoOdamcha(err.message)) + '</i>';
     }
   }
   const kut = () => { clearTimeout(tm); tm = setTimeout(tekshir, 700); };

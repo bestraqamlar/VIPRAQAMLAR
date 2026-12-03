@@ -1170,7 +1170,7 @@ async function lookupOrders(kirishToken){
   const tok = kirishToken || kabTokenOl();
   if(!tok){ return; }
   const phone = (kabEslaganni() || {}).tel || extractRawDigits(($('#oqPhone')||{}).value || '');
-  const btn = $('#oqKirBtn'); btn.disabled = true; btn.textContent = t('Tekshirilmoqda…');
+  const btn = $('#oqKirBtn') || document.createElement('button'); btn.disabled = true; btn.textContent = t('Tekshirilmoqda…');
   /* V126: avval profil skeleti, keyin buyurtma skeletlari — kelgan
      ma'lumot shu joylarning o'rniga tushadi, sahifa sakramaydi. */
   box.innerHTML = skPrf() + skeletons(2);
@@ -1197,7 +1197,7 @@ async function lookupOrders(kirishToken){
       const t2 = $('#oqTushuntirish'); if(t2) t2.style.display = '';
       if(data && data.qaytaKirish){
         box.innerHTML = emptyBox(IC_WARN, t('Qaytadan kiring'),
-          LANG==='ru' ? 'Срок входа истёк. Запросите новый код.' : "Kirish muddati tugadi. Yangi kod so'rang.", null);
+          LANG==='ru' ? 'Срок входа истёк. Введите телефон и 4 цифры ещё раз.' : "Kirish muddati tugadi. Telefon va 4 ta raqamni qayta kiriting.", null);
         return;
       }
       box.innerHTML = emptyBox(IC_BOX, t('Buyurtma topilmadi'), data.error || (LANG==='ru'?'По этим номерам заказов нет. Проверьте телефон и последние 4 цифры.':"Bu raqamlar bo'yicha buyurtma yo'q. Telefon va oxirgi 4 ta raqamni tekshiring."), null);
@@ -1220,10 +1220,10 @@ async function lookupOrders(kirishToken){
     /* V252: telefon + oxirgi 4 raqam bilan kirilgan — faqat buyurtmalar */
     if(data.cheklangan){
       html += `<div class="oq-chek">
-        <span class="oq-chek-ic" aria-hidden="true">🔒</span>
-        <div><b>${LANG==='ru' ? 'Показаны только заказы' : 'Faqat buyurtmalar ko‘rsatilmoqda'}</b>
-        <i>${LANG==='ru' ? 'Договор, график платежей и рейтинг — после входа через код Telegram.' : 'Shartnoma, to‘lov jadvali va reyting — Telegram kodi orqali kirilganda ko‘rinadi.'}</i></div>
-        <button type="button" class="oq-chek-b" data-oqtgga>${LANG==='ru' ? 'Войти через Telegram' : 'Telegram orqali kirish'}</button>
+        <span class="oq-chek-ic" aria-hidden="true">📄</span>
+        <div><b>${LANG==='ru' ? 'Ваши заказы' : 'Buyurtmalaringiz'}</b>
+        <i>${LANG==='ru' ? 'Договор и график платежей — по номеру договора.' : 'Shartnoma va to‘lov jadvali — shartnoma raqami bilan ko‘riladi.'}</i></div>
+        <button type="button" class="oq-chek-b" data-goroute="contract">${LANG==='ru' ? 'Мой договор' : 'Shartnomani ko‘rish'}</button>
       </div>`;
     }
 

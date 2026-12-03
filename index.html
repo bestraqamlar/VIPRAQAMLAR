@@ -217,8 +217,8 @@ try{ if(localStorage.getItem('vip_avto_k') === '0') document.documentElement.cla
      assets/app.js boshidagi izoh). Yo'l ILDIZDAN boshlanadi —
      `/raqam/...` kabi chuqur manzillarda ham to'g'ri topilsin
      (ilgari shriftlarda aynan shu xato bo'lgan edi). -->
-<link rel="prefetch" as="style" href="/assets/sayt.css?v=257">
-<link rel="preload" as="script" href="/assets/app.js?v=257">
+<link rel="prefetch" as="style" href="/assets/sayt.css?v=258">
+<link rel="preload" as="script" href="/assets/app.js?v=258">
 <!-- V145: `preload` -> `prefetch`.
      `preload` brauzerga "bu fayl SHU SAHIFA uchun darhol kerak" deydi
      va uni birinchi chizish bilan RAQOBATLASHTIRADI. Firebase esa
@@ -842,14 +842,14 @@ html.low .screen.on { animation: auto ease 0s 1 normal none running none; }
      yuklanadi — aks holda sahifa avval TELEFON ko'rinishida chizilib, keyin
      kompyuter ko'rinishiga "sakrab" o'tardi. Telefonda bu ikki qator
      bloklamaydi (media mos kelmaydi) — tezlik avvalgidek qoladi. -->
-<link rel="stylesheet" href="/assets/sayt.css?v=257" media="(min-width: 700px)">
-<link rel="stylesheet" href="/assets/sayt-dizayn.css?v=257" media="(min-width: 700px)">
-<link rel="stylesheet" href="/assets/sayt.css?v=257" media="print" onload="this.media='all';this.onload=null">
+<link rel="stylesheet" href="/assets/sayt.css?v=258" media="(min-width: 700px)">
+<link rel="stylesheet" href="/assets/sayt-dizayn.css?v=258" media="(min-width: 700px)">
+<link rel="stylesheet" href="/assets/sayt.css?v=258" media="print" onload="this.media='all';this.onload=null">
 <!-- V156: rang va zichlik qatlami. sayt.css dan KEYIN yuklanadi —
      u faqat tokenlarni va bir nechta o'lchamni qayta belgilaydi. -->
-<link rel="stylesheet" href="/assets/sayt-dizayn.css?v=257" media="print" onload="this.media='all';this.onload=null">
-<noscript><link rel="stylesheet" href="/assets/sayt-dizayn.css?v=257"></noscript>
-<noscript><link rel="stylesheet" href="/assets/sayt.css?v=257"></noscript>
+<link rel="stylesheet" href="/assets/sayt-dizayn.css?v=258" media="print" onload="this.media='all';this.onload=null">
+<noscript><link rel="stylesheet" href="/assets/sayt-dizayn.css?v=258"></noscript>
+<noscript><link rel="stylesheet" href="/assets/sayt.css?v=258"></noscript>
 </head>
 <body>
 <!-- V159: jonli fon. Ikkita yumshoq dog' juda sekin suriladi.
@@ -1159,7 +1159,7 @@ html.low .screen.on { animation: auto ease 0s 1 normal none running none; }
           </span>
           <div style="flex:1;min-width:0">
             <div style="font-size:17px;font-weight:800" data-t="Hammasi bir joyda">Hammasi bir joyda</div>
-            <div style="margin-top:5px;font-size:12px;color:#A9BCD6;font-weight:600;line-height:1.5" data-t="Buyurtmangizni ko'rish uchun telefon raqamingiz va buyurtma qilgan raqamingizning oxirgi 4 ta raqamini yozing. Shartnoma va to'lovlar — Telegram kodi orqali.">Buyurtmangizni ko'rish uchun telefon raqamingiz va buyurtma qilgan raqamingizning oxirgi 4 ta raqamini yozing. Shartnoma va to'lovlar — Telegram kodi orqali.</div>
+            <div style="margin-top:5px;font-size:12px;color:#A9BCD6;font-weight:600;line-height:1.5" data-t="Telefon raqamingiz va buyurtma qilgan raqamingizning oxirgi 4 ta raqamini yozing — buyurtmangiz holati darhol ochiladi.">Telefon raqamingiz va buyurtma qilgan raqamingizning oxirgi 4 ta raqamini yozing — buyurtmangiz holati darhol ochiladi.</div>
           </div>
         </div>
       </div>
@@ -1167,14 +1167,7 @@ html.low .screen.on { animation: auto ease 0s 1 normal none running none; }
       <div class="card" style="margin-top:12px" id="oqForma">
         <!-- V252: ikki yo'l — "Raqam bilan" (Telegram shart emas, faqat buyurtmalar)
              va "Telegram kod" (to'liq kabinet: shartnoma, to'lovlar) -->
-        <div class="oq-rejim" role="tablist">
-          <button type="button" class="on" data-oqrejim="raqam" role="tab" aria-selected="true">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.5"></rect><path d="M11 18h2"></path></svg>
-            <span data-t="Raqam bilan">Raqam bilan</span></button>
-          <button type="button" data-oqrejim="tg" role="tab" aria-selected="false">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M21.6 4.3 2.9 11.5c-.9.35-.88 1.63.03 1.95l4.6 1.6 1.78 5.3c.23.68 1.1.86 1.58.33l2.5-2.75 4.7 3.45c.6.44 1.45.11 1.6-.62l3.2-15c.17-.78-.6-1.44-1.3-1.16zM9.5 14.3l-.3 3.2-1.2-3.6 8.9-5.6-7.4 6z"></path></svg>
-            <span data-t="Telegram kod">Telegram kod</span></button>
-        </div>
+        <!-- V258: "Telegram kod" yorlig'i olib tashlandi (mijoz so'rovi) — buyurtma faqat telefon + oxirgi 4 raqam bilan -->
         <div class="fld">
           <label for="oqPhone" data-t="Ishlab turgan telefon raqamingiz">Ishlab turgan telefon raqamingiz</label>
           <div class="inp"><span class="sg" style="font-size:14.5px;font-weight:700;color:var(--text-3)">+998</span><span style="width:1px;height:22px;background:var(--line-2)"></span><input id="oqPhone" type="tel" inputmode="numeric" placeholder="90 123 45 67" autocomplete="tel"></div>
@@ -1182,7 +1175,7 @@ html.low .screen.on { animation: auto ease 0s 1 normal none running none; }
 
         <!-- V252: RAQAM BILAN — buyurtma qilingan raqamning oxirgi 4 tasi -->
         <div class="oq-r-raqam">
-          <div class="fld" style="margin-top:16px">
+          <div class="fld oq-4" style="margin-top:16px">
             <label for="oqOxirgiVal" data-t="Buyurtma qilgan raqamingizning oxirgi 4 ta raqami">Buyurtma qilgan raqamingizning oxirgi 4 ta raqami</label>
             <div class="digits" style="margin-top:8px;max-width:230px" id="oqOxirgi">
               <input type="text" inputmode="numeric" maxlength="1" aria-label="1"><input type="text" inputmode="numeric" maxlength="1" aria-label="2">
@@ -1197,7 +1190,7 @@ html.low .screen.on { animation: auto ease 0s 1 normal none running none; }
           </button>
         </div>
 
-        <div class="oq-r-tg" hidden>
+        <div class="oq-r-tg" hidden aria-hidden="true"><!-- V258: ishlatilmaydi (eski havolalar buzilmasin deb qoldirildi) -->
         <!-- KOD KATAKLARI: formaning asosiy qismi, doim ko'rinadi.
              Mijoz «Kodni olish» ni bosadi -> bot ochiladi -> kod
              keladi -> shu kataklarga joylashtiradi. -->
@@ -1547,7 +1540,7 @@ html.low .screen.on { animation: auto ease 0s 1 normal none running none; }
      izoh). Sabab: uch fayl sekin telefonda 793 ms asosiy oqimni band
      qilardi, holbuki katalog ular bilan emas, `api-index` funksiyasi
      bilan keladi. -->
-<script defer id="appJs" src="/assets/app.js?v=257" onerror="window.__APP_XATO=1"></script>
+<script defer id="appJs" src="/assets/app.js?v=258" onerror="window.__APP_XATO=1"></script>
 <!-- ==================================================================
      "JONSIZ SAYT" QALQONI (V138)
      ------------------------------------------------------------------
@@ -1577,7 +1570,7 @@ html.low .screen.on { animation: auto ease 0s 1 normal none running none; }
     qayta++;
     window.__APP_XATO = 0;
     var s = document.createElement('script');
-    s.src = '/assets/app.js?v=257&r=' + Date.now();
+    s.src = '/assets/app.js?v=258&r=' + Date.now();
     s.onerror = function(){ window.__APP_XATO = 1; };
     document.body.appendChild(s);
   }
@@ -1609,7 +1602,7 @@ html.low .screen.on { animation: auto ease 0s 1 normal none running none; }
     else if(window.__APP_XATO && qayta >= 2){
       /* ikki marta ham bo'lmadi — fayl bormi? */
       try{
-        fetch('/assets/app.js?v=257', { method:'HEAD', cache:'no-store' }).then(function(r){ if(r.status === 404) katta(); else kichikChiziq(); }, kichikChiziq);
+        fetch('/assets/app.js?v=258', { method:'HEAD', cache:'no-store' }).then(function(r){ if(r.status === 404) katta(); else kichikChiziq(); }, kichikChiziq);
       }catch(e){ kichikChiziq(); }
       return;
     }
