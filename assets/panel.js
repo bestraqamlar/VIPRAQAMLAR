@@ -16786,42 +16786,115 @@ function tfaKodUlash(id, bajar){
 }
 const TFA_IC = '<span class="tfa-ic"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg></span>';
 
-/* Kirishdagi darvoza */
+/* Kirishdagi darvoza — V262: asosiy yo'l TELEGRAM TASDIG'I
+   (bosh adminga xabar: qurilma, IP, joylashuv + [✅ Ruxsat] [❌ Rad]).
+   Kirayotgan odam Telegramdagi 6 xonali kodni ham yozishi mumkin.
+   Authenticator yoqilgan bo'lsa — u ham muqobil yo'l. */
+async function kirSo(amal, qosh){
+  const tok = await firebase.auth().currentUser.getIdToken();
+  const r = await fetch('/.netlify/functions/admin-kirish', { method:'POST',
+    headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + tok },
+    body: JSON.stringify(Object.assign({ action: amal }, qosh || {})) });
+  const j = await r.json().catch(() => ({}));
+  if(!r.ok || !j.ok){ const e = new Error(j.error || ('HTTP ' + r.status)); e.status = r.status; throw e; }
+  return j;
+}
+/* V264: darvoza ekrani HECH NARSANI OSHKOR QILMAYDI — qaysi yo'l bilan
+   tasdiqlanishi (Telegram, kim tasdiqlashi, kod necha xonali, nechta
+   urinish qolgani) yozilmaydi. Faqat neytral "Xavfsizlik tekshiruvi"
+   animatsiyasi. Kodni bilgan odam uchun kichik 🔑 tugma — matnsiz. */
 function tfaDarvoza(){
   const w = window.__WHOAMI || {};
   if(!(w.tfaOn && !w.tfaOk)) return Promise.resolve();
   return new Promise((tayyor) => {
-    const ov = tfaOyna(); ov.classList.add('on', 'darvoza');
-    ov.querySelector('.tfa-ich').innerHTML = TFA_IC +
-      '<h3>Ikki bosqichli kirish</h3><p>Telefoningizdagi <b>Authenticator</b> ilovasini oching va 6 xonali kodni kiriting.</p>' +
-      tfaKodInput('tfaDKod') + '<div class="tfa-xato" id="tfaDXato"></div>' +
-      '<button type="button" class="tfa-btn" id="tfaDOk">Tasdiqlash</button>' +
-      '<button type="button" class="tfa-link" id="tfaDChiq">Boshqa hisob bilan kirish</button>' +
-      '<p class="tfa-kichik">Telefonni yo‘qotdingizmi? Bosh admin 2FA ni tiklab beradi.</p>';
-    let band = false;
-    const bajar = async () => {
-      if(band) return;
-      const kod = (document.getElementById('tfaDKod').value || '').trim();
-      const xe = document.getElementById('tfaDXato');
-      if(kod.length !== 6){ xe.textContent = '6 ta raqam kiriting'; return; }
-      band = true; const b = document.getElementById('tfaDOk'); b.disabled = true; b.textContent = 'Tekshirilmoqda…'; xe.textContent = '';
-      try{
-        await tfaSo('tasdiq', { kod });
-        await firebase.auth().currentUser.getIdToken(true);   /* yangi claim (tfa) tokenga tushsin */
-        ov.classList.remove('on', 'darvoza');
-        window.__WHOAMI = Object.assign({}, w, { tfaOk: true });
-        tayyor();
-      }catch(err){
-        xe.textContent = err.message; document.getElementById('tfaDKod').value = ''; document.getElementById('tfaDKod').focus();
-        b.disabled = false; b.textContent = 'Tasdiqlash';
-      }finally{ band = false; }
+    const ov = tfaOyna(); ov.classList.add('on', 'darvoza', 'xv');
+    const pn = ov.querySelector('.tfa-pn'); pn.classList.add('xv-pn');
+    const ich = ov.querySelector('.tfa-ich');
+    const S = { id:'', gacha:0, auth:false, tg:false, tm:0, sanoq:0, tugadi:false, jami:300000 };
+    const AYL = 2 * Math.PI * 54;
+    ich.innerHTML =
+      '<div class="xv-sahna" id="xvSahna">' +
+        '<svg class="xv-halqa" viewBox="0 0 120 120" aria-hidden="true">' +
+          '<circle cx="60" cy="60" r="54" class="xv-iz"/>' +
+          '<circle cx="60" cy="60" r="54" class="xv-yol" id="xvYol" style="stroke-dasharray:' + AYL + ';stroke-dashoffset:0"/>' +
+        '</svg>' +
+        '<span class="xv-radar" aria-hidden="true"></span>' +
+        '<span class="xv-to t1"></span><span class="xv-to t2"></span><span class="xv-to t3"></span>' +
+        '<span class="xv-qalqon"><svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path class="xv-belgi" d="M9 12l2 2 4-4"/></svg></span>' +
+      '</div>' +
+      '<h3 class="xv-sar" id="xvSar">Xavfsizlik tekshiruvi</h3>' +
+      '<p class="xv-iz2" id="xvIz">Iltimos, kuting<span class="xv-nuq"><i></i><i></i><i></i></span></p>' +
+      '<div class="xv-kod" id="xvKodQ" hidden>' + tfaKodInput('xvKod') + '<div class="tfa-xato" id="krXato"></div></div>' +
+      '<div class="xv-past"><button type="button" class="xv-kalit" id="xvKalit" aria-label="Kod">' +
+        '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M10.8 12.2 20 3M16 7l3 3M14 9l2 2"/></svg></button>' +
+        '<button type="button" class="xv-chiq" id="krChiq">Chiqish</button></div>';
+    const $i = (id) => document.getElementById(id);
+    const xatoKor = (m) => { const x = $i('krXato'); if(x){ x.textContent = m; x.classList.remove('silk'); void x.offsetWidth; x.classList.add('silk'); } };
+    const holatMatn = (sar, iz, cls) => { $i('xvSar').textContent = sar; $i('xvIz').innerHTML = iz; const sh = $i('xvSahna'); sh.classList.remove('ok', 'rad', 'tugadi'); if(cls) sh.classList.add(cls); };
+    const toxta = () => { clearInterval(S.tm); clearInterval(S.sanoq); };
+    const chiqish = async () => { try{ await firebase.auth().signOut(); }catch(e){} location.reload(); };
+    const ochildi = async () => {
+      if(S.tugadi) return; S.tugadi = true; toxta();
+      try{ await firebase.auth().currentUser.getIdToken(true); }catch(e){}
+      holatMatn('Xush kelibsiz', 'Panel ochilmoqda…', 'ok');
+      setTimeout(() => { ov.classList.add('ketish'); setTimeout(() => { ov.classList.remove('on', 'darvoza', 'xv', 'ketish'); pn.classList.remove('xv-pn'); window.__WHOAMI = Object.assign({}, w, { tfaOk: true }); tayyor(); }, 450); }, 900);
     };
-    tfaKodUlash('tfaDKod', bajar);
-    document.getElementById('tfaDOk').addEventListener('click', bajar);
-    document.getElementById('tfaDChiq').addEventListener('click', async () => {
-      try{ await firebase.auth().signOut(); }catch(e){}
-      location.reload();
+    function holatQol(j){
+      if(!j || S.tugadi) return;
+      if(j.holat === 'ok' || j.yangilash){ ochildi(); return; }
+      if(j.holat === 'rad'){
+        S.tugadi = true; toxta();
+        holatMatn('Kirish mumkin emas', 'Seans yopildi.', 'rad');
+        $i('xvKodQ').hidden = true;
+        setTimeout(chiqish, 2600); return;
+      }
+      if(j.holat === 'eskirdi' || j.holat === 'yopildi'){
+        toxta();
+        holatMatn('Vaqt tugadi', '<button type="button" class="xv-qayta" id="xvQayta">Qayta urinish</button>', 'tugadi');
+        $i('xvQayta').addEventListener('click', () => { holatMatn('Xavfsizlik tekshiruvi', 'Iltimos, kuting<span class="xv-nuq"><i></i><i></i><i></i></span>'); sorov(); });
+      }
+    }
+    function boshla(){
+      toxta();
+      S.jami = Math.max(1, S.gacha - Date.now());
+      S.tm = setInterval(async () => { if(document.hidden || !S.id) return; try{ holatQol(await kirSo('tekshir', { id: S.id })); }catch(e){} }, 2500);
+      S.sanoq = setInterval(() => {
+        const q = Math.max(0, S.gacha - Date.now()), y = $i('xvYol');
+        if(y) y.style.strokeDashoffset = String(AYL * (1 - q / S.jami));
+        if(q <= 0) holatQol({ holat:'eskirdi' });
+      }, 250);
+    }
+    async function sorov(){
+      try{
+        const j = await kirSo('sorov');
+        if(j.ochiq){ await ochildi(); return; }
+        S.auth = !!j.authenticator; S.tg = !!j.telegram;
+        if(!S.tg){ $i('xvKodQ').hidden = false; tfaKodUlash('xvKod', kodYubor); return; }
+        S.id = j.id; S.gacha = j.gacha; boshla();
+      }catch(err){ holatMatn('Ulanib bo‘lmadi', '<button type="button" class="xv-qayta" id="xvQayta">Qayta urinish</button>', 'tugadi'); const q = $i('xvQayta'); if(q) q.addEventListener('click', sorov); }
+    }
+    let band = false;
+    async function kodYubor(){
+      if(band) return;
+      const kod = ($i('xvKod').value || '').trim();
+      if(kod.length !== 6) return;
+      band = true;
+      try{
+        let j = null;
+        if(S.tg && S.id){ try{ j = await kirSo('kod', { id: S.id, kod }); }catch(e){ j = null; } }
+        if(j && (j.holat === 'ok' || j.yangilash)){ ochildi(); return; }
+        if(j && j.holat){ holatQol(j); return; }
+        if(S.auth){ try{ await tfaSo('tasdiq', { kod }); await ochildi(); return; }catch(e){} }
+        xatoKor('Noto‘g‘ri'); $i('xvKod').value = '';
+      }finally{ band = false; }
+    }
+    $i('xvKalit').addEventListener('click', () => {
+      const q = $i('xvKodQ'); q.hidden = !q.hidden;
+      $i('xvKalit').classList.toggle('on', !q.hidden);
+      if(!q.hidden){ if(!q.dataset.ulandi){ q.dataset.ulandi = '1'; tfaKodUlash('xvKod', kodYubor); } else $i('xvKod').focus(); }
     });
+    $i('krChiq').addEventListener('click', chiqish);
+    sorov();
   });
 }
 
@@ -16845,8 +16918,8 @@ async function tfaSozlash(){
     };
     document.getElementById('tfaOBtn').addEventListener('click', och);
   }else{
-    ich.innerHTML = TFA_IC + '<h3>Hisobingizni himoyalang</h3>' +
-      '<p>Ikki bosqichli kirish yoqilsa, panelga kirish uchun parol bilan birga telefoningizdagi <b>Authenticator</b> ilovasidagi kod ham so‘raladi.</p>' +
+    ich.innerHTML = TFA_IC + '<h3>Kirish xavfsizligi</h3>' +
+      '<p><b>Authenticator (ixtiyoriy)</b> — Telegram tasdig‘iga qo‘shimcha zaxira yo‘l: Telegram ishlamay qolsa ham telefoningizdagi kod bilan kira olasiz.</p>' +
       '<ol class="tfa-qadam"><li>Telefonga <b>Google Authenticator</b> yoki <b>Microsoft Authenticator</b> o‘rnating (bepul).</li><li>«Boshlash» ni bosing va chiqqan QR kodni ilovada skanerlang.</li><li>Ilovadagi 6 xonali kodni kiriting.</li></ol>' +
       '<button type="button" class="tfa-btn" id="tfaBosh">Boshlash</button><div id="tfaSuper"></div>';
     document.getElementById('tfaBosh').addEventListener('click', async (e) => {
@@ -16873,14 +16946,37 @@ async function tfaSozlash(){
       }catch(err){ b.disabled = false; b.textContent = 'Boshlash'; alert(err.message); }
     });
   }
-  /* bosh admin: kimda yoqilgan + tiklash */
+  /* bosh admin: Telegram tasdig'i siyosati + kimda Authenticator yoqilgan + tiklash */
   if(window.CURRENT_ADMIN_IS_SUPER){
+    try{
+      const sy = await kirSo('siyosat');
+      const box0 = document.getElementById('tfaSuper');
+      if(box0){
+        const d = document.createElement('div'); d.className = 'tfa-sup kr-siyosat';
+        d.innerHTML = '<b>📨 Kirishni Telegram orqali tasdiqlash</b>' +
+          '<p class="tfa-kichik">Har bir admin (siz ham) panelga kirganda admin botiga xabar keladi: kim, qurilma, IP, joylashuv. Siz <b>✅ Ruxsat</b> bossangiz kiradi, <b>❌ Rad</b> bossangiz chiqariladi. Telefon yo‘qolsa ham Telegram boshqa qurilmada ishlaydi.</p>' +
+          (sy.telegram ? '' : '<p class="tfa-xato">Netlify’da TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID sozlanmagan.</p>') +
+          '<label class="kr-sw"><input type="checkbox" id="krSiyosat"' + (sy.yoqilgan ? ' checked' : '') + (sy.telegram ? '' : ' disabled') + '><span></span><b>' + (sy.yoqilgan ? 'Yoqilgan — barcha adminlar uchun' : 'O‘chiq') + '</b></label>' +
+          '<div class="tfa-xato" id="krSXato"></div>';
+        box0.appendChild(d);
+        document.getElementById('krSiyosat').addEventListener('change', async (e) => {
+          const cb = e.currentTarget, yoq = cb.checked;
+          if(!confirm(yoq ? 'Barcha adminlar uchun Telegram tasdig‘i yoqilsinmi? Ular keyingi kirishda (yoki 1 soat ichida) tasdiq so‘raydi.' : 'Telegram tasdig‘i o‘chirilsinmi?')){ cb.checked = !yoq; return; }
+          cb.disabled = true;
+          try{ const r = await kirSo('siyosat', { yoq }); await firebase.auth().currentUser.getIdToken(true);
+            window.__WHOAMI = Object.assign({}, window.__WHOAMI || {}, { tfaOn: yoq || !!(window.__WHOAMI || {}).tfaOn, tfaOk: true });
+            cb.nextElementSibling.nextElementSibling.textContent = yoq ? 'Yoqilgan — barcha adminlar uchun (' + r.soni + ' ta)' : 'O‘chiq'; tfaTaklifYangila(); }
+          catch(err){ cb.checked = !yoq; document.getElementById('krSXato').textContent = err.message; }
+          cb.disabled = false;
+        });
+      }
+    }catch(e){}
     try{
       const r = await tfaSo('royxat');
       const box = document.getElementById('tfaSuper');
-      if(box) box.innerHTML = '<div class="tfa-sup"><b>Adminlarda 2FA</b>' + (r.yoqilganlar.length ? r.yoqilganlar.map(a =>
+      if(box) box.insertAdjacentHTML('beforeend', '<div class="tfa-sup"><b>Authenticator yoqilgan adminlar</b>' + (r.yoqilganlar.length ? r.yoqilganlar.map(a =>
         '<div class="tfa-sq"><span>' + escapeHtml(a.email || a.uid) + '</span>' + (a.uid === window.CURRENT_ADMIN_UID ? '<i>siz</i>' : '<button type="button" data-tfatik="' + escapeHtml(a.uid) + '">Tiklash</button>') + '</div>').join('')
-        : '<p class="tfa-kichik">Hali hech kimda yoqilmagan.</p>') + '</div>';
+        : '<p class="tfa-kichik">Hali hech kimda yoqilmagan.</p>') + '</div>');
     }catch(e){}
   }
 }
@@ -16900,10 +16996,10 @@ function tfaTaklifYangila(){
   const dash = document.getElementById('paneDashboard');
   let kar = document.getElementById('tfaTaklif');
   let yop = false; try{ yop = sessionStorage.getItem('tfa_taklif_yop') === '1'; }catch(e){}
-  if(dash && !w.tfaOn && !yop){
+  if(dash && !w.tfaOn && !yop && window.CURRENT_ADMIN_IS_SUPER){
     if(!kar){
       kar = document.createElement('div'); kar.id = 'tfaTaklif'; kar.className = 'tfa-taklif';
-      kar.innerHTML = TFA_IC + '<div><b>Hisobingizni himoyalang</b><i>Ikki bosqichli kirishni yoqing — parol o‘g‘irlansa ham hech kim kira olmaydi.</i></div>' +
+      kar.innerHTML = TFA_IC + '<div><b>Panelni himoyalang</b><i>Har bir kirishni Telegram orqali tasdiqlang — parol o‘g‘irlansa ham sizning ruxsatingizsiz hech kim kira olmaydi.</i></div>' +
         '<button type="button" data-tfaoch>Yoqish</button><button type="button" class="tfa-keyin" data-tfakeyin aria-label="Keyinroq">✕</button>';
       dash.insertBefore(kar, dash.firstChild);
     }

@@ -847,9 +847,11 @@ exports.handler = async function (event) {
      yo'q bo'lsa bot eskicha ishlayveradi (to'xtab qolmasligi uchun),
      lekin admin panelida "Himoyalanmagan" deb ko'rsatiladi.
      Qarang: netlify/functions/lib/webhookSirri.js */
+  let HIMOYA = 'yoq';
   {
     const himoya = await webhookTekshir(db, event, 'order-status-webhook', 'ADMIN_BOT_WEBHOOK_SECRET');
     if(!himoya.ok) return { statusCode: 401, body: 'unauthorized' };
+    HIMOYA = himoya.himoya;
   }
 
   let update;
@@ -944,6 +946,13 @@ exports.handler = async function (event) {
 
   const callback = update.callback_query;
   if(!callback || !callback.data) return { statusCode: 200, body: 'ok' };
+
+  /* V262: panelga kirishni tasdiqlash tugmalari (kim bosganini lib o'zi tekshiradi) */
+  if(callback.data.startsWith('kr|')){
+    try{ await require('./lib/kirishTasdiq').callback(db, callback, HIMOYA); }
+    catch(err){ console.error('KIRISH-TASDIQ XATOSI:', err); }
+    return { statusCode: 200, body: 'ok' };
+  }
 
   if(String(callback.message.chat.id) !== String(allowedChatId)){
     return { statusCode: 200, body: 'ignored' };

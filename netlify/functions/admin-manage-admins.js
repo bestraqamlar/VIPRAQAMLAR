@@ -173,11 +173,14 @@ async function createAdmin(body, callerUid) {
 
   // superAdmin HAR DOIM false — bu funksiyadan hech qachon bosh admin
   // yaratilmaydi (qarang: fayl boshidagi izoh).
-  await admin.auth().setCustomUserClaims(userRecord.uid, {
+  /* V262: "Telegram orqali kirish tasdig'i" yoqilgan bo'lsa — yangi admin ham */
+  let tfaOn = false;
+  try { const s = await db.collection('sys_config').doc('kirish_tasdiq').get(); tfaOn = !!(s.exists && s.data().majburiy); } catch (e) {}
+  await admin.auth().setCustomUserClaims(userRecord.uid, Object.assign({
     admin: true,
     superAdmin: false,
     perms: permissions
-  });
+  }, tfaOn ? { tfaOn: true } : {}));
 
   await db.collection(COLLECTION).doc(userRecord.uid).set({
     name,

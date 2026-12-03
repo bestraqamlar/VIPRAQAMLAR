@@ -3522,3 +3522,19 @@ html.low #nav{ background:linear-gradient(180deg, rgba(190,220,255,.08) 0%, rgba
 .ish-cta .btn{ flex:1; display:flex; align-items:center; justify-content:center; }
 @media (min-width:900px){ .ish-hero{ padding:40px 30px 34px; } .ish-hero h2{ font-size:30px; } .ish-hero p{ font-size:15px; } }
 @media (prefers-reduced-motion:reduce){ .ish-k{ animation:none; } }
+
+/* V263: telefonda Avto bo'limidagi raqam plitasi kichikroq — e'tibor
+   faqat unga ketib qolmasin (mijoz so'rovi). Kompyuterda o'zgarmaydi. */
+/* V264: plita (ramka, chegaralar, bo'sh joylar) kichikroq — YOZUV esa
+   avvalgidek katta qoladi: shrift plita balandligiga nisbatan oshirildi. */
+@media (max-width:699px){
+  #avPlate.plate.lg{ --pl-h:48px; margin-top:14px; width:max-content; max-width:100%; margin-left:auto; margin-right:auto;
+    border-width:2px; border-radius:7px; box-shadow:0 0 0 2px #FDFDFC, 0 0 0 3px rgba(0,0,0,.18), 0 10px 22px -12px rgba(0,0,0,.7); }
+  #avPlate.plate.lg:focus-within{ box-shadow:0 0 0 2px #FDFDFC, 0 0 0 5px color-mix(in srgb, var(--av-acc) 55%, transparent), 0 10px 22px -12px rgba(0,0,0,.7); }
+  #avPlate.plate.lg .pl-main{ font-size:calc(var(--pl-h) * .97); gap:calc(var(--pl-h) * .12); padding:0 calc(var(--pl-h) * .1); }
+  #avPlate.plate.lg .pl-reg{ font-size:calc(var(--pl-h) * .92); min-width:0; padding:0 calc(var(--pl-h) * .08) 0 calc(var(--pl-h) * .16); border-right-width:2px; }
+  #avPlate.plate.lg .pl-uz{ padding-right:calc(var(--pl-h) * .16); }
+}
+@media (max-width:380px){
+  #avPlate.plate.lg{ --pl-h:44px; }
+}

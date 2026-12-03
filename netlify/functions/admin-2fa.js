@@ -49,6 +49,9 @@ function och(s) {
   } catch (e) { return ''; }
 }
 
+async function majburiymi(db) {
+  try { const s = await db.collection('sys_config').doc('kirish_tasdiq').get(); return !!(s.exists && s.data().majburiy); } catch (e) { return false; }
+}
 async function claimQosh(uid, qosh, olib) {
   const u = await admin.auth().getUser(uid);
   const c = Object.assign({}, u.customClaims || {}, qosh || {});
@@ -131,7 +134,7 @@ exports.handler = async function (event) {
     }
 
     if (amal === 'tasdiq') {
-      if (!yoqilgan) return javob(200, { ok: true });
+      if (!d.sir) return javob(400, { ok: false, error: 'Authenticator yoqilmagan — Telegram orqali tasdiqlang' });
       if (shuKirishOk) return javob(200, { ok: true });
       const r = await kodTekshir(ref, d, b.kod, 'sir');
       if (!r.ok) return javob(r.kod, { ok: false, error: r.xato });
@@ -144,7 +147,8 @@ exports.handler = async function (event) {
       const r = await kodTekshir(ref, d, b.kod, 'sir');
       if (!r.ok) return javob(r.kod, { ok: false, error: r.xato });
       await ref.delete();
-      await claimQosh(decoded.uid, null, ['tfaOn', 'tfa']);
+      /* V262: Telegram tasdig'i majburiy bo'lsa — tfaOn qoladi (faqat Authenticator o'chadi) */
+      if (!(await majburiymi(db))) await claimQosh(decoded.uid, null, ['tfaOn', 'tfa']);
       await J.yoz(decoded, { bolim: 'admins', amal: 'ruxsat', obyekt: decoded.email || decoded.uid, matn: '2FA o‘chirildi' });
       return javob(200, { ok: true, yangilash: true });
     }
@@ -158,7 +162,7 @@ exports.handler = async function (event) {
       const uid = String(b.uid || '').slice(0, 128);
       if (!uid || uid === decoded.uid) return javob(400, { ok: false, error: "O'zingizniki uchun \"O'chirish\" dan foydalaning" });
       await db.collection(KOL).doc(uid).delete();
-      await claimQosh(uid, null, ['tfaOn', 'tfa']);
+      await claimQosh(uid, null, (await majburiymi(db)) ? ['tfa'] : ['tfaOn', 'tfa']);
       await admin.auth().revokeRefreshTokens(uid);
       await J.yoz(decoded, { bolim: 'admins', amal: 'ruxsat', obyekt: uid, matn: 'Adminning 2FA si bosh admin tomonidan tiklandi (o‘chirildi)' });
       return javob(200, { ok: true });

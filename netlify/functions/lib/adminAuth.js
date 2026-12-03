@@ -131,6 +131,14 @@ async function requireAdmin(event, opts) {
      o'g'irlansa ham — o'g'ri yangi kirish qiladi, uning `auth_time` i
      boshqacha bo'ladi va kodsiz HECH NARSA qila olmaydi.
      (Firestore qoidalari ham xuddi shu shartni tekshiradi.) */
+  /* V262: tasdiqlangan seans ham 24 soatdan keyin yaroqsiz — o'g'irlangan
+     uzoq muddatli seans bilan kirib bo'lmaydi (qayta kirish + qayta tasdiq). */
+  if (decoded.tfaOn === true && Date.now() / 1000 - Number(decoded.auth_time) > 86400 && !(opts && opts.tfaShartEmas)) {
+    const err = new Error('Seans muddati tugadi (24 soat). Qaytadan kiring.');
+    err.statusCode = 401;
+    err.tfaKerak = true;
+    throw err;
+  }
   if (decoded.tfaOn === true && Number(decoded.tfa) !== Number(decoded.auth_time) && !(opts && opts.tfaShartEmas)) {
     const err = new Error('Ikki bosqichli kirish: Authenticator kodini kiriting');
     err.statusCode = 401;
