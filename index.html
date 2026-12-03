@@ -222,8 +222,8 @@ try{ if(localStorage.getItem('vip_avto_k') === '0') document.documentElement.cla
      assets/app.js boshidagi izoh). Yo'l ILDIZDAN boshlanadi —
      `/raqam/...` kabi chuqur manzillarda ham to'g'ri topilsin
      (ilgari shriftlarda aynan shu xato bo'lgan edi). -->
-<link rel="prefetch" as="style" href="/assets/sayt.css?v=265">
-<link rel="preload" as="script" href="/assets/app.js?v=265">
+<link rel="prefetch" as="style" href="/assets/sayt.css?v=270">
+<link rel="preload" as="script" href="/assets/app.js?v=270">
 <!-- V145: `preload` -> `prefetch`.
      `preload` brauzerga "bu fayl SHU SAHIFA uchun darhol kerak" deydi
      va uni birinchi chizish bilan RAQOBATLASHTIRADI. Firebase esa
@@ -847,14 +847,14 @@ html.low .screen.on { animation: auto ease 0s 1 normal none running none; }
      yuklanadi — aks holda sahifa avval TELEFON ko'rinishida chizilib, keyin
      kompyuter ko'rinishiga "sakrab" o'tardi. Telefonda bu ikki qator
      bloklamaydi (media mos kelmaydi) — tezlik avvalgidek qoladi. -->
-<link rel="stylesheet" href="/assets/sayt.css?v=265" media="(min-width: 700px)">
-<link rel="stylesheet" href="/assets/sayt-dizayn.css?v=265" media="(min-width: 700px)">
-<link rel="stylesheet" href="/assets/sayt.css?v=265" media="print" onload="this.media='all';this.onload=null">
+<link rel="stylesheet" href="/assets/sayt.css?v=270" media="(min-width: 700px)">
+<link rel="stylesheet" href="/assets/sayt-dizayn.css?v=270" media="(min-width: 700px)">
+<link rel="stylesheet" href="/assets/sayt.css?v=270" media="print" onload="this.media='all';this.onload=null">
 <!-- V156: rang va zichlik qatlami. sayt.css dan KEYIN yuklanadi —
      u faqat tokenlarni va bir nechta o'lchamni qayta belgilaydi. -->
-<link rel="stylesheet" href="/assets/sayt-dizayn.css?v=265" media="print" onload="this.media='all';this.onload=null">
-<noscript><link rel="stylesheet" href="/assets/sayt-dizayn.css?v=265"></noscript>
-<noscript><link rel="stylesheet" href="/assets/sayt.css?v=265"></noscript>
+<link rel="stylesheet" href="/assets/sayt-dizayn.css?v=270" media="print" onload="this.media='all';this.onload=null">
+<noscript><link rel="stylesheet" href="/assets/sayt-dizayn.css?v=270"></noscript>
+<noscript><link rel="stylesheet" href="/assets/sayt.css?v=270"></noscript>
 </head>
 <body>
 <!-- V159: jonli fon. Ikkita yumshoq dog' juda sekin suriladi.
@@ -1566,7 +1566,7 @@ html.low .screen.on { animation: auto ease 0s 1 normal none running none; }
      izoh). Sabab: uch fayl sekin telefonda 793 ms asosiy oqimni band
      qilardi, holbuki katalog ular bilan emas, `api-index` funksiyasi
      bilan keladi. -->
-<script defer id="appJs" src="/assets/app.js?v=265" onerror="window.__APP_XATO=1"></script>
+<script defer id="appJs" src="/assets/app.js?v=270" onerror="window.__APP_XATO=1"></script>
 <!-- ==================================================================
      "JONSIZ SAYT" QALQONI (V138)
      ------------------------------------------------------------------
@@ -1596,7 +1596,7 @@ html.low .screen.on { animation: auto ease 0s 1 normal none running none; }
     qayta++;
     window.__APP_XATO = 0;
     var s = document.createElement('script');
-    s.src = '/assets/app.js?v=265&r=' + Date.now();
+    s.src = '/assets/app.js?v=270&r=' + Date.now();
     s.onerror = function(){ window.__APP_XATO = 1; };
     document.body.appendChild(s);
   }
@@ -1628,7 +1628,7 @@ html.low .screen.on { animation: auto ease 0s 1 normal none running none; }
     else if(window.__APP_XATO && qayta >= 2){
       /* ikki marta ham bo'lmadi — fayl bormi? */
       try{
-        fetch('/assets/app.js?v=265', { method:'HEAD', cache:'no-store' }).then(function(r){ if(r.status === 404) katta(); else kichikChiziq(); }, kichikChiziq);
+        fetch('/assets/app.js?v=270', { method:'HEAD', cache:'no-store' }).then(function(r){ if(r.status === 404) katta(); else kichikChiziq(); }, kichikChiziq);
       }catch(e){ kichikChiziq(); }
       return;
     }

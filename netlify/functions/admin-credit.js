@@ -355,6 +355,7 @@ async function addContract(body, decoded) {
     downPayment: 0, downPaymentDueDate: null, downPaymentStatus: null, downPaymentPaidAt: null,
     jadvalV: JADVAL_V,
     additionalInfo: info, createdAt: startTs, payments, contractStatus: 'active',
+    qoshilganAt: Date.now(),   /* V271: shartnoma HAQIQATAN kiritilgan vaqt (kunlik hisobot uchun) */
     customerChatId, passportNumber, birthDate, permanentAddress, jshshir, tuzilish,
     /* V251: qurilmalar ro'yxati (buyurtmadan topilgan chat — 1-qurilma) */
     tgQurilmalar: customerChatId ? [{ chatId: String(customerChatId), usul: 'buyurtma', at: Date.now(), birinchi: Date.now(), faol: true }] : [],

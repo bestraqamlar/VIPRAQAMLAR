@@ -1,0 +1,207 @@
+/* ==================================================================
+   V271 — KREDIT STATISTIKASI (umumiy hisob moduli)
+   ------------------------------------------------------------------
+   BIR XIL hisob ikki joyda ishlatiladi:
+     * admin panel → "Kredit statistikasi" bo'limi (brauzer: window.KreditStat)
+     * kechki/haftalik/oylik PDF hisobot (server: require)
+   Shu sabab panel va PDF dagi raqamlar HECH QACHON farq qilmaydi.
+
+   Atamalar:
+     berilgan kredit — shartnomaning jami summasi (barcha oylar, 1-oy/bosh
+                       to'lov ham ichida); "kreditga" = jami − 1-oy to'lovi
+     tushum          — haqiqatda to'langan oylar (status: paid, paidAt bo'yicha)
+     oylik oqim      — faol shartnomalar bo'yicha har oy kutiladigan to'lovlar
+     ekvivalent      — so'm + dollar × kurs (o'sish foizini hisoblash uchun)
+   Vaqt — Toshkent (UTC+5).
+   ================================================================== */
+(function (root, f) {
+  if (typeof module === 'object' && module.exports) module.exports = f();
+  else root.KreditStat = f();
+})(typeof self !== 'undefined' ? self : this, function () {
+  const TZ = 5 * 3600000, KUN = 86400000;
+  const MAQSAD_FOIZ = 30;
+
+  const kunKalit = (ts) => new Date(Number(ts) + TZ).toISOString().slice(0, 10);
+  const oyKalit = (ts) => new Date(Number(ts) + TZ).toISOString().slice(0, 7);
+  /* Toshkent kunining boshi (UTC ms) */
+  function kunBoshi(ts) { const d = new Date(Number(ts) + TZ); d.setUTCHours(0, 0, 0, 0); return d.getTime() - TZ; }
+  function oyBoshi(ts) { const d = new Date(Number(ts) + TZ); d.setUTCDate(1); d.setUTCHours(0, 0, 0, 0); return d.getTime() - TZ; }
+  function oyQosh(ts, n) { const d = new Date(Number(ts) + TZ); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + n); d.setUTCHours(0, 0, 0, 0); return d.getTime() - TZ; }
+  const oyKunlari = (ts) => { const d = new Date(Number(ts) + TZ); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate(); };
+
+  const usdmi = (d) => String((d && d.currency) || '').toUpperCase() === 'USD';
+  const summa = (p, d) => Number(p && p.amount) > 0 ? Number(p.amount) : (Number(d && d.monthlyPayment) || 0);
+  const vaqt = (v) => { if (!v) return 0; if (typeof v === 'number') return v; if (v.toMillis) return v.toMillis(); if (v._seconds) return v._seconds * 1000; const n = Date.parse(v); return isNaN(n) ? 0 : n; };
+  const bosh = () => ({ UZS: 0, USD: 0 });
+  const qosh = (o, d, v) => { o[usdmi(d) ? 'USD' : 'UZS'] += Number(v) || 0; };
+  const ekv = (o, kurs) => (o.UZS || 0) + (o.USD || 0) * (kurs || 0);
+
+  /* Bitta shartnoma — tekis ko'rinish */
+  function shartnoma(d, now) {
+    const pays = (Array.isArray(d.payments) ? d.payments : []).slice().sort((a, b) => a.month - b.month);
+    const jami = pays.reduce((s, p) => s + summa(p, d), 0) || (Number(d.monthlyPayment) || 0) * (Number(d.totalMonths) || 0);
+    const birinchi = pays.length ? summa(pays[0], d) : 0;
+    const tolangan = pays.filter(p => p.status === 'paid').reduce((s, p) => s + summa(p, d), 0);
+    const bekor = d.contractStatus === 'cancelled', yopilgan = d.contractStatus === 'closed' || d.contractStatus === 'archived';
+    const kech = pays.filter(p => p.status !== 'paid' && Number(p.dueDate) < now);
+    return {
+      id: d.id, contractId: d.contractId || d.id, ism: d.customerName || '', raqam: d.number || '', tel: d.customerPhone || '',
+      valyuta: usdmi(d) ? 'USD' : 'UZS', usd: usdmi(d),
+      berilgan: vaqt(d.qoshilganAt) || vaqt(d.createdAt),
+      oy: pays.length || Number(d.totalMonths) || 0, oylik: Number(d.monthlyPayment) || 0,
+      jami, birinchi, kredit: Math.max(0, jami - birinchi), tolangan, qarz: Math.max(0, jami - tolangan),
+      faol: !bekor && !yopilgan && tolangan < jami, bekor,
+      kechSumma: kech.reduce((s, p) => s + summa(p, d), 0), kechSoni: kech.length,
+      admin: d.addedByUid || ''
+    };
+  }
+
+  /* Hamma to'lovlar (tushum) ro'yxati */
+  function tushumlar(contracts) {
+    const r = [];
+    (contracts || []).forEach(d => {
+      (Array.isArray(d.payments) ? d.payments : []).forEach(p => {
+        if (p.status !== 'paid') return;
+        const t = vaqt(p.paidAt) || vaqt(p.dueDate);
+        if (!t) return;
+        r.push({ ts: t, summa: summa(p, d), usd: usdmi(d), valyuta: usdmi(d) ? 'USD' : 'UZS', oy: p.month, contractId: d.contractId || d.id, ism: d.customerName || '', raqam: d.number || '' });
+      });
+    });
+    return r.sort((a, b) => a.ts - b.ts);
+  }
+
+  /* [dan, gacha) oraliq bo'yicha to'liq hisob */
+  function davr(contracts, dan, gacha, opts) {
+    opts = opts || {};
+    const now = opts.now || Date.now(), kurs = opts.kurs || 0;
+    const sh = (contracts || []).map(d => shartnoma(d, now));
+    const yangi = sh.filter(s => s.berilgan >= dan && s.berilgan < gacha && !s.bekor).sort((a, b) => a.berilgan - b.berilgan);
+    const tush = tushumlar(contracts).filter(t => t.ts >= dan && t.ts < gacha);
+    const berilgan = bosh(), kredit = bosh(), tushum = bosh();
+    yangi.forEach(s => { berilgan[s.valyuta] += s.jami; kredit[s.valyuta] += s.kredit; });
+    tush.forEach(t => { tushum[t.valyuta] += t.summa; });
+    /* kunlar bo'yicha */
+    const kunlar = [];
+    for (let t = kunBoshi(dan); t < gacha; t += KUN) {
+      const k = kunKalit(t);
+      const y = yangi.filter(s => kunKalit(s.berilgan) === k), tt = tush.filter(x => kunKalit(x.ts) === k);
+      const b = bosh(), u = bosh(); y.forEach(s => { b[s.valyuta] += s.jami; }); tt.forEach(x => { u[x.valyuta] += x.summa; });
+      kunlar.push({ kun: k, ts: t, yangiSoni: y.length, berilgan: b, tushum: u, tolovSoni: tt.length });
+    }
+    const kunSoni = Math.max(1, Math.round((Math.min(gacha, now) - dan) / KUN) || 1);
+    return {
+      dan, gacha, yangi, tush, berilgan, kredit, tushum,
+      kunlar, kunSoni,
+      ortachaKunlik: { UZS: tushum.UZS / kunSoni, USD: tushum.USD / kunSoni },
+      ortachaKunlikBerilgan: { UZS: berilgan.UZS / kunSoni, USD: berilgan.USD / kunSoni },
+      tushumEkv: ekv(tushum, kurs), berilganEkv: ekv(berilgan, kurs)
+    };
+  }
+
+  /* Portfel: faol shartnomalar, oylik oqim, qarz */
+  function portfel(contracts, opts) {
+    const now = (opts && opts.now) || Date.now(), kurs = (opts && opts.kurs) || 0;
+    const sh = (contracts || []).map(d => shartnoma(d, now));
+    const faol = sh.filter(s => s.faol);
+    const oqim = bosh(), qarz = bosh(), kech = bosh();
+    faol.forEach(s => { oqim[s.valyuta] += s.oylik; qarz[s.valyuta] += s.qarz; kech[s.valyuta] += s.kechSumma; });
+    const mijozlar = faol.slice().sort((a, b) => (b.oylik * (b.usd ? kurs || 1 : 1)) - (a.oylik * (a.usd ? kurs || 1 : 1)));
+    return { faolSoni: faol.length, jamiSoni: sh.length, oqim, qarz, kech, oqimEkv: ekv(oqim, kurs), qarzEkv: ekv(qarz, kurs),
+      ortachaMijoz: { UZS: faol.filter(s => !s.usd).length ? oqim.UZS / faol.filter(s => !s.usd).length : 0, USD: faol.filter(s => s.usd).length ? oqim.USD / faol.filter(s => s.usd).length : 0 },
+      mijozlar };
+  }
+
+  /* Oylar seriyasi + o'sish + 30% maqsad */
+  function oylar(contracts, n, opts) {
+    const now = (opts && opts.now) || Date.now(), kurs = (opts && opts.kurs) || 0, maqsad = (opts && opts.maqsad) || MAQSAD_FOIZ;
+    const r = [];
+    for (let i = n - 1; i >= 0; i--) {
+      const dan = oyQosh(now, -i), gacha = oyQosh(now, -i + 1);
+      const d = davr(contracts, dan, gacha, { now, kurs });
+      r.push({ oy: oyKalit(dan), dan, gacha, tushum: d.tushum, berilgan: d.berilgan, yangiSoni: d.yangi.length, tushumEkv: d.tushumEkv, berilganEkv: d.berilganEkv, joriy: i === 0 });
+    }
+    r.forEach((m, i) => {
+      const o = r[i - 1];
+      m.osishFoiz = o && o.tushumEkv > 0 ? ((m.tushumEkv - o.tushumEkv) / o.tushumEkv) * 100 : null;
+      m.osishBirlik = o ? m.tushumEkv - o.tushumEkv : null;
+      m.berilganOsish = o && o.berilganEkv > 0 ? ((m.berilganEkv - o.berilganEkv) / o.berilganEkv) * 100 : null;
+    });
+    /* joriy oy prognozi va maqsad */
+    const joriy = r[r.length - 1], oldingi = r[r.length - 2];
+    const otgan = Math.max(1, (now - joriy.dan) / KUN), jamiKun = oyKunlari(now);
+    const prognoz = joriy.tushumEkv / otgan * jamiKun;
+    const maqsadSumma = oldingi ? oldingi.tushumEkv * (1 + maqsad / 100) : 0;
+    const prognozBerilgan = joriy.berilganEkv / otgan * jamiKun;
+    const maqsadBerilgan = oldingi ? oldingi.berilganEkv * (1 + maqsad / 100) : 0;
+    const osishlar = r.slice(1).filter(m => !m.joriy && m.osishFoiz != null).map(m => m.osishFoiz);
+    return {
+      oylar: r, maqsadFoiz: maqsad,
+      joriy: {
+        tushum: joriy.tushumEkv, prognoz, maqsad: maqsadSumma, oldingi: oldingi ? oldingi.tushumEkv : 0,
+        prognozOsish: oldingi && oldingi.tushumEkv > 0 ? (prognoz / oldingi.tushumEkv - 1) * 100 : null,
+        bajarildi: maqsadSumma > 0 ? Math.min(999, joriy.tushumEkv / maqsadSumma * 100) : null,
+        kerakKunlik: maqsadSumma > 0 ? Math.max(0, (maqsadSumma - joriy.tushumEkv) / Math.max(1, jamiKun - otgan)) : 0,
+        qolganKun: Math.max(0, Math.ceil(jamiKun - otgan)),
+        berilgan: joriy.berilganEkv, prognozBerilgan, maqsadBerilgan
+      },
+      ortachaOsish: osishlar.length ? osishlar.reduce((a, b) => a + b, 0) / osishlar.length : null
+    };
+  }
+
+  /* Haftalar seriyasi (oxirgi n hafta, har biri 7 kun) */
+  function haftalar(contracts, n, opts) {
+    const now = (opts && opts.now) || Date.now(), kurs = (opts && opts.kurs) || 0;
+    const oxiri = kunBoshi(now) + KUN, r = [];
+    for (let i = n - 1; i >= 0; i--) {
+      const gacha = oxiri - i * 7 * KUN, dan = gacha - 7 * KUN;
+      const d = davr(contracts, dan, gacha, { now, kurs });
+      r.push({ dan, gacha, tushum: d.tushum, berilgan: d.berilgan, yangiSoni: d.yangi.length, tushumEkv: d.tushumEkv });
+    }
+    r.forEach((h, i) => { const o = r[i - 1]; h.osishFoiz = o && o.tushumEkv > 0 ? (h.tushumEkv - o.tushumEkv) / o.tushumEkv * 100 : null; });
+    return r;
+  }
+
+
+  /* V271: UNDIRUV — shu oyda to'lanishi KERAK bo'lgan summa va undan
+     qanchasi haqiqatda to'langan (bank tilida "collection rate").
+     kerak   — muddati [dan, min(gacha, now)] ichidagi barcha oylar
+     tolandi — shulardan to'langanlari
+     oyiga   — butun oy bo'yicha jadvaldagi summa (kutilayotgan oqim) */
+  function undiruv(contracts, dan, gacha, opts) {
+    const now = (opts && opts.now) || Date.now(), kurs = (opts && opts.kurs) || 0;
+    const kerak = bosh(), tolandi = bosh(), oyiga = bosh(), oyigaTolandi = bosh();
+    let kerakSoni = 0, tolandiSoni = 0;
+    const chegara = Math.min(gacha, now);
+    (contracts || []).forEach(d => {
+      if (d.contractStatus === 'cancelled') return;
+      (Array.isArray(d.payments) ? d.payments : []).forEach(p => {
+        const due = vaqt(p.dueDate); if (!due || due < dan || due >= gacha) return;
+        const v = summa(p, d);
+        qosh(oyiga, d, v); if (p.status === 'paid') qosh(oyigaTolandi, d, v);
+        if (due >= chegara) return;
+        qosh(kerak, d, v); kerakSoni++;
+        if (p.status === 'paid') { qosh(tolandi, d, v); tolandiSoni++; }
+      });
+    });
+    const kE = ekv(kerak, kurs), tE = ekv(tolandi, kurs);
+    return { kerak, tolandi, oyiga, oyigaTolandi, kerakSoni, tolandiSoni, kerakEkv: kE, tolandiEkv: tE,
+      foiz: kE > 0 ? tE / kE * 100 : null, oyigaEkv: ekv(oyiga, kurs), oyigaTolandiEkv: ekv(oyigaTolandi, kurs) };
+  }
+
+  /* Har bir faol mijoz: oyiga to'lashi kerak — haqiqatda oyiga o'rtacha to'layapti */
+  function mijozIntizom(contracts, opts) {
+    const now = (opts && opts.now) || Date.now();
+    return (contracts || []).map(d => {
+      const s = shartnoma(d, now);
+      if (!s.faol) return null;
+      const pays = Array.isArray(d.payments) ? d.payments : [];
+      const otgan = pays.filter(p => vaqt(p.dueDate) <= now);
+      const kerak = otgan.reduce((a, p) => a + summa(p, d), 0);
+      const oylarSoni = Math.max(1, otgan.length);
+      const ortacha = s.tolangan / oylarSoni;
+      return Object.assign(s, { kerakHozir: kerak, ortachaTolov: ortacha, intizom: kerak > 0 ? Math.min(999, s.tolangan / kerak * 100) : 100, otganOy: otgan.length });
+    }).filter(Boolean);
+  }
+
+  return { undiruv, mijozIntizom, TZ, KUN, MAQSAD_FOIZ, kunKalit, oyKalit, kunBoshi, oyBoshi, oyQosh, oyKunlari, shartnoma, tushumlar, davr, portfel, oylar, haftalar, ekv, summa, vaqt };
+});

@@ -11,8 +11,8 @@
      boshlasin (fayl <body> oxirida turadi, preload bo'lmasa brauzer
      uni faqat o'sha yerga yetganda ko'radi). Firebase serveriga
      ulanish ham oldindan ochiladi — birinchi so'rov tezroq ketadi. -->
-<link rel="preload" as="style" href="assets/panel.css?v=268">
-<link rel="preload" as="script" href="assets/panel.js?v=268">
+<link rel="preload" as="style" href="assets/panel.css?v=273">
+<link rel="preload" as="script" href="assets/panel.js?v=273">
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
 <link rel="dns-prefetch" href="https://www.gstatic.com">
 <!-- KIRISH EKRANINING ZAXIRA USLUBI (shu faylning ICHIDA).
@@ -52,16 +52,16 @@
   .login-pastki{margin-top:18px;padding-top:14px;border-top:1px solid rgba(255,255,255,.1);color:#8A8F99;font-size:11px}
   .login-pastki svg,.login-pastki i{display:none}
 </style>
-<link rel="stylesheet" href="assets/panel.css?v=268">
+<link rel="stylesheet" href="assets/panel.css?v=273">
 <!-- TELEFON KO'RINISHI (V148) — mijoz sayti shablonida.
      `panel.css` dan KEYIN turishi shart: u faqat 899px dan tor
      ekranda ishlaydi va asosiy uslublar ustiga yoziladi.
      Kompyuterda bu fayl bitta ham qoida bermaydi. -->
-<link rel="stylesheet" href="assets/panel-mobil.css?v=268">
+<link rel="stylesheet" href="assets/panel-mobil.css?v=273">
 <!-- YANGI DIZAYN QATLAMI (V151). panel.css VA panel-mobil.css dan
      KEYIN turishi SHART: u ikkisining ko'rinish qoidalarini qayta
      belgilaydi. Tuzilma va funksiya o'zgarmaydi — faqat ko'rinish. -->
-<link rel="stylesheet" href="assets/panel-dizayn.css?v=268">
+<link rel="stylesheet" href="assets/panel-dizayn.css?v=273">
 
 </head>
 <body>
@@ -148,6 +148,7 @@
           <div class="tab-group-body">
           <button class="tab" data-tab="tolov"><span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6.5" y="2.5" width="11" height="19" rx="2.6"/><path d="M10 18.6h4"/><path d="M9.2 9.6h5.6M9.2 12.4h5.6"/></svg></span><span class="tab-label">Raqam to'lovi</span><span class="task-tab-badge" id="tlvTabBadge" style="display:none;">0</span></button>
           <button class="tab" data-tab="credit"><span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2.4"/><path d="M3 10h18"/><path d="M7 15h4"/></svg></span><span class="tab-label">Kredit</span></button>
+          <button class="tab" data-tab="kreditstat"><span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/><path d="M15 8h4v4"/></svg></span><span class="tab-label">Kredit statistikasi</span></button>
           <button class="tab" data-tab="finance"><span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20"/><path d="M17 5.5c0-1.7-2-3-5-3s-5 1.3-5 3 2 2.3 5 2.9c3 .6 5 1.6 5 3.4 0 1.7-2 3-5 3s-5-1.3-5-3"/></svg></span><span class="tab-label">Kirim-chiqim</span></button>
           <button class="tab" data-tab="personalbase"><span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg></span><span class="tab-label">Shaxsiy baza</span></button>
           </div>
@@ -590,6 +591,13 @@
       </div>
       <div id="nbDupBox" class="nb-dup-box" style="display:none"></div>
 
+    <!-- V269: ikki baza — alohida ko'rish, alohida o'chirish/yangilash -->
+    <div class="nb-baza-tab" role="tablist">
+      <button type="button" class="on" data-nbbaza="">Barchasi <b>0</b></button>
+      <button type="button" data-nbbaza="asosiy">🗄 <span class="nbb-l">Bazadagi raqam</span><span class="nbb-q">Baza</span> <b>0</b></button>
+      <button type="button" data-nbbaza="diler">🤝 <span class="nbb-l">Dilerlik bazasi</span><span class="nbb-q">Diler</span> <b>0</b></button>
+    </div>
+
     <!-- Kompaniya kartochkalari — ustiga bosib shu kompaniya bo'yicha filtrlash,
          pastdagi belgi tugmalari bilan birga qo'shimcha filtrlash mumkin. -->
     <div class="nb-op-filter-row" id="nbOpFilterRow">
@@ -633,6 +641,9 @@
 
     <div class="nb-bulk-bar" id="nbBulkBar" style="display:none;">
       <span><b id="nbSelectedCount">0</b> ta belgilandi</span>
+      <button type="button" id="nbHammaBtn" class="nb-hamma">☑ Barchasini belgilash</button>
+      <button type="button" id="nbBulkAsosiy" class="nb-kochir" title="Tanlanganlarni «Bazadagi raqam» ga o'tkazish">→ 🗄 Bazadagi</button>
+      <button type="button" id="nbBulkDiler" class="nb-kochir" title="Tanlanganlarni «Dilerlik bazasi» ga o'tkazish">→ 🤝 Diler</button>
       <button type="button" id="nbBulkDeleteBtn">🗑 Tanlanganlarni o'chirish</button>
     </div>
 
@@ -1533,6 +1544,9 @@
     <!-- ---- Ro'yxat ---- -->
     <div id="tlvList"><div class="wt-empty">Yuklanmoqda...</div></div>
   </div>
+
+  <!-- V271: Kredit statistikasi (kredit-stat-panel.js chizadi) -->
+  <div class="pane" id="paneKreditstat"></div>
 
   <div class="pane" id="paneCredit">
     <div class="mgmt-hint" id="creditFilterBanner" style="display:none;"></div>
@@ -2760,7 +2774,9 @@
 <script defer src="https://www.gstatic.com/firebasejs/10.13.2/firebase-auth-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/10.13.2/firebase-storage-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/10.13.2/firebase-app-check-compat.js"></script>
-<script defer src="assets/hujjat-oqish.js?v=268"></script>
-<script defer src="assets/panel.js?v=268"></script>
+<script defer src="assets/hujjat-oqish.js?v=273"></script>
+<script defer src="assets/panel.js?v=273"></script>
+<script defer src="assets/kredit-stat.js?v=273"></script>
+<script defer src="assets/kredit-stat-panel.js?v=273"></script>
 </body>
 </html>

@@ -3536,3 +3536,17 @@ html.low #nav{ background:linear-gradient(180deg, rgba(190,220,255,.08) 0%, rgba
 @media (max-width:380px){
   #avPlate.plate.lg{ --pl-h:64px; }
 }
+
+/* V270: telefonda bosh sahifadagi Avto kartochkasi — namuna plastinka va
+   telefon raqami KATTA (Avto bo'limidagidek ko'rinsin) */
+@media (max-width:699px){
+  .avk-namuna{ padding:18px 10px 20px; gap:10px; }
+  .avk-namuna .plate.sm{ --pl-h:58px; max-width:100%; }
+  .avk-tel{ font-size:38px; letter-spacing:.01em; }
+  .avk-tel b{ border-radius:7px; padding:0 2px; }
+  .avk-ulan i{ width:8px; height:8px; }
+}
+@media (max-width:380px){
+  .avk-namuna .plate.sm{ --pl-h:45px; }
+  .avk-tel{ font-size:32px; }
+}

@@ -3588,7 +3588,9 @@ const TAB_PERM_MAP = {
   /* "Sotuvchilar" — server admin-sellers.js da 'numbers' tekshiradi */
   sellers: 'numbers',
   /* "Statistika" — Seanslar bilan bir xil turdagi hisobot bo'limi */
-  stats: 'sessions'
+  stats: 'sessions',
+  /* V271: Kredit statistikasi — Kredit bo'limi ruxsati bilan */
+  kreditstat: 'credit'
 };
 
 // Joriy adminning ruxsatlari — boshqa joylarda (masalan login paytida
@@ -4504,7 +4506,7 @@ setTimeout(()=>{
   groups.forEach(group => setTabGroupOpen(group, true, false));
 })();
 
-const TAB_PANE_MAP = { dashboard:'Dashboard', bazaraqam:'Bazaraqam', management:'Management', numbers:'Numbers', aksiya:'Aksiya', avto:'Avto', kuntavsiyasi:'Kuntavsiyasi', xabarlar:'Xabarlar', tolov:'Tolov', ai:'Ai', instagram:'Instagram', telegramai:'Telegramai', videos:'Videos', orders:'Orders', zakaz:'Zakaz', credit:'Credit', personalbase:'Personalbase', vazifalar:'Vazifalar', finance:'Finance', sessions:'Sessions', jurnal:'Jurnal', stats:'Stats', sellers:'Sellers', styles:'Styles', operators:'Operators', watch:'Watch', uzex:'Uzex', vakansiya:'Vakansiya', settings:'Settings', stories:'Stories', kanalpost:'Kanalpost' };
+const TAB_PANE_MAP = { dashboard:'Dashboard', bazaraqam:'Bazaraqam', management:'Management', numbers:'Numbers', aksiya:'Aksiya', avto:'Avto', kuntavsiyasi:'Kuntavsiyasi', xabarlar:'Xabarlar', tolov:'Tolov', ai:'Ai', instagram:'Instagram', telegramai:'Telegramai', videos:'Videos', orders:'Orders', zakaz:'Zakaz', credit:'Credit', kreditstat:'Kreditstat', personalbase:'Personalbase', vazifalar:'Vazifalar', finance:'Finance', sessions:'Sessions', jurnal:'Jurnal', stats:'Stats', sellers:'Sellers', styles:'Styles', operators:'Operators', watch:'Watch', uzex:'Uzex', vakansiya:'Vakansiya', settings:'Settings', stories:'Stories', kanalpost:'Kanalpost' };
 /* ==================================================================
    YUQORIDAGI YO'L KO'RSATKICHI
    Avval tepada doim "Boshqaruv paneli" deb turardi — ya'ni qayerda
@@ -4576,6 +4578,7 @@ document.querySelectorAll('.tab').forEach(tab=>{
       const dateEl = document.getElementById('crStartDate');
       if(dateEl && !dateEl.value) dateEl.value = new Date().toISOString().slice(0,10);
     }
+    if(tab.dataset.tab === 'kreditstat'){ if(window.KSPanel) window.KSPanel.yukla(); }
     if(tab.dataset.tab === 'finance'){ loadFinanceSummary(); }
     if(tab.dataset.tab === 'personalbase'){ loadPersonalBaseStats(); loadPersonalNumbersCount(); }
     if(tab.dataset.tab === 'vazifalar'){
@@ -4757,8 +4760,23 @@ function xatoOdamcha(xabar){
   return m;
 }
 
+/* V270: o'zini tiklaydigan chaqiruv — token eskirgan (401) bo'lsa yangi
+   token bilan, server vaqtincha javob bermasa (502/503/504, tarmoq) bir
+   marta qayta uriniladi; kirish tasdig'i so'ralsa — tasdiq oynasi. */
 async function creCall(action, extra){
-  const idToken = await firebase.auth().currentUser.getIdToken();
+  try{ return await creCall1(action, extra, false); }
+  catch(err){
+    const m = String((err && err.message) || '');
+    if(/tasdiq|Authenticator/i.test(m)){ if(await tfaQayta()) return creCall1(action, extra, true); throw err; }
+    if(err && (err.kod === 401 || err.kod === 502 || err.kod === 503 || err.kod === 504 || err.tarmoq)){
+      await new Promise(r => setTimeout(r, 700));
+      return creCall1(action, extra, true);
+    }
+    throw err;
+  }
+}
+async function creCall1(action, extra, yangiToken){
+  const idToken = await firebase.auth().currentUser.getIdToken(!!yangiToken);
   const tana = JSON.stringify(Object.assign({ action }, extra || {}));
 
   /* HIMOYA (V120). Muammo: "Shartnoma qo'shish" bosilganda ba'zan
@@ -4777,11 +4795,14 @@ async function creCall(action, extra){
       + "joylashtirilganda bo'ladi — shu maydonni qisqartiring.");
   }
 
-  const res = await fetch('/.netlify/functions/admin-credit', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + idToken },
-    body: tana
-  });
+  let res;
+  try{
+    res = await fetch('/.netlify/functions/admin-credit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + idToken },
+      body: tana
+    });
+  }catch(e){ const x = new Error('Internet bilan aloqa yo‘q yoki server javob bermadi'); x.tarmoq = true; throw x; }
 
   /* Javob JSON bo'lmasligi ham mumkin (platforma xatosi — HTML yoki
      oddiy matn qaytaradi). Ilgari `res.json()` shu yerda yiqilib,
@@ -4789,12 +4810,13 @@ async function creCall(action, extra){
   let data = null;
   const xomJavob = await res.text();
   try{ data = JSON.parse(xomJavob); }catch(e){}
+  const xato = (m) => { const e = new Error(m); e.kod = res.status; return e; };
   if(!data){
-    if(res.status === 413) throw new Error("Ma'lumot juda katta — maydonlarni qisqartiring.");
-    if(res.status === 502 || res.status === 504) throw new Error('Server javob bermadi. Birozdan keyin qayta urining.');
-    throw new Error('Server kutilmagan javob qaytardi (HTTP ' + res.status + ')');
+    if(res.status === 413) throw xato("Ma'lumot juda katta — maydonlarni qisqartiring.");
+    if(res.status === 502 || res.status === 504) throw xato('Server javob bermadi (HTTP ' + res.status + '). Birozdan keyin qayta urining.');
+    throw xato('Server kutilmagan javob qaytardi (HTTP ' + res.status + ')');
   }
-  if(!res.ok || !data.ok) throw new Error(data.error || ('HTTP ' + res.status));
+  if(!res.ok || !data.ok) throw xato((data.error || 'Xato') + ' (HTTP ' + res.status + ')');
   return data;
 }
 
@@ -5268,6 +5290,7 @@ async function loadCreditContracts(){
     renderCreditList(currentCreditContracts);
     krdNavbatniChiz();
   }catch(err){
+    window.__KRD_XATO = String((err && err.message) || err || '');   /* V270: sababi doim ko'rinsin */
     /* V266: sabab kirish tasdig'i (24 soat o'tgan) bo'lsa — tasdiq oynasi
        chiqadi, tasdiqlangach ro'yxat o'zi qayta yuklanadi */
     if(/tasdiq|Authenticator/i.test(String(err && err.message))){
@@ -5301,10 +5324,13 @@ async function loadCreditContracts(){
       + '<span>Baza hozir javob bermayapti: ' + escapeHtml(xatoOdamcha(err.message)) + '</span>'
       + '<span>Ma‘lumot ' + krdQachon(kesh.at) + ' olingan — ' + kesh.royxat.length + ' ta shartnoma. '
       + 'Ko‘rish va qidirish ishlaydi; to‘lov tasdiqlash va tahrirlash esa baza tiklangandan keyin.</span>'
-      + '<button type="button" id="krdQayta">Qayta urinish</button>';
+      + '<button type="button" id="krdQayta">Qayta urinish</button>'
+      + (/revoked|token|yaroqsiz|to.xtatilgan|kiring/i.test(String(err && err.message)) ? '<button type="button" id="krdQaytaKir" style="margin-left:8px">Qaytadan kirish</button>' : '');
     list.insertBefore(ogoh, list.firstChild);
     const t = document.getElementById('krdQayta');
     if(t) t.addEventListener('click', ()=> loadCreditContracts());
+    const qk = document.getElementById('krdQaytaKir');
+    if(qk) qk.addEventListener('click', async ()=>{ try{ await firebase.auth().signOut(); }catch(e){} location.reload(); });
   }
 }
 
@@ -8371,6 +8397,19 @@ async function mavjudRaqamlarToplami(){
 const adminNumbersList = document.getElementById('adminNumbersList');
 
 document.getElementById('deleteAllNumbersBtn').addEventListener('click', async ()=>{
+  /* V269: "Bazadagi raqam" yoki "Dilerlik bazasi" yorlig'i tanlangan
+     bo'lsa — FAQAT o'sha baza o'chiriladi (yangilash: o'chirib, yangisini
+     joylash). "Barchasi" tanlanganda — avvalgidek hammasi. */
+  if(nbBazaFilter){
+    const ids = (currentNumbersCache || []).filter(it => nbBazasi(it) === nbBazaFilter && !it.reserved).map(it => it.id);
+    const band = (currentNumbersCache || []).filter(it => nbBazasi(it) === nbBazaFilter && it.reserved).length;
+    if(!ids.length){ alert('«' + NB_BAZA_NOM[nbBazaFilter] + '» da o‘chiriladigan raqam yo‘q.'); return; }
+    if(!confirm('DIQQAT! «' + NB_BAZA_NOM[nbBazaFilter] + '» dagi ' + ids.length + ' ta raqam o‘chiriladi.' + (band ? '\n(' + band + ' ta band qilingan raqamga tegilmaydi.)' : '') + '\n\nBoshqa bazaga tegilmaydi. Davom etasizmi?')) return;
+    const btn = document.getElementById('deleteAllNumbersBtn'); btn.disabled = true;
+    try{ await nbOmmaviy(ids, 'delete'); alert('✓ ' + ids.length + ' ta raqam o‘chirildi («' + NB_BAZA_NOM[nbBazaFilter] + '»).'); refreshNumbers(); }
+    catch(err){ alert('Xato: ' + err.message); }
+    btn.disabled = false; return;
+  }
   if(!confirm("DIQQAT! Bazadagi BARCHA raqamlar butunlay o'chiriladi. Bu amalni ortga qaytarib bo'lmaydi. Davom etasizmi?")) return;
   if(!confirm("Ishonchingiz komilmi? Barcha raqamlar (jami " + currentNumbersCache.length + " ta) o'chiriladi.")) return;
 
@@ -10428,10 +10467,27 @@ let nbOperatorFilter = '';
 let nbFlagFilters = new Set();
 let nbSelectMode = false;
 let nbSelectedIds = new Set();
+/* V269: ikki baza — "Bazadagi raqam" (o'zimizniki) va "Dilerlik bazasi".
+   Eski raqamlarda belgi yo'q: sotuvchi (sellerId) qo'shgan — diler,
+   qolgani — bazadagi. */
+let nbBazaFilter = '';
+let NB_FILTRLANGAN = [];
+const NB_BAZA_NOM = { asosiy:'Bazadagi raqam', diler:'Dilerlik bazasi' };
+function nbBazasi(item){ return item && (item.baza === 'diler' || item.baza === 'asosiy') ? item.baza : (item && item.sellerId ? 'diler' : 'asosiy'); }
+function nbBazaSonlari(){
+  const c = { '':0, asosiy:0, diler:0 };
+  (currentNumbersCache || []).forEach(it => { c['']++; c[nbBazasi(it)]++; });
+  document.querySelectorAll('[data-nbbaza]').forEach(b => {
+    const n = b.querySelector('b'); if(n) n.textContent = c[b.dataset.nbbaza] || 0;
+    b.classList.toggle('on', b.dataset.nbbaza === nbBazaFilter);
+  });
+}
 
 function applyNumberFilters(){
   const q = (document.getElementById('numberSearchInput').value || '').replace(/\D/g, '');
   let list = currentNumbersCache;
+  nbBazaSonlari();
+  if(nbBazaFilter) list = list.filter(item => nbBazasi(item) === nbBazaFilter);
   if(q) list = list.filter(item => (item.number || '').replace(/\D/g,'').includes(q));
   if(nbOperatorFilter) list = list.filter(item => item.operator === nbOperatorFilter);
   if(nbFlagFilters.has('vip')) list = list.filter(item => item.tag === 'vip');
@@ -10440,6 +10496,8 @@ function applyNumberFilters(){
   if(nbFlagFilters.has('featured')) list = list.filter(item => item.featured);
   if(nbFlagFilters.has('ownership')) list = list.filter(item => item.ownershipTransfer);
   if(nbFlagFilters.has('recommended')) list = list.filter(item => item.recommended);
+  NB_FILTRLANGAN = list;
+  updateBulkBar();
   renderAdminNumbers(list);
 }
 
@@ -10463,7 +10521,14 @@ function updateBulkBar(){
   const bar = document.getElementById('nbBulkBar');
   const countEl = document.getElementById('nbSelectedCount');
   countEl.textContent = nbSelectedIds.size;
-  bar.style.display = nbSelectedIds.size > 0 ? 'flex' : 'none';
+  /* V269: belgilash rejimida doim ko'rinadi ("Barchasini belgilash" uchun) */
+  bar.style.display = (nbSelectMode || nbSelectedIds.size > 0) ? 'flex' : 'none';
+  const hb = document.getElementById('nbHammaBtn');
+  if(hb){
+    const hammasi = NB_FILTRLANGAN.length && NB_FILTRLANGAN.every(x => nbSelectedIds.has(x.id));
+    hb.textContent = hammasi ? '✕ Belgini olish' : '☑ Barchasini belgilash (' + NB_FILTRLANGAN.length + ')';
+  }
+  ['nbBulkDeleteBtn','nbBulkAsosiy','nbBulkDiler'].forEach(id => { const b = document.getElementById(id); if(b) b.disabled = !nbSelectedIds.size; });
 }
 document.getElementById('nbSelectModeBtn').addEventListener('click', ()=>{
   nbSelectMode = !nbSelectMode;
@@ -10471,19 +10536,70 @@ document.getElementById('nbSelectModeBtn').addEventListener('click', ()=>{
   if(!nbSelectMode){ nbSelectedIds.clear(); updateBulkBar(); }
   applyNumberFilters();
 });
+/* V269: ko'p raqam bilan ishlash — BATCH (400 tadan), bitta "indeks
+   eskirdi" belgisi va bitta "saytdan olib tashlash" yozuvi. Ilgari har
+   raqam alohida o'chirilardi — yuzlab raqamda sekin va xatoli edi. */
+async function nbOmmaviy(ids, amal, qiymat){
+  const roy = Array.from(ids);
+  for(let i = 0; i < roy.length; i += 400){
+    const batch = db.batch();
+    roy.slice(i, i + 400).forEach(id => {
+      const ref = db.collection('numbers').doc(id);
+      if(amal === 'delete') batch.delete(ref); else batch.update(ref, qiymat);
+    });
+    await batch.commit();
+  }
+  try{ await db.collection('search_index').doc('dirty').set({ at: Date.now() }, { merge:true }); }catch(e){}
+  if(amal === 'delete'){
+    try{
+      const m = {}; const now = Date.now();
+      roy.slice(0, 3000).forEach(id => { m[id] = { t:'o', at: now }; });
+      await db.collection('sayt_holat').doc('ochirilgan').set({ m, at: now }, { merge: true });
+    }catch(e){}
+  }
+}
 document.getElementById('nbBulkDeleteBtn').addEventListener('click', async ()=>{
   if(nbSelectedIds.size === 0) return;
   if(!confirm(`${nbSelectedIds.size} ta belgilangan raqamni o'chirishni tasdiqlaysizmi?`)) return;
   const btn = document.getElementById('nbBulkDeleteBtn');
-  btn.disabled = true;
+  btn.disabled = true; const eski = btn.textContent; btn.textContent = 'O‘chirilmoqda…';
   try{
-    await Promise.all(Array.from(nbSelectedIds).map(id => db.collection('numbers').doc(id).delete()));
+    const n = nbSelectedIds.size;
+    await nbOmmaviy(nbSelectedIds, 'delete');
     vibrate(80);
     nbSelectedIds.clear();
-    updateBulkBar();
+    if(typeof kbToast === 'function') kbToast('🗑 ' + n + ' ta raqam o‘chirildi');
     refreshNumbers();
   }catch(err){ alert('O\'chirishda xato: ' + err.message); }
-  finally{ btn.disabled = false; }
+  finally{ btn.textContent = eski; updateBulkBar(); }
+});
+document.addEventListener('click', async (e) => {
+  const hb = e.target.closest && e.target.closest('#nbHammaBtn');
+  if(hb){
+    const hammasi = NB_FILTRLANGAN.length && NB_FILTRLANGAN.every(x => nbSelectedIds.has(x.id));
+    if(hammasi) NB_FILTRLANGAN.forEach(x => nbSelectedIds.delete(x.id));
+    else NB_FILTRLANGAN.forEach(x => nbSelectedIds.add(x.id));
+    document.querySelectorAll('#adminNumbersList .an-select-cb').forEach(cb => { cb.checked = nbSelectedIds.has(cb.dataset.id); });
+    updateBulkBar(); return;
+  }
+  const kb = e.target.closest && e.target.closest('#nbBulkAsosiy, #nbBulkDiler');
+  if(kb && nbSelectedIds.size){
+    const baza = kb.id === 'nbBulkDiler' ? 'diler' : 'asosiy';
+    if(!confirm(nbSelectedIds.size + ' ta raqam «' + NB_BAZA_NOM[baza] + '» ga o‘tkazilsinmi?')) return;
+    kb.disabled = true;
+    try{ await nbOmmaviy(nbSelectedIds, 'update', { baza }); const n = nbSelectedIds.size; nbSelectedIds.clear(); if(typeof kbToast === 'function') kbToast('✓ ' + n + ' ta raqam «' + NB_BAZA_NOM[baza] + '» ga o‘tkazildi'); refreshNumbers(); }
+    catch(err){ alert('Xato: ' + err.message); }
+    kb.disabled = false; updateBulkBar(); return;
+  }
+  const bz = e.target.closest && e.target.closest('[data-nbbaza]');
+  if(bz){ nbBazaFilter = bz.dataset.nbbaza; nbSelectedIds.clear(); applyNumberFilters(); return; }
+  const jt = e.target.closest && e.target.closest('[data-joybaza]');
+  if(jt){
+    JOY_BAZA = jt.dataset.joybaza;
+    document.querySelectorAll('[data-joybaza]').forEach(b => { b.classList.toggle('on', b === jt); b.setAttribute('aria-checked', b === jt ? 'true' : 'false'); });
+    const q = document.getElementById('joyBazaQuti'); if(q) q.classList.remove('xato');
+    try{ sessionStorage.setItem('vip_joy_baza', JOY_BAZA); }catch(_){}
+  }
 });
 
 async function refreshNumbers(){
@@ -10599,7 +10715,7 @@ function renderAdminNumbers(numbers){
       <div class="an-summary" data-id="${item.id}">
         ${nbSelectMode ? `<input type="checkbox" class="an-select-cb" data-id="${item.id}" ${nbSelectedIds.has(item.id) ? 'checked' : ''}>` : ''}
         <span class="anc anc-num">
-          <b>${escapeHtml(item.number)}</b>
+          <b>${escapeHtml(item.number)}${nbBazasi(item) === 'diler' ? '<em class="nb-diler-pill" title="Dilerlik bazasi">Diler</em>' : ''}</b>
           <i>${nbQoshilgan(item)}</i>
         </span>
         <span class="anc anc-op">
@@ -11885,6 +12001,7 @@ document.getElementById('addNumberBtn').addEventListener('click', async ()=>{
     return;
   }
   num = '+998' + n9yangi;
+  if(!joyBazaTekshir()) return;
 
   /* DUBLIKAT NAZORATI — bitta raqam bazada faqat bir marta turadi. */
   const addBtn = document.getElementById('addNumberBtn');
@@ -11906,6 +12023,7 @@ document.getElementById('addNumberBtn').addEventListener('click', async ()=>{
   }
   if(bor){
     alert('Bu raqam bazada ALLAQACHON bor:\n\n' + (bor.number || num) +
+      '  \u00B7  ' + NB_BAZA_NOM[nbBazasi(bor)] +
       (bor.operator ? '  \u00B7  ' + bor.operator : '') +
       (bor.price ? '  \u00B7  ' + Number(bor.price).toLocaleString('ru-RU') : '') +
       '\n\nBitta raqam bazada faqat bir marta turishi mumkin. ' +
@@ -11957,6 +12075,7 @@ document.getElementById('addNumberBtn').addEventListener('click', async ()=>{
       tag: document.getElementById('newTag').value,
       last1: rawDigits.slice(-1), last2: rawDigits.slice(-2), last3: rawDigits.slice(-3), last4: rawDigits.slice(-4),
       addedAt: Date.now(),
+      baza: JOY_BAZA || 'asosiy',   /* V269 */
       randomKey: Math.random()
     });
     vibrate(80);
@@ -12118,6 +12237,7 @@ document.getElementById('bulkPreviewBtn').addEventListener('click', ()=>{
 });
 
 async function saveBulkRows(){
+  if(!joyBazaTekshir()) return;
   const btn = document.getElementById('bulkConfirmBtn');
   btn.disabled = true;
 
@@ -12190,6 +12310,7 @@ async function saveBulkRows(){
           sold: false,
           last1: row.raw.slice(-1), last2: row.raw.slice(-2), last3: row.raw.slice(-3), last4: row.raw.slice(-4),
           addedAt: Date.now(),
+          baza: JOY_BAZA || 'asosiy',   /* V269 */
           randomKey: Math.random()
         });
       });
@@ -17100,7 +17221,7 @@ setInterval(async () => {
   }catch(e){}
 }, 5 * 60000);
 function krKeshdaBosildi(){
-  const t = 'Bu saqlangan nusxa — baza bilan aloqa tiklanmoqda…';
+  const t = 'Saqlangan nusxa — server ro‘yxatni bermadi' + (window.__KRD_XATO ? ': ' + window.__KRD_XATO : '') + '. Qayta urinilmoqda…';
   if(typeof kbToast === 'function') kbToast(t, true); else alert(t);
   try{ loadCreditContracts(); }catch(e){}
 }
@@ -17146,4 +17267,35 @@ function krKeshdaBosildi(){
     new MutationObserver(() => { if(!rejada){ rejada = true; requestAnimationFrame(tekshir); } })
       .observe(document.body, { childList:true, subtree:true });
   }catch(e){}
+})();
+
+
+/* ==================================================================
+   V269 — RAQAM JOYLASHDA BAZA TANLASH (faqat ichki, saytga ta'siri yo'q)
+   "Bazadagi raqam" yoki "Dilerlik bazasi" — biri tanlanmaguncha
+   saqlanmaydi. Tanlov seans davomida eslab qolinadi.
+   ================================================================== */
+let JOY_BAZA = '';
+try{ JOY_BAZA = sessionStorage.getItem('vip_joy_baza') || ''; }catch(e){}
+function joyBazaTekshir(){
+  if(JOYLASH_JOY === 'avto' && !JOY_BAZA) JOY_BAZA = 'asosiy';
+  if(JOY_BAZA === 'asosiy' || JOY_BAZA === 'diler') return true;
+  const q = document.getElementById('joyBazaQuti');
+  if(q){ q.classList.remove('xato'); void q.offsetWidth; q.classList.add('xato'); try{ q.scrollIntoView({ behavior:'smooth', block:'center' }); }catch(e){} }
+  if(typeof kbToast === 'function') kbToast('Avval bazani tanlang: «Bazadagi raqam» yoki «Dilerlik bazasi»', true);
+  return false;
+}
+(function joyBazaQoy(){
+  const quti = document.getElementById('raqamJoylashQuti');
+  if(!quti){ setTimeout(joyBazaQoy, 400); return; }
+  if(document.getElementById('joyBazaQuti')) return;
+  const d = document.createElement('div');
+  d.id = 'joyBazaQuti'; d.className = 'joy-baza'; d.setAttribute('role', 'radiogroup'); d.setAttribute('aria-label', 'Qaysi bazaga');
+  d.innerHTML = '<span class="jb-sar">Qaysi bazaga joylanadi?</span>' +
+    '<div class="jb-tug">' +
+      '<button type="button" data-joybaza="asosiy" role="radio"><i>🗄</i><b>Bazadagi raqam</b><small>o‘zimizniki</small></button>' +
+      '<button type="button" data-joybaza="diler" role="radio"><i>🤝</i><b>Dilerlik bazasi</b><small>dilerlardan</small></button>' +
+    '</div>';
+  quti.insertBefore(d, quti.firstChild);
+  d.querySelectorAll('[data-joybaza]').forEach(b => { const on = b.dataset.joybaza === JOY_BAZA; b.classList.toggle('on', on); b.setAttribute('aria-checked', on ? 'true' : 'false'); });
 })();
