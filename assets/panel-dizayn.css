@@ -3860,3 +3860,28 @@ html.ks-modal-ochiq, html.ks-modal-ochiq body{ overflow:hidden; }
 /* V273: dollar → so'm izohi */
 .ks-usd-n{ display:block; font-size:11px; font-weight:600; color:var(--muted-2); white-space:nowrap; }
 td .ks-usd-n, b .ks-usd-n{ display:inline; margin-left:4px; }
+
+/* V275 — har oy 0 dan: davr tanlash, yillik, mijoz to'lov tarixi */
+.ks-seg{ grid-template-columns:repeat(4, 1fr) !important; }
+.ks-seg-ind{ width:calc((100% - 6px) / 4) !important; }
+.ks-dnav{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:-4px 0 14px; }
+.ks-dnav button{ width:34px; height:34px; border-radius:10px; border:1px solid var(--line); background:var(--panel-2); color:var(--text); font-size:18px; cursor:pointer; transition:border-color var(--t), transform var(--t-fast); }
+.ks-dnav button:hover{ border-color:var(--ks-b); } .ks-dnav button:active{ transform:scale(.94); } .ks-dnav button:disabled{ opacity:.35; pointer-events:none; }
+.ks-dnav > b{ min-width:130px; text-align:center; font-size:15px; color:var(--text); }
+.ks-dnav > span{ margin-left:auto; font-size:13px; color:var(--muted); } .ks-dnav > span b{ color:var(--ks-g); font-size:14px; }
+.ks-dnav.yil button{ display:none; } .ks-dnav.yil > b{ min-width:0; text-align:left; }
+.ks-ch-b.zich .ks-ch-c:not(:nth-child(3n+2)) em{ visibility:hidden; }
+.ks-ch-b[style*="--n:30"] .ks-ch-c em{ visibility:visible; }
+.ks-ch-b.zich[style*="--n:30"] .ks-ch-c:not(:nth-child(3n+2)) em{ visibility:hidden; }
+.ks-m-sum > .ks-c-r{ --c:var(--ks-r); }
+.ks-m-bo{ width:38px; flex:none; }
+.ks-m-info{ flex:none; display:flex; flex-wrap:wrap; gap:6px 18px; padding:12px 18px 0; font-size:13px; color:var(--muted); }
+.ks-m-info b{ color:var(--text); }
+.ks-holat{ min-width:0 !important; white-space:nowrap; }
+#ksMijoz tr.ks-bos:hover td:first-child b{ color:var(--ks-b); }
+@media (max-width:700px){
+  .ks-dnav{ gap:8px; } .ks-dnav > b{ flex:1; min-width:0; } .ks-dnav > span{ width:100%; margin:0; text-align:center; }
+  .ks-seg button{ padding:10px 2px; font-size:12.5px; }
+  .ks-m-info{ padding:10px 12px 0; gap:4px 12px; font-size:12.5px; }
+}
+.ks-pdf-g{ grid-template-columns:repeat(4, minmax(0,1fr)) !important; } @media (max-width:1100px){ .ks-pdf-g{ grid-template-columns:repeat(2, minmax(0,1fr)) !important; } } @media (max-width:700px){ .ks-pdf-g{ grid-template-columns:1fr !important; } }

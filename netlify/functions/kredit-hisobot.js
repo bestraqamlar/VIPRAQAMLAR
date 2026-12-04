@@ -3,11 +3,12 @@
    ------------------------------------------------------------------
    JADVAL (netlify.toml): har kuni 18:55 UTC = 23:55 Toshkent
      * har kuni         → KUNLIK hisobot (bugungi kreditlar + to'lovlar)
-     * yakshanba        → HAFTALIK hisobot (oxirgi 7 kun)
-     * oyning oxirgi kuni → OYLIK hisobot (butun oy)
+     * 7, 14, 21, 28-kun → HAFTALIK (oy ichidagi hafta: 1-7, 8-14 ...)
+     * oyning oxirgi kuni → OYLIK hisobot (1-kundan, har oy 0 dan)
+     * 31-dekabr          → YILLIK hisobot (oylar kesimida)
    ADMIN (POST, Bearer token, "credit" ruxsati):
      { action:'yubor', tur }   → PDF'ni admin Telegramga yuborish
-     { action:'havola', tur }  → 3 daqiqalik imzolangan PDF havola
+     { action:'havola', tur }  → 10 daqiqalik imzolangan PDF havola (logotipli oynada ochiladi)
      { action:'sozlama' }      → { kurs, maqsad }
      { action:'sozlamaSaqla', kurs, maqsad }  (faqat superadmin)
    GET ?t=...                  → PDF (imzolangan havola)
@@ -26,7 +27,7 @@ if (!admin.apps.length) {
 const db = admin.firestore();
 try { db.settings({ preferRest: true }); } catch (e) {}
 
-const TURLAR = ['kun', 'hafta', 'oy'];
+const TURLAR = ['kun', 'hafta', 'oy', 'yil'];
 const javob = (code, obj) => ({ statusCode: code, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }, body: JSON.stringify(obj) });
 
 async function sozlama() {
@@ -58,9 +59,16 @@ async function telegramga(r) {
 }
 /* Toshkent vaqti bo'yicha bugun qaysi hisobotlar ketadi */
 function bugungiTurlar(now) {
-  const t = new Date(now + KS.TZ), r = ['kun'];
-  if (t.getUTCDay() === 0) r.push('hafta');
-  if (KS.kunKalit(now + KS.KUN).slice(8, 10) === '01') r.push('oy');
+  /* V275: HAR OY 0 DAN.
+     kun  — har kuni;
+     hafta — oy ichidagi hafta tugaganda: 7, 14, 21, 28-kunlari (oy oxiri oylikda);
+     oy   — oyning oxirgi kuni (1-kundan oxirigacha);
+     yil  — 31-dekabr (1-yanvardan). */
+  const ertaga = KS.kunKalit(now + KS.KUN), kun = Number(KS.kunKalit(now).slice(8, 10)), r = ['kun'];
+  const oyOxiri = ertaga.slice(8, 10) === '01';
+  if (!oyOxiri && kun % 7 === 0) r.push('hafta');
+  if (oyOxiri) r.push('oy');
+  if (oyOxiri && ertaga.slice(5, 7) === '01') r.push('yil');
   return r;
 }
 
@@ -71,6 +79,7 @@ async function handler(event) {
     const qs = event.queryStringParameters || {};
     const h = PH.tekshir(qs.t, 'kh');
     if (!h || !TURLAR.includes(h.id)) return PH.xatoSahifa('Havola eskirgan yoki noto‘g‘ri');
+    if (qs.r !== '1' && qs.y !== '1') return PH.pdfOyna(({ kun: 'Kunlik kredit hisoboti', hafta: 'Haftalik kredit hisoboti', oy: 'Oylik kredit hisoboti', yil: 'Yillik kredit hisoboti' })[h.id]);   /* V275: logotipli oyna */
     try { const r = await tayyorla(h.id); return PH.pdfJavob(r.buf, r.nom, qs.y === '1'); }
     catch (e) { console.error('KREDIT-HISOBOT GET', e); return PH.xatoSahifa('PDF tayyorlanmadi'); }
   }

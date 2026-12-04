@@ -3540,13 +3540,14 @@ html.low #nav{ background:linear-gradient(180deg, rgba(190,220,255,.08) 0%, rgba
 /* V270: telefonda bosh sahifadagi Avto kartochkasi — namuna plastinka va
    telefon raqami KATTA (Avto bo'limidagidek ko'rinsin) */
 @media (max-width:699px){
-  .avk-namuna{ padding:18px 10px 20px; gap:10px; }
-  .avk-namuna .plate.sm{ --pl-h:58px; max-width:100%; }
-  .avk-tel{ font-size:38px; letter-spacing:.01em; }
-  .avk-tel b{ border-radius:7px; padding:0 2px; }
-  .avk-ulan i{ width:8px; height:8px; }
+  /* V273: o'rtacha — avvalgidan (V269) biroz katta, V270 dagidek ulkan emas */
+  .avk-namuna{ padding:16px 10px 18px; gap:8px; }
+  .avk-namuna .plate.sm{ --pl-h:46px; max-width:100%; }
+  .avk-tel{ font-size:29px; letter-spacing:.01em; }
+  .avk-tel b{ border-radius:6px; padding:0 2px; }
+  .avk-ulan i{ width:6px; height:6px; }
 }
 @media (max-width:380px){
-  .avk-namuna .plate.sm{ --pl-h:45px; }
-  .avk-tel{ font-size:32px; }
+  .avk-namuna .plate.sm{ --pl-h:40px; }
+  .avk-tel{ font-size:26px; }
 }

@@ -29,7 +29,7 @@
     (o.USD ? '<span class="ks-usd-n">shundan ' + son(o.USD) + ' $ → so‘mga o‘girildi</span>' : '');
   const pulMatn = (o) => son(jamSom(o)) + ' so‘m';
 
-  const S = { contracts: [], kurs: 12000, maqsad: KS.MAQSAD_FOIZ, seg: 'kun', qidir: '', tartib: 'oylik', yuklandi: false, band: false };
+  const S = { tanla: Date.now(), contracts: [], kurs: 12000, maqsad: KS.MAQSAD_FOIZ, seg: 'kun', qidir: '', tartib: 'oylik', yuklandi: false, band: false };
   try{ const s = localStorage.getItem('ks_seg'); if(s) S.seg = s; }catch(e){}
 
   /* ---------- server ---------- */
@@ -74,8 +74,9 @@
       '<section class="ks-card ks-dyn">' +
         '<div class="ks-sec-h"><h3>Dinamika</h3>' +
           '<div class="ks-seg" role="tablist">' +
-            '<button data-seg="kun">Kunlik</button><button data-seg="hafta">Haftalik</button><button data-seg="oy">Oylik</button><i class="ks-seg-ind"></i>' +
+            '<button data-seg="kun">Kunlik</button><button data-seg="hafta">Haftalik</button><button data-seg="oy">Oylik</button><button data-seg="yil">Yillik</button><i class="ks-seg-ind"></i>' +
           '</div></div>' +
+        '<div class="ks-dnav" id="ksDnav"><button type="button" data-dsil="-1" aria-label="Oldingi">‹</button><b id="ksDnom"></b><button type="button" data-dsil="1" aria-label="Keyingi">›</button><span id="ksDjami"></span></div>' +
         '<div id="ksChart" class="ks-chart"></div>' +
         '<div id="ksJad" class="ks-jad"></div>' +
       '</section>' +
@@ -86,14 +87,20 @@
         '<div id="ksMijoz"></div>' +
       '</section>' +
       (sup ? '<section class="ks-card ks-pdf">' +
-        '<div class="ks-sec-h"><h3>Bank uslubidagi PDF hisobotlar</h3><span class="ks-muted">Avtomatik: har kuni 23:55 · yakshanba — haftalik · oy oxiri — oylik</span></div>' +
+        '<div class="ks-sec-h"><h3>Bank uslubidagi PDF hisobotlar</h3><span class="ks-muted">Avtomatik 23:55 da: har kuni — kunlik · 7, 14, 21, 28-kun — haftalik · oy oxiri — oylik · 31-dekabr — yillik</span></div>' +
         '<div class="ks-pdf-g">' +
-          ['kun','hafta','oy'].map(t => '<div class="ks-pdf-i"><b>' + ({kun:'Kunlik',hafta:'Haftalik',oy:'Oylik'})[t] + '</b><span>' + ({kun:'Bugungi kreditlar va to‘lovlar', hafta:'Oxirgi 7 kun, kunlar kesimida', oy:'Butun oy, o‘sish va maqsad'})[t] + '</span>' +
+          ['kun','hafta','oy','yil'].map(t => '<div class="ks-pdf-i"><b>' + ({kun:'Kunlik',hafta:'Haftalik',oy:'Oylik',yil:'Yillik'})[t] + '</b><span>' + ({kun:'Bugungi kreditlar, to‘lovlar va oy boshidan jami', hafta:'Oy ichidagi joriy hafta (1–7, 8–14 …)', oy:'Oyning 1-kunidan, o‘sish va maqsad', yil:'1-yanvardan, oylar kesimida'})[t] + '</span>' +
             '<div><button class="ks-btn" data-pdf="' + t + '" data-amal="ochish" type="button">Ko‘rish</button><button class="ks-btn ks-btn-g" data-pdf="' + t + '" data-amal="yubor" type="button">Telegramga</button></div></div>').join('') +
         '</div>' +
       '</section>' : '<p class="ks-muted" style="text-align:center">Siz kiritgan shartnomalar bo‘yicha statistika. Umumiy PDF hisobotlar — bosh adminda.</p>') +
       '</div>';
 
+    p.querySelectorAll('[data-dsil]').forEach(b => b.addEventListener('click', () => {
+      const n = Number(b.dataset.dsil);
+      S.tanla = S.seg === 'oy' ? KS.yilQosh(S.tanla, n) : KS.oyQosh(S.tanla, n);
+      if(S.tanla > Date.now()) S.tanla = Date.now();
+      dinamika();
+    }));
     p.querySelectorAll('.ks-seg button').forEach(b => b.addEventListener('click', () => { S.seg = b.dataset.seg; try{ localStorage.setItem('ks_seg', S.seg); }catch(e){} dinamika(); }));
     $('#ksYangila', p).addEventListener('click', () => yukla(true));
     $('#ksQidir', p).addEventListener('input', (e) => { S.qidir = e.target.value; mijozlar(); });
@@ -108,7 +115,8 @@
     });
     p.querySelectorAll('[data-pdf]').forEach(b => b.addEventListener('click', () => pdf(b)));
     /* kun / hafta / oy bosilsa — batafsil */
-    const och = (e) => { const el = e.target.closest('#ksChart [data-dan], #ksJad tr[data-dan], .ks-kpi[data-dan]'); if(el) batafsil(el.dataset.dan, el.dataset.gacha); };
+    const och = (e) => { const c = e.target.closest('#ksMijoz tr[data-cid]'); if(c){ const m = modalOl(); m.dataset.dan = ''; return mijozOyna(c.dataset.cid, false); }
+      const el = e.target.closest('#ksChart [data-dan], #ksJad tr[data-dan], .ks-kpi[data-dan]'); if(el) batafsil(el.dataset.dan, el.dataset.gacha); };
     p.addEventListener('click', och);
     p.addEventListener('keydown', (e) => { if(e.key === 'Enter') och(e); });
     return p;
@@ -117,7 +125,8 @@
   async function pdf(b){
     const tur = b.dataset.pdf;
     if(b.dataset.amal === 'ochish'){
-      const w = window.open('about:blank', '_blank');
+      const w = window.open('', '_blank');
+      try{ if(w) w.document.write('<!doctype html><meta charset="utf-8"><title>VIP RAQAMLAR</title><link rel="icon" href="/assets/logo-circle.png"><body style="margin:0;display:grid;place-items:center;min-height:100vh;background:#0B1224;color:#C9D4E6;font:600 15px system-ui,sans-serif">⏳ Hisobot tayyorlanmoqda…</body>'); }catch(e){}
       b.classList.add('ks-load');
       try{ const d = await khCall('havola', { tur }); if(w) w.location.href = d.url; else location.href = d.url; }
       catch(e){ if(w) w.close(); toast(e.message, 'err'); }
@@ -209,13 +218,14 @@
   function kpilar(o){
     const now = o.now, kb = KS.kunBoshi(now);
     const bugun = KS.davr(S.contracts, kb, kb + KS.KUN, o);
-    const hafta = KS.davr(S.contracts, kb + KS.KUN - 7 * KS.KUN, kb + KS.KUN, o);
+    const oh = KS.oyHaftasi(now);   /* V275: oy ichidagi hafta (har oy 0 dan) */
+    const hafta = KS.davr(S.contracts, oh.dan, oh.gacha, o);
     const oy = KS.davr(S.contracts, KS.oyBoshi(now), KS.oyQosh(now, 1), o);
     const pf = KS.portfel(S.contracts, o);
     const K = [
       { l:'Bugungi tushum', v: pul(bugun.tushum), s: bugun.tush.length + ' ta to‘lov · ' + bugun.yangi.length + ' ta yangi kredit', c:'g', ic:'M4 17l5-5 4 4 7-7M14 9h6v6', dd:[kb, kb + KS.KUN] },
-      { l:'Haftalik tushum', v: pul(hafta.tushum), s: 'kuniga o‘rtacha ' + pulMatn(hafta.ortachaKunlik), c:'b', ic:'M3 6h18M3 12h18M3 18h12', dd:[kb + KS.KUN - 7 * KS.KUN, kb + KS.KUN] },
-      { l:'Shu oy tushumi', v: pul(oy.tushum), s: 'kuniga o‘rtacha ' + pulMatn(oy.ortachaKunlik), c:'v', ic:'M4 20V10M10 20V4M16 20v-7M22 20H2', dd:[KS.oyBoshi(now), KS.oyQosh(now, 1)] },
+      { l:'Shu hafta tushumi', v: pul(hafta.tushum), s: oh.n + '-hafta (' + sana(oh.dan) + '–' + sana(oh.gacha - 1) + ') · kuniga ' + pulMatn(hafta.ortachaKunlik), c:'b', ic:'M3 6h18M3 12h18M3 18h12', dd:[oh.dan, oh.gacha] },
+      { l:'Shu oy tushumi', v: pul(oy.tushum), s: oyNomi(KS.oyKalit(now)) + ' 1-kunidan · kuniga ' + pulMatn(oy.ortachaKunlik), c:'v', ic:'M4 20V10M10 20V4M16 20v-7M22 20H2', dd:[KS.oyBoshi(now), KS.oyQosh(now, 1)] },
       { l:'Oyiga kutilayotgan oqim', v: pul(pf.oqim), s: 'barcha faol shartnomalar bo‘yicha', c:'b', ic:'M12 2v20M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6' },
       { l:'Mijoz o‘rtacha oyiga', v: pul({ UZS: pf.faolSoni ? pf.oqimEkv / pf.faolSoni : 0, USD: 0 }), s: 'bitta faol mijoz bizga beradi', c:'v', ic:'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0' },
       { l:'Faol mijozlar', v: '<span class="kpi-n">' + pf.faolSoni + '</span>', s: 'jami ' + pf.jamiSoni + ' ta shartnoma', c:'g', ic:'M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8' },
@@ -254,25 +264,39 @@
     const p = $('#paneKreditstat'); if(!p || !S.yuklandi) return;
     p.querySelectorAll('.ks-seg button').forEach((b, i) => { const on = b.dataset.seg === S.seg; b.classList.toggle('on', on); if(on) p.querySelector('.ks-seg').style.setProperty('--x', i); });
     const now = Date.now(), o = { now, kurs: S.kurs, maqsad: S.maqsad };
-    let qator = [];
+    /* V275: HAR OY 0 DAN — kunlar va haftalar tanlangan oy ichida, oylar
+       tanlangan yil ichida, yillar alohida (har yil 0 dan) */
+    if(!(S.tanla <= now)) S.tanla = now;
+    const t = S.tanla;
+    let qator = [], nom = '', keyingiBor = false;
+    const ozgar = (x) => ({ t: x.tushum, b: x.berilgan, n: x.yangiSoni, e: x.tushumEkv, os: x.joriy ? null : x.osishFoiz, osHaqiqiy: x.osishFoiz, bir: x.osishBirlik, j: x.joriy, dan: x.dan, gacha: x.gacha });
     if(S.seg === 'kun'){
-      const kb = KS.kunBoshi(now), d = KS.davr(S.contracts, kb - 29 * KS.KUN, kb + KS.KUN, o);
-      qator = d.kunlar.map((x, i, a) => ({ l: sana(x.ts), uz: x.kun, t: x.tushum, b: x.berilgan, n: x.yangiSoni, tl: x.tolovSoni, e: KS.ekv(x.tushum, S.kurs), j: i === a.length - 1, dan: x.ts, gacha: x.ts + KS.KUN }));
-      qator.forEach((x, i) => { const pv = qator[i - 1]; x.os = pv && pv.e > 0 ? (x.e - pv.e) / pv.e * 100 : null; x.bir = pv ? x.e - pv.e : null; });
+      const kunlar = []; for(let d = KS.oyBoshi(t); d < KS.oyQosh(t, 1) && d <= now; d += KS.KUN) kunlar.push({ dan: d, gacha: d + KS.KUN });
+      qator = KS.seriya(S.contracts, kunlar, o).map((x, i) => Object.assign(ozgar(x), { l: sana(x.dan), os: i ? x.osishFoiz : null, bir: i ? x.osishBirlik : null }));
+      nom = oyNomi(KS.oyKalit(t)); keyingiBor = KS.oyQosh(t, 1) <= now;
     } else if(S.seg === 'hafta'){
-      qator = KS.haftalar(S.contracts, 12, o).map((x, i, a) => ({ l: sana(x.dan) + '–' + sana(x.gacha - 1), t: x.tushum, b: x.berilgan, n: x.yangiSoni, e: x.tushumEkv, os: x.osishFoiz, j: i === a.length - 1, dan: x.dan, gacha: x.gacha }));
-      qator.forEach((x, i) => { const pv = qator[i - 1]; x.bir = pv ? x.e - pv.e : null; });
+      const h = KS.oyHaftalari(t).filter(x => x.dan <= now);
+      qator = KS.seriya(S.contracts, h, o).map((x, i) => Object.assign(ozgar(x), { l: x.n + '-hafta', lt: x.n + '-hafta (' + sana(x.dan) + '–' + sana(x.gacha - 1) + ')', os: i && !x.joriy ? x.osishFoiz : null, bir: i ? x.osishBirlik : null }));
+      nom = oyNomi(KS.oyKalit(t)); keyingiBor = KS.oyQosh(t, 1) <= now;
+    } else if(S.seg === 'oy'){
+      qator = KS.yilOylari(S.contracts, t, o).map(x => Object.assign(ozgar(x), { l: oyNomi(x.oy, true), lt: oyNomi(x.oy) }));
+      nom = KS.yilKalit(t) + '-yil'; keyingiBor = KS.yilQosh(t, 1) <= now;
     } else {
-      const oy = KS.oylar(S.contracts, 12, o);
-      qator = oy.oylar.map(x => ({ l: oyNomi(x.oy, true) + " '" + x.oy.slice(2, 4), lt: oyNomi(x.oy), t: x.tushum, b: x.berilgan, n: x.yangiSoni, e: x.tushumEkv, os: x.osishFoiz, bir: x.osishBirlik, j: x.joriy, dan: x.dan, gacha: x.gacha }));
+      qator = KS.yillar(S.contracts, o).map(x => Object.assign(ozgar(x), { l: x.yil, lt: x.yil + '-yil' }));
+      nom = 'Barcha yillar';
     }
+    const dn = $('#ksDnav'); dn.classList.toggle('yil', S.seg === 'yil');
+    $('#ksDnom').textContent = nom;
+    dn.querySelector('[data-dsil="1"]').disabled = !keyingiBor;
+    const jT = { UZS: 0, USD: 0 }; qator.forEach(x => { jT.UZS += x.t.UZS; jT.USD += x.t.USD; });
+    $('#ksDjami').innerHTML = (S.seg === 'yil' ? 'Jami' : nom + ' — 0 dan') + ': <b>' + pulMatn(jT) + '</b>';
     const max = Math.max(1, ...qator.map(x => x.e));
     const mq = S.maqsad;
     const ort = qator.reduce((a, x) => a + x.e, 0) / (qator.length || 1);
     const yi = Number((100 - ort / max * 100).toFixed(1));
     $('#ksChart').innerHTML =
       '<div class="ks-ch-y"><span>' + qisqa(max) + '</span><span>' + qisqa(max / 2) + '</span><span>0</span></div>' +
-      '<div class="ks-ch-b" style="--n:' + qator.length + '">' +
+      '<div class="ks-ch-b' + (qator.length > 16 ? ' zich' : '') + '" style="--n:' + qator.length + '">' +
         '<div class="ks-ch-avg" style="top:calc((100% - 22px) * ' + (yi/1 || 0) / 100 + ')"><span>o‘rtacha ' + qisqa(ort) + '</span></div>' +
         qator.map((x, i) => '<div class="ks-ch-c' + (x.j ? ' j' : '') + '" style="--i:' + i + '" tabindex="0" role="button" data-dan="' + x.dan + '" data-gacha="' + x.gacha + '">' +
           '<i class="ks-ch-bar ' + (x.os == null ? '' : x.os >= mq ? 'g' : x.os >= 0 ? 'a' : 'r') + '" style="--h:' + (x.e / max * 100).toFixed(2) + '%"></i>' +
@@ -284,7 +308,7 @@
     const qr = qator.slice().reverse();
     const jamiT = { UZS: 0, USD: 0 }, jamiB = { UZS: 0, USD: 0 }; let jn = 0;
     qator.forEach(x => { jamiT.UZS += x.t.UZS; jamiT.USD += x.t.USD; jamiB.UZS += x.b.UZS; jamiB.USD += x.b.USD; jn += x.n; });
-    const sarl = ({ kun:'Sana', hafta:'Hafta', oy:'Oy' })[S.seg];
+    const sarl = ({ kun:'Sana', hafta:'Hafta', oy:'Oy', yil:'Yil' })[S.seg];
     $('#ksJad').innerHTML =
       '<div class="ks-tbl-w"><table class="ks-tbl"><thead><tr><th>' + sarl + '</th><th class="r">Yangi kredit</th><th class="r">Berilgan</th><th class="r">Tushum</th><th class="r">O‘sish</th><th class="r">O‘zgarish birligi</th>' + (S.seg === 'oy' ? '<th>Maqsad +' + mq + '%</th>' : '') + '</tr></thead><tbody>' +
       qr.map(x => '<tr class="ks-bos' + (x.j ? ' j' : '') + '" tabindex="0" data-dan="' + x.dan + '" data-gacha="' + x.gacha + '"><td><b>' + esc(x.lt || x.l) + '</b>' + (x.j ? ' <span class="ks-jtag">joriy</span>' : '') + '<span class="ks-ochq">Batafsil ›</span></td><td class="r">' + (x.n || '—') + '</td><td class="r">' + ((x.b.UZS || x.b.USD) ? pulMatn(x.b) : '—') + '</td><td class="r ks-plus">' + ((x.t.UZS || x.t.USD) ? pulMatn(x.t) : '—') + '</td>' +
@@ -297,17 +321,99 @@
   }
 
   /* ---------- BATAFSIL: davr bo'yicha kim to'ladi, kim kredit oldi ---------- */
-  function davrNomi(dan, gacha){
+  /* davr turi: kun | hafta (oy ichidagi) | oy | yil */
+  function davrTuri(dan, gacha){
     const kun = Math.round((gacha - dan) / KS.KUN);
-    if(kun <= 1){ const d = new Date(dan + KS.TZ); return p2(d.getUTCDate()) + '.' + p2(d.getUTCMonth() + 1) + '.' + d.getUTCFullYear(); }
-    if(kun >= 28 && KS.oyBoshi(dan) === dan) return oyNomi(KS.oyKalit(dan));
-    return sana(dan) + ' – ' + sana(gacha - 1);
+    if(kun <= 1) return 'kun';
+    if(KS.yilBoshi(dan) === dan && kun >= 365) return 'yil';
+    if(KS.oyBoshi(dan) === dan && gacha === KS.oyQosh(dan, 1)) return 'oy';
+    return 'hafta';
+  }
+  function davrNomi(dan, gacha){
+    const tur = davrTuri(dan, gacha);
+    if(tur === 'kun'){ const d = new Date(dan + KS.TZ); return p2(d.getUTCDate()) + '.' + p2(d.getUTCMonth() + 1) + '.' + d.getUTCFullYear(); }
+    if(tur === 'oy') return oyNomi(KS.oyKalit(dan));
+    if(tur === 'yil') return KS.yilKalit(dan) + '-yil';
+    const h = KS.oyHaftasi(dan);
+    return (h ? h.n + '-hafta · ' : '') + sana(dan) + '–' + sana(gacha - 1) + '.' + KS.yilKalit(dan);
   }
   function siljit(dan, gacha, n){
-    const kun = Math.round((gacha - dan) / KS.KUN);
-    if(kun >= 28 && KS.oyBoshi(dan) === dan){ const a = KS.oyQosh(dan, n); return [a, KS.oyQosh(a, 1)]; }
-    return [dan + n * kun * KS.KUN, gacha + n * kun * KS.KUN];
+    const tur = davrTuri(dan, gacha);
+    if(tur === 'kun') return [dan + n * KS.KUN, gacha + n * KS.KUN];
+    if(tur === 'oy'){ const a = KS.oyQosh(dan, n); return [a, KS.oyQosh(a, 1)]; }
+    if(tur === 'yil'){ const a = KS.yilQosh(dan, n); return [a, KS.yilQosh(a, 1)]; }
+    const h = n < 0 ? KS.oldingiOyHaftasi(dan) : KS.oyHaftasi(gacha);
+    return [h.dan, h.gacha];
   }
+  const sanaVaqt = (ts) => { const x = new Date(Number(ts) + KS.TZ); return p2(x.getUTCDate()) + '.' + p2(x.getUTCMonth() + 1) + '.' + x.getUTCFullYear() + ' ' + p2(x.getUTCHours()) + ':' + p2(x.getUTCMinutes()); };
+  const sanaT = (ts) => { const x = new Date(Number(ts) + KS.TZ); return p2(x.getUTCDate()) + '.' + p2(x.getUTCMonth() + 1) + '.' + x.getUTCFullYear(); };
+  function modalOl(){
+    let m = $('#ksModal');
+    if(m) return m;
+    m = document.createElement('div'); m.id = 'ksModal'; m.className = 'ks-modal'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true');
+    document.body.appendChild(m);
+    m.addEventListener('click', (e) => {
+      if(e.target === m || e.target.closest('[data-yop]')) return yop();
+      if(e.target.closest('[data-qayt]')) return batafsil(m.dataset.dan, m.dataset.gacha);
+      const s = e.target.closest('[data-sil]'); if(s){ const [a, b] = siljit(Number(m.dataset.dan), Number(m.dataset.gacha), Number(s.dataset.sil)); return batafsil(a, b); }
+      const t = e.target.closest('[data-ktab]'); if(t){ m.querySelectorAll('[data-ktab]').forEach(x => x.classList.toggle('on', x === t)); m.querySelectorAll('[data-kpane]').forEach(x => x.hidden = x.dataset.kpane !== t.dataset.ktab); return; }
+      const c = e.target.closest('tr[data-cid]'); if(c && m.dataset.rejim === 'davr') return mijozOyna(c.dataset.cid, true);
+    });
+    m.addEventListener('input', (e) => { if(e.target.id !== 'ksMq') return; const q = e.target.value.toLowerCase().replace(/\s+/g, '');
+      m.querySelectorAll('.ks-m-list tbody tr').forEach(tr => { tr.hidden = q && !tr.textContent.toLowerCase().replace(/\s+/g, '').includes(q); }); });
+    document.addEventListener('keydown', (e) => { if(e.key === 'Escape' && m.classList.contains('on')) yop(); });
+    return m;
+  }
+  function modalOch(m){ belgila(m); if(!m.classList.contains('on')){ document.documentElement.classList.add('ks-modal-ochiq'); requestAnimationFrame(() => m.classList.add('on')); } }
+
+  /* ---------- MIJOZ: har bir oy — muddati, holati, QACHON to'lagani ---------- */
+  function mijozOyna(cid, davrdan){
+    const d = S.contracts.find(c => (c.contractId || c.id) === cid || c.id === cid);
+    if(!d) return;
+    const now = Date.now(), sh = KS.shartnoma(d, now), m = modalOl();
+    const pays = (Array.isArray(d.payments) ? d.payments : []).slice().sort((a, b) => a.month - b.month);
+    const v = (n) => son(sh.usd ? n * S.kurs : n) + ' so‘m' + (sh.usd ? ' <small class="ks-usd-n">(' + son(n) + ' $)</small>' : '');
+    const pulB = (n) => pul(sh.usd ? { UZS: 0, USD: n } : { UZS: n, USD: 0 });
+    const tolanganlar = pays.filter(p => p.status === 'paid');
+    const oxirgi = tolanganlar.map(p => KS.vaqt(p.paidAt)).filter(Boolean).sort((a, b) => b - a)[0];
+    const keyingi = pays.find(p => p.status !== 'paid');
+    const ij = KS.mijozIntizom([d], { now })[0];
+    const qatorlar = pays.map(p => {
+      const due = KS.vaqt(p.dueDate), paid = p.status === 'paid', pa = KS.vaqt(p.paidAt);
+      let holat, cls;
+      if(paid){
+        const fark = pa && due ? Math.round((KS.kunBoshi(pa) - KS.kunBoshi(due)) / KS.KUN) : 0;
+        holat = fark > 0 ? 'To‘landi · ' + fark + ' kun kech' : (fark < 0 ? 'To‘landi · ' + (-fark) + ' kun oldin' : 'To‘landi · o‘z vaqtida'); cls = fark > 0 ? 'a' : 'g';
+      } else if(due && due < now){ holat = 'Kechikmoqda · ' + Math.max(1, Math.round((KS.kunBoshi(now) - KS.kunBoshi(due)) / KS.KUN)) + ' kun'; cls = 'r'; }
+      else { holat = 'Kutilmoqda'; cls = ''; }
+      return '<tr><td><b>' + p.month + '-oy</b>' + (p.month === 1 ? '<small>boshlang‘ich to‘lov</small>' : '') + '</td><td>' + (due ? sanaT(due) : '—') + '</td>' +
+        '<td><span class="ks-chip ks-holat ' + cls + '">' + holat + '</span></td><td>' + (paid && pa ? '<b>' + sanaVaqt(pa) + '</b>' : '<span class="ks-muted">—</span>') + '</td>' +
+        '<td class="r"><b class="' + (paid ? 'ks-plus' : '') + '">' + v(KS.summa(p, d)) + '</b></td></tr>';
+    }).join('');
+    m.dataset.rejim = 'mijoz';
+    m.innerHTML =
+      '<div class="ks-m-box">' +
+        '<div class="ks-m-h">' +
+          (davrdan && m.dataset.dan ? '<button class="ks-m-nav" data-qayt type="button" aria-label="Orqaga">‹</button>' : '<span class="ks-m-bo"></span>') +
+          '<div class="ks-m-t"><span>Mijoz · ' + esc(sh.contractId) + '</span><b>' + esc(sh.ism || '—') + '</b></div>' +
+          '<button class="ks-m-x" data-yop type="button" aria-label="Yopish">✕</button>' +
+        '</div>' +
+        '<div class="ks-m-info">' +
+          '<span>Raqam: <b>' + esc(sh.raqam || '—') + '</b></span>' + (sh.tel ? '<span>Tel: <b>' + esc(sh.tel) + '</b></span>' : '') +
+          '<span>Kredit berilgan: <b>' + (sh.berilgan ? sanaT(sh.berilgan) : '—') + '</b></span><span>Muddat: <b>' + sh.oy + ' oy</b></span>' +
+          '<span>Oxirgi to‘lov: <b>' + (oxirgi ? sanaVaqt(oxirgi) : '—') + '</b></span>' +
+          (keyingi ? '<span>Keyingi to‘lov: <b>' + sanaT(KS.vaqt(keyingi.dueDate)) + '</b></span>' : '<span class="ks-plus"><b>To‘liq yopilgan ✓</b></span>') +
+        '</div>' +
+        '<div class="ks-m-sum">' +
+          '<div class="ks-c-b"><span>Jami summa</span><b>' + pulB(sh.jami) + '</b><small>oyiga ' + son(sh.usd ? sh.oylik * S.kurs : sh.oylik) + ' so‘m</small></div>' +
+          '<div class="ks-c-g"><span>To‘langan</span><b>' + pulB(sh.tolangan) + '</b><small>' + tolanganlar.length + ' / ' + pays.length + ' oy to‘langan</small></div>' +
+          '<div class="' + (sh.kechSoni ? 'ks-c-r' : 'ks-c-v') + '"><span>Qolgan qarz</span><b>' + pulB(sh.qarz) + '</b><small>' + (sh.kechSoni ? sh.kechSoni + ' ta to‘lov kechikmoqda' : 'intizom ' + Math.round(ij ? ij.intizom : 100) + '%') + '</small></div>' +
+        '</div>' +
+        '<div class="ks-m-body"><table class="ks-tbl ks-m-list"><thead><tr><th>Oy</th><th>To‘lov muddati</th><th>Holat</th><th>To‘langan sana</th><th class="r">Summa</th></tr></thead><tbody>' + qatorlar + '</tbody></table></div>' +
+      '</div>';
+    modalOch(m);
+  }
+
   function batafsil(dan, gacha){
     dan = Number(dan); gacha = Number(gacha);
     const now = Date.now(), d = KS.davr(S.contracts, dan, gacha, { now, kurs: S.kurs });
@@ -316,22 +422,10 @@
     const odam = new Map();
     d.tush.forEach(t => { const k = t.contractId; const o = odam.get(k) || { ism: t.ism, raqam: t.raqam, contractId: k, usd: t.usd, summa: 0, soni: 0, oylar: [] };
       o.summa += t.summa; o.soni++; o.oylar.push(t.oy); odam.set(k, o); });
-    const vaqt = (ts) => { const x = new Date(ts + KS.TZ); return (birKun ? '' : p2(x.getUTCDate()) + '.' + p2(x.getUTCMonth() + 1) + ' ') + p2(x.getUTCHours()) + ':' + p2(x.getUTCMinutes()); };
+    const vaqt = (ts) => sanaVaqt(ts);
     const v = (usd, n) => son(usd ? n * S.kurs : n) + ' so‘m' + (usd ? ' <small class="ks-usd-n">(' + son(n) + ' $)</small>' : '');
-    let m = $('#ksModal');
-    if(!m){
-      m = document.createElement('div'); m.id = 'ksModal'; m.className = 'ks-modal'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true');
-      document.body.appendChild(m);
-      m.addEventListener('click', (e) => {
-        if(e.target === m || e.target.closest('[data-yop]')) return yop();
-        const s = e.target.closest('[data-sil]'); if(s){ const [a, b] = siljit(Number(m.dataset.dan), Number(m.dataset.gacha), Number(s.dataset.sil)); batafsil(a, b); }
-        const t = e.target.closest('[data-ktab]'); if(t){ m.querySelectorAll('[data-ktab]').forEach(x => x.classList.toggle('on', x === t)); m.querySelectorAll('[data-kpane]').forEach(x => x.hidden = x.dataset.kpane !== t.dataset.ktab); }
-      });
-      m.addEventListener('input', (e) => { if(e.target.id !== 'ksMq') return; const q = e.target.value.toLowerCase().replace(/\s+/g, '');
-        m.querySelectorAll('.ks-m-list tbody tr').forEach(tr => { tr.hidden = q && !tr.textContent.toLowerCase().replace(/\s+/g, '').includes(q); }); });
-      document.addEventListener('keydown', (e) => { if(e.key === 'Escape' && m.classList.contains('on')) yop(); });
-    }
-    m.dataset.dan = dan; m.dataset.gacha = gacha;
+    const m = modalOl();
+    m.dataset.dan = dan; m.dataset.gacha = gacha; m.dataset.rejim = 'davr';
     const keyingiYoq = gacha > now;
     const tolovJ = d.tush.slice().sort((a, b) => b.ts - a.ts);
     const odamJ = Array.from(odam.values()).sort((a, b) => (b.usd ? b.summa * S.kurs : b.summa) - (a.usd ? a.summa * S.kurs : a.summa));
@@ -340,7 +434,7 @@
       '<div class="ks-m-box">' +
         '<div class="ks-m-h">' +
           '<button class="ks-m-nav" data-sil="-1" type="button" aria-label="Oldingi">‹</button>' +
-          '<div class="ks-m-t"><span>' + (birKun ? 'Kunlik' : Math.round((gacha - dan) / KS.KUN) <= 7 ? 'Haftalik' : 'Oylik') + ' hisobot</span><b>' + esc(davrNomi(dan, gacha)) + '</b></div>' +
+          '<div class="ks-m-t"><span>' + ({ kun:'Kunlik', hafta:'Haftalik', oy:'Oylik', yil:'Yillik' })[davrTuri(dan, gacha)] + ' hisobot</span><b>' + esc(davrNomi(dan, gacha)) + '</b></div>' +
           '<button class="ks-m-nav" data-sil="1" type="button" aria-label="Keyingi"' + (keyingiYoq ? ' disabled' : '') + '>›</button>' +
           '<button class="ks-m-x" data-yop type="button" aria-label="Yopish">✕</button>' +
         '</div>' +
@@ -355,21 +449,20 @@
         '<input id="ksMq" class="ks-m-q" type="search" placeholder="Ism, raqam yoki shartnoma bo‘yicha qidirish…">' +
         '<div class="ks-m-body">' +
           '<div data-kpane="tolov"' + (oldTab === 'kredit' || oldTab === 'odam' ? ' hidden' : '') + '>' + (!tolovJ.length ? '<div class="ks-bosh">Bu davrda to‘lov bo‘lmagan</div>' :
-            '<table class="ks-tbl ks-m-list"><thead><tr><th>Mijoz</th><th>' + (birKun ? 'Vaqt' : 'Sana') + '</th><th>Raqam</th><th>Oy</th><th class="r">Summa</th></tr></thead><tbody>' +
-            tolovJ.map(t => '<tr><td><b>' + esc(t.ism || '—') + '</b><small>' + esc(t.contractId) + '</small></td><td>' + (t.oy === 1 ? 'boshlang‘ich' : vaqt(t.ts)) + '</td><td class="ks-raq">' + esc(t.raqam) + '</td><td>' + t.oy + '-oy</td><td class="r ks-plus"><b class="ks-plus">' + v(t.usd, t.summa) + '</b></td></tr>').join('') +
+            '<table class="ks-tbl ks-m-list"><thead><tr><th>Mijoz</th><th>To‘langan sana</th><th>Raqam</th><th>Oy</th><th class="r">Summa</th></tr></thead><tbody>' +
+            tolovJ.map(t => '<tr class="ks-bos" data-cid="' + esc(t.contractId) + '"><td><b>' + esc(t.ism || '—') + '</b><small>' + esc(t.contractId) + '</small></td><td>' + vaqt(t.ts) + (t.oy === 1 ? ' <small>boshlang‘ich</small>' : '') + '</td><td class="ks-raq">' + esc(t.raqam) + '</td><td>' + t.oy + '-oy</td><td class="r ks-plus"><b class="ks-plus">' + v(t.usd, t.summa) + '</b></td></tr>').join('') +
             '</tbody><tfoot><tr><td>JAMI</td><td>' + d.tush.length + ' ta</td><td></td><td></td><td class="r">' + pulMatn(d.tushum) + '</td></tr></tfoot></table>') + '</div>' +
           '<div data-kpane="odam"' + (oldTab === 'odam' ? '' : ' hidden') + '>' + (!odamJ.length ? '<div class="ks-bosh">Bu davrda to‘lov bo‘lmagan</div>' :
             '<table class="ks-tbl ks-m-list"><thead><tr><th>Mijoz</th><th>Raqam</th><th>To‘lovlar</th><th class="r">Jami to‘ladi</th></tr></thead><tbody>' +
-            odamJ.map(o => '<tr><td><b>' + esc(o.ism || '—') + '</b><small>' + esc(o.contractId) + '</small></td><td class="ks-raq">' + esc(o.raqam) + '</td><td>' + o.soni + ' ta (' + o.oylar.sort((a, b) => a - b).join(', ') + '-oy)</td><td class="r"><b class="ks-plus">' + v(o.usd, o.summa) + '</b></td></tr>').join('') +
+            odamJ.map(o => '<tr class="ks-bos" data-cid="' + esc(o.contractId) + '"><td><b>' + esc(o.ism || '—') + '</b><small>' + esc(o.contractId) + '</small></td><td class="ks-raq">' + esc(o.raqam) + '</td><td>' + o.soni + ' ta (' + o.oylar.sort((a, b) => a - b).join(', ') + '-oy)</td><td class="r"><b class="ks-plus">' + v(o.usd, o.summa) + '</b></td></tr>').join('') +
             '</tbody></table>') + '</div>' +
           '<div data-kpane="kredit"' + (oldTab === 'kredit' ? '' : ' hidden') + '>' + (!d.yangi.length ? '<div class="ks-bosh">Bu davrda yangi kredit berilmagan</div>' :
-            '<table class="ks-tbl ks-m-list"><thead><tr><th>Mijoz</th><th>Sana</th><th>Raqam</th><th>Muddat</th><th class="r">Oylik</th><th class="r">Jami summa</th></tr></thead><tbody>' +
-            d.yangi.slice().reverse().map(x => '<tr><td><b>' + esc(x.ism || '—') + '</b><small>' + esc(x.contractId) + (x.tel ? ' · ' + esc(x.tel) : '') + '</small></td><td>' + vaqt(x.berilgan) + '</td><td class="ks-raq">' + esc(x.raqam) + '</td><td>' + x.oy + ' oy</td><td class="r">' + v(x.usd, x.oylik) + '</td><td class="r"><b>' + v(x.usd, x.jami) + '</b></td></tr>').join('') +
+            '<table class="ks-tbl ks-m-list"><thead><tr><th>Mijoz</th><th>Berilgan sana</th><th>Raqam</th><th>Muddat</th><th class="r">Oylik</th><th class="r">Jami summa</th></tr></thead><tbody>' +
+            d.yangi.slice().reverse().map(x => '<tr class="ks-bos" data-cid="' + esc(x.contractId) + '"><td><b>' + esc(x.ism || '—') + '</b><small>' + esc(x.contractId) + (x.tel ? ' · ' + esc(x.tel) : '') + '</small></td><td>' + vaqt(x.berilgan) + '</td><td class="ks-raq">' + esc(x.raqam) + '</td><td>' + x.oy + ' oy</td><td class="r">' + v(x.usd, x.oylik) + '</td><td class="r"><b>' + v(x.usd, x.jami) + '</b></td></tr>').join('') +
             '</tbody><tfoot><tr><td>JAMI</td><td>' + d.yangi.length + ' ta</td><td></td><td></td><td></td><td class="r">' + pulMatn(d.berilgan) + '</td></tr></tfoot></table>') + '</div>' +
         '</div>' +
       '</div>';
-    belgila(m);
-    if(!m.classList.contains('on')){ document.documentElement.classList.add('ks-modal-ochiq'); requestAnimationFrame(() => m.classList.add('on')); }
+    modalOch(m);
   }
   function yop(){ const m = $('#ksModal'); if(!m) return; m.classList.remove('on'); document.documentElement.classList.remove('ks-modal-ochiq'); }
 
@@ -394,7 +487,7 @@
     $('#ksMijoz').innerHTML = !r.length ? '<div class="ks-bosh">Faol mijoz topilmadi</div>' :
       '<div class="ks-tbl-w"><table class="ks-tbl ks-tbl-m"><thead><tr><th>Mijoz</th><th>Raqam</th><th class="r">Oyiga kerak</th><th class="r">Amalda o‘rtacha</th><th>Intizom</th><th class="r">Qolgan qarz</th><th class="r">Kechikkan</th></tr></thead><tbody>' +
       r.slice(0, 300).map(x => { const c = x.intizom >= 99.5 ? 'g' : x.intizom >= 70 ? 'a' : 'r';
-        return '<tr><td><b>' + esc(x.ism || '—') + '</b><small>' + esc(x.contractId) + ' · ' + x.otganOy + '/' + x.oy + ' oy</small></td><td class="ks-raq">' + esc(x.raqam) + '</td>' +
+        return '<tr class="ks-bos" tabindex="0" data-cid="' + esc(x.contractId) + '"><td><b>' + esc(x.ism || '—') + '</b><small>' + esc(x.contractId) + ' · ' + x.otganOy + '/' + x.oy + ' oy</small></td><td class="ks-raq">' + esc(x.raqam) + '</td>' +
         '<td class="r">' + v(x, x.oylik) + '</td><td class="r ' + (x.ortachaTolov + 0.5 >= x.oylik ? 'ks-plus' : 'ks-minus') + '">' + v(x, x.ortachaTolov) + '</td>' +
         '<td><div class="ks-int"><div class="ks-mini ' + c + '"><i style="--w:' + Math.min(100, x.intizom).toFixed(0) + '%"></i></div><span>' + Math.round(x.intizom) + '%</span></div></td>' +
         '<td class="r">' + v(x, x.qarz) + '</td><td class="r ' + (x.kechSoni ? 'ks-minus' : 'ks-muted') + '">' + (x.kechSoni ? v(x, x.kechSumma) + ' <small>(' + x.kechSoni + ')</small>' : '—') + '</td></tr>'; }).join('') +
@@ -417,5 +510,5 @@
     });
   };
 
-  window.KSPanel = { yukla, chiz, S, batafsil };
+  window.KSPanel = { yukla, chiz, S, batafsil, mijozOyna };
 })();

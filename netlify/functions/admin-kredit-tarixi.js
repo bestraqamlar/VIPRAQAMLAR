@@ -197,6 +197,7 @@ exports.handler = async function (event) {
     const qs = event.queryStringParameters || {};
     const h = PH.tekshir(qs.t, 'kt');
     if (!h) return PH.xatoSahifa('Havola eskirgan yoki noto‘g‘ri');
+    if (qs.r !== '1' && qs.y !== '1') return PH.pdfOyna('Kredit tarixi');   /* V275: logotipli oyna */
     try { const r = await tarixPdf(h.id, h.decoded); return PH.pdfJavob(r.buf, r.nom, qs.y === '1'); }
     catch (e) { return PH.xatoSahifa(e.statusCode === 403 ? 'Ruxsat yo‘q' : 'PDF tayyorlanmadi'); }
   }

@@ -789,6 +789,7 @@ exports.handler = async function (event) {
     const qs = event.queryStringParameters || {};
     const h = PH.tekshir(qs.t, 'sh');
     if (!h) return PH.xatoSahifa('Havola eskirgan yoki noto‘g‘ri');
+    if (qs.r !== '1' && qs.y !== '1') return PH.pdfOyna('Shartnoma');   /* V275: logotipli oyna */
     try {
       const { data, id } = await shartnomaOl({ id: h.id }, h.decoded);
       const buf = await buildContractPdfBuffer(Object.assign({ contractId: id }, data));

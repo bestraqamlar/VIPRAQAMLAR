@@ -6126,7 +6126,7 @@ async function pdfHavolaOch(fn, amal, id, yuklash){
   if(!yuklash){
     try{
       w = window.open('', '_blank');
-      if(w) w.document.write('<!doctype html><meta charset="utf-8"><title>PDF</title><body style="margin:0;display:grid;place-items:center;min-height:100vh;background:#0B1224;color:#C9D4E6;font:600 15px system-ui,sans-serif">⏳ PDF tayyorlanmoqda…</body>');
+      if(w) w.document.write('<!doctype html><meta charset="utf-8"><title>VIP RAQAMLAR</title><link rel="icon" href="/assets/logo-circle.png"><body style="margin:0;display:grid;place-items:center;min-height:100vh;background:#0B1224;color:#C9D4E6;font:600 15px system-ui,sans-serif">⏳ PDF tayyorlanmoqda…</body>');
     }catch(e){ w = null; }
   }
   try{

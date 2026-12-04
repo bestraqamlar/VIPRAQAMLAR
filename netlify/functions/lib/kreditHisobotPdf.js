@@ -131,9 +131,9 @@ function diagramma(doc, y, kunlar, kurs) {
   vals.forEach((v, i) => {
     const bh = h * v / max, x = x0 + i * bw + bw * .18;
     doc.rect(x, y + 12 + h - bh, bw * .64, Math.max(bh, v ? 1 : 0)).fill(i === vals.length - 1 ? C.red : C.ink);
-    if (vals.length <= 31 && (vals.length <= 10 || i % 3 === 0 || i === vals.length - 1)) doc.font('Helvetica').fontSize(5.8).fillColor(C.muted).text(kunlar[i].kun.slice(8, 10) + '.' + kunlar[i].kun.slice(5, 7), x - 4, y + h + 16, { width: bw * .64 + 8, align: 'center' });
+    if (vals.length <= 31 && (vals.length <= 10 || i % 3 === 0 || i === vals.length - 1)) doc.font('Helvetica').fontSize(5.8).fillColor(C.muted).text((kunlar[i].yorliq || (kunlar[i].kun.slice(8, 10) + '.' + kunlar[i].kun.slice(5, 7))), x - 4, y + h + 16, { width: bw * .64 + 8, align: 'center' });
   });
-  doc.font('Helvetica').fontSize(6.5).fillColor(C.muted).text(wa('Kunlik tushum, so\'m ($1 = ' + son(kurs) + ' so\'m)'), M + 6, y + h + 25);
+  doc.font('Helvetica').fontSize(6.5).fillColor(C.muted).text(wa((kunlar[0] && kunlar[0].yorliq ? 'Oylik' : 'Kunlik') + ' tushum, so\'m ($1 = ' + son(kurs) + ' so\'m)'), M + 6, y + h + 25);
   return y + h + 48;
 }
 
@@ -143,11 +143,12 @@ function kunlik(contracts, o) {
   const d = KS.davr(contracts, dan, gacha, { now, kurs }), pf = KS.portfel(contracts, { now, kurs });
   return yarat({ sarlavha: 'Kunlik kredit hisoboti ' + sana(now), chiz: (doc) => {
     let y = sarlavha(doc, 'KUNLIK KREDIT HISOBOTI', sana(now) + ' kun yakuni bo\'yicha', 'K-' + KS.kunKalit(now).replace(/-/g, ''), now);
+    const ob = KS.davr(contracts, KS.oyBoshi(now), gacha, { now, kurs });   /* oy boshidan (har oy 0 dan) */
     y = kpi(doc, y, [
       { l: 'Yangi shartnomalar', v: d.yangi.length + ' ta', s: 'bugun rasmiylashtirilgan', rang: C.blue },
       { l: 'Berilgan kredit (jami)', v: pul(d.berilgan), s: 'kreditga: ' + pul(d.kredit), kichik: true },
       { l: 'Bugungi tushum', v: pul(d.tushum), s: d.tush.length + ' ta to\'lov', rang: C.green, kichik: true },
-      { l: 'Faol portfel', v: pf.faolSoni + ' ta', s: 'oylik oqim: ' + pul(pf.oqim) }
+      { l: oyNomi(KS.oyKalit(now)).split(' ')[0] + ' 1-kunidan', v: pul(ob.tushum), s: ob.tush.length + ' ta to\'lov · ' + ob.yangi.length + ' ta kredit', rang: C.green, kichik: true }
     ]);
     y = bolim(doc, y, 'Bugun berilgan kreditlar');
     y = jadval(doc, y, [
@@ -184,21 +185,28 @@ function kunlik(contracts, o) {
 /* ===================== DAVRIY (haftalik / oylik) ===================== */
 function davriy(contracts, o) {
   const now = o.now, kurs = o.kurs, tur = o.tur;
+  /* V275: HAR OY 0 DAN — hafta = oy ichidagi hafta (1-7, 8-14 ...), oy = 1-kundan,
+     yil = 1-yanvardan. Taqqoslash: oldingi shunday davr bilan. */
   const gacha = KS.kunBoshi(now) + KS.KUN;
-  const dan = tur === 'oy' ? KS.oyBoshi(now) : gacha - 7 * KS.KUN;
-  const oldDan = tur === 'oy' ? KS.oyQosh(now, -1) : dan - 7 * KS.KUN;
-  const d = KS.davr(contracts, dan, gacha, { now, kurs }), old = KS.davr(contracts, oldDan, dan, { now, kurs });
+  const oh = KS.oyHaftasi(now), ooh = KS.oldingiOyHaftasi(now);
+  const dan = tur === 'oy' ? KS.oyBoshi(now) : tur === 'yil' ? KS.yilBoshi(now) : oh.dan;
+  const oldDan = tur === 'oy' ? KS.oyQosh(now, -1) : tur === 'yil' ? KS.yilQosh(now, -1) : ooh.dan;
+  const oldGacha = tur === 'hafta' ? ooh.gacha : dan;
+  const d = KS.davr(contracts, dan, gacha, { now, kurs }), old = KS.davr(contracts, oldDan, oldGacha, { now, kurs });
   const pf = KS.portfel(contracts, { now, kurs }), oy = KS.oylar(contracts, 6, { now, kurs, maqsad: o.maqsad });
   const osish = old.tushumEkv > 0 ? (d.tushumEkv - old.tushumEkv) / old.tushumEkv * 100 : null;
-  const nom = tur === 'oy' ? 'OYLIK KREDIT HISOBOTI' : 'HAFTALIK KREDIT HISOBOTI';
-  const davrMatn = tur === 'oy' ? oyNomi(KS.oyKalit(now)) + ' (' + sana(dan) + ' - ' + sana(now) + ')' : sana(dan) + ' - ' + sana(now) + ' (7 kun)';
+  const nom = tur === 'oy' ? 'OYLIK KREDIT HISOBOTI' : tur === 'yil' ? 'YILLIK KREDIT HISOBOTI' : 'HAFTALIK KREDIT HISOBOTI';
+  const davrMatn = tur === 'oy' ? oyNomi(KS.oyKalit(now)) + ' (' + sana(dan) + ' - ' + sana(now) + ')'
+    : tur === 'yil' ? KS.yilKalit(now) + '-yil (' + sana(dan) + ' - ' + sana(now) + ')'
+    : oyNomi(KS.oyKalit(now)) + ', ' + oh.n + '-hafta (' + sana(dan) + ' - ' + sana(now) + ')';
+  const yilOy = tur === 'yil' ? KS.yilOylari(contracts, now, { now, kurs }) : null;
   return yarat({ sarlavha: nom + ' ' + davrMatn, chiz: (doc) => {
-    let y = sarlavha(doc, nom, davrMatn, (tur === 'oy' ? 'O-' : 'H-') + KS.kunKalit(now).replace(/-/g, ''), now);
+    let y = sarlavha(doc, nom, davrMatn, (tur === 'oy' ? 'O-' : tur === 'yil' ? 'Y-' : 'H-') + KS.kunKalit(now).replace(/-/g, ''), now);
     y = kpi(doc, y, [
       { l: 'Jami tushum', v: pul(d.tushum), s: d.tush.length + ' ta to\'lov', rang: C.green, kichik: true },
       { l: 'O\'rtacha kunlik', v: pul(d.ortachaKunlik), s: d.kunSoni + ' kun bo\'yicha', kichik: true },
       { l: 'Yangi kreditlar', v: d.yangi.length + ' ta', s: pul(d.berilgan), rang: C.blue },
-      { l: 'Oldingi davrga nisbatan', v: foiz(osish), s: 'farq: ' + son(d.tushumEkv - old.tushumEkv) + " so'm", rang: osish == null ? C.ink : (osish >= 0 ? C.green : C.red) }
+      { l: tur === 'yil' ? 'O\'tgan yilga nisbatan' : tur === 'oy' ? 'O\'tgan oyga nisbatan' : 'Oldingi haftaga nisbatan', v: foiz(osish), s: 'farq: ' + son(d.tushumEkv - old.tushumEkv) + " so'm", rang: osish == null ? C.ink : (osish >= 0 ? C.green : C.red) }
     ]);
     /* maqsad */
     const j = oy.joriy;
@@ -219,18 +227,37 @@ function davriy(contracts, o) {
       { l: 'Shundan to\'landi', v: pul(u.tolandi), s: u.tolandiSoni + ' ta to\'lov', rang: C.green, kichik: true },
       { l: 'Undiruv darajasi', v: u.foiz == null ? '-' : u.foiz.toFixed(1) + '%', s: 'to\'langan / kerak', rang: u.foiz == null ? C.ink : (u.foiz >= 90 ? C.green : u.foiz >= 70 ? C.amber : C.red) }
     ]);
-    y = bolim(doc, y, 'Kunlar kesimida');
-    const kj = (k) => d.kunlar.reduce((s, x) => s + x[k], 0);
-    y = jadval(doc, y, [
-      { t: 'Sana', w: 60, f: r => sana(r.ts), b: true },
-      { t: 'Yangi', w: 36, a: 'center', f: r => r.yangiSoni || '-' },
-      { t: 'Berilgan kredit, so\'m', w: 120, a: 'right', f: r => (r.berilgan.UZS || r.berilgan.USD) ? son(KS.ekv(r.berilgan, KURS)) : '-' },
-      { t: 'To\'lovlar soni', w: 60, a: 'center', f: r => r.tolovSoni || '-' },
-      { t: 'Tushum, so\'m', w: 120, a: 'right', f: r => (r.tushum.UZS || r.tushum.USD) ? son(KS.ekv(r.tushum, KURS)) : '-', rang: () => C.green, b: true }
-    ], d.kunlar, ['JAMI', String(kj('yangiSoni')), son(KS.ekv(d.berilgan, KURS)), String(kj('tolovSoni')), son(KS.ekv(d.tushum, KURS))]);
-    doc.font('Helvetica').fontSize(7.5).fillColor(C.muted).text(wa('O\'rtacha kunlik tushum: ' + pul(d.ortachaKunlik) + '   ·   O\'rtacha kunlik berilgan: ' + pul(d.ortachaKunlikBerilgan)), M, y - 8, { width: CW });
-    y += 8;
-    y = diagramma(doc, y, d.kunlar, kurs);
+    if (tur === 'yil') {
+      /* yil: oylar kesimida (har oy 0 dan), diagramma ham oylar bo'yicha */
+      y = bolim(doc, y, KS.yilKalit(now) + '-yil: oylar kesimida');
+      const jY = (k) => yilOy.reduce((s, x) => s + x[k], 0);
+      y = jadval(doc, y, [
+        { t: 'Oy', w: 90, f: r => oyNomi(r.oy) + (r.joriy ? ' *' : ''), b: true },
+        { t: 'Yangi', w: 40, a: 'center', f: r => r.yangiSoni || '-' },
+        { t: 'Berilgan, so\'m', w: 100, a: 'right', f: r => son(r.berilganEkv) },
+        { t: 'Tushum, so\'m', w: 100, a: 'right', f: r => son(r.tushumEkv), b: true, rang: () => C.green },
+        { t: 'O\'zgarish', w: 82, a: 'right', f: r => r.osishBirlik == null ? '-' : (r.osishBirlik > 0 ? '+' : '') + son(r.osishBirlik), rang: r => r.osishBirlik == null ? C.muted : (r.osishBirlik >= 0 ? C.green : C.red) },
+        { t: 'O\'sish', w: 56, a: 'right', f: r => r.joriy ? '-' : foiz(r.osishFoiz), rang: r => r.osishFoiz == null || r.joriy ? C.muted : (r.osishFoiz >= oy.maqsadFoiz ? C.green : (r.osishFoiz >= 0 ? C.amber : C.red)), b: true }
+      ], yilOy, ['JAMI', String(jY('yangiSoni')), son(jY('berilganEkv')), son(jY('tushumEkv')), '', '']);
+      const ortOy = yilOy.length ? jY('tushumEkv') / yilOy.length : 0;
+      doc.font('Helvetica').fontSize(7.5).fillColor(C.muted).text(wa('O\'rtacha oylik tushum: ' + son(ortOy) + " so'm   ·   O'rtacha kunlik: " + pul(d.ortachaKunlik)), M, y - 8, { width: CW });
+      y += 8;
+      y = diagramma(doc, y, yilOy.map(m => ({ kun: m.oy + '-01', yorliq: oyNomi(m.oy).slice(0, 3), tushum: m.tushum })), kurs);
+    } else {
+      y = bolim(doc, y, 'Kunlar kesimida');
+      const kj = (k) => d.kunlar.reduce((s, x) => s + x[k], 0);
+      y = jadval(doc, y, [
+        { t: 'Sana', w: 60, f: r => sana(r.ts), b: true },
+        { t: 'Yangi', w: 36, a: 'center', f: r => r.yangiSoni || '-' },
+        { t: 'Berilgan kredit, so\'m', w: 120, a: 'right', f: r => (r.berilgan.UZS || r.berilgan.USD) ? son(KS.ekv(r.berilgan, KURS)) : '-' },
+        { t: 'To\'lovlar soni', w: 60, a: 'center', f: r => r.tolovSoni || '-' },
+        { t: 'Tushum, so\'m', w: 120, a: 'right', f: r => (r.tushum.UZS || r.tushum.USD) ? son(KS.ekv(r.tushum, KURS)) : '-', rang: () => C.green, b: true }
+      ], d.kunlar, ['JAMI', String(kj('yangiSoni')), son(KS.ekv(d.berilgan, KURS)), String(kj('tolovSoni')), son(KS.ekv(d.tushum, KURS))]);
+      doc.font('Helvetica').fontSize(7.5).fillColor(C.muted).text(wa('O\'rtacha kunlik tushum: ' + pul(d.ortachaKunlik) + '   ·   O\'rtacha kunlik berilgan: ' + pul(d.ortachaKunlikBerilgan)), M, y - 8, { width: CW });
+      y += 8;
+      y = diagramma(doc, y, d.kunlar, kurs);
+    }
+    if (tur !== 'yil') {
     y = bolim(doc, y, 'Oylar dinamikasi (6 oy)');
     y = jadval(doc, y, [
       { t: 'Oy', w: 90, f: r => oyNomi(r.oy) + (r.joriy ? ' *' : ''), b: true },
@@ -240,6 +267,7 @@ function davriy(contracts, o) {
       { t: 'O\'zgarish', w: 82, a: 'right', f: r => r.osishBirlik == null ? '-' : (r.osishBirlik > 0 ? '+' : '') + son(r.osishBirlik), rang: r => r.osishBirlik == null ? C.muted : (r.osishBirlik >= 0 ? C.green : C.red) },
       { t: 'O\'sish', w: 56, a: 'right', f: r => foiz(r.osishFoiz), rang: r => r.osishFoiz == null ? C.muted : (r.osishFoiz >= oy.maqsadFoiz ? C.green : (r.osishFoiz >= 0 ? C.amber : C.red)), b: true }
     ], oy.oylar, null);
+    }
     doc.font('Helvetica').fontSize(7).fillColor(C.muted).text(wa('* joriy oy - hali tugamagan. O\'sish rangi: yashil - maqsad (+' + oy.maqsadFoiz + '%) bajarilgan, sariq - o\'sish bor, qizil - pasayish.'), M, y - 8, { width: CW });
     y += 10;
     if (tur === 'oy') {
@@ -263,17 +291,19 @@ async function hisobotPdf(contracts, opts) {
   const buf = o.tur === 'kun' ? await kunlik(contracts, o) : await davriy(contracts, o);
   /* Telegram izohi uchun qisqa xulosa */
   const now = o.now, kurs = o.kurs;
-  const dan = o.tur === 'kun' ? KS.kunBoshi(now) : (o.tur === 'oy' ? KS.oyBoshi(now) : KS.kunBoshi(now) + KS.KUN - 7 * KS.KUN);
+  const dan = o.tur === 'kun' ? KS.kunBoshi(now) : o.tur === 'oy' ? KS.oyBoshi(now) : o.tur === 'yil' ? KS.yilBoshi(now) : KS.oyHaftasi(now).dan;
   const d = KS.davr(contracts, dan, KS.kunBoshi(now) + KS.KUN, { now, kurs });
   const oy = KS.oylar(contracts, 2, { now, kurs, maqsad: o.maqsad });
-  const nom = o.tur === 'kun' ? 'Kunlik' : (o.tur === 'oy' ? 'Oylik' : 'Haftalik');
+  const nom = ({ kun: 'Kunlik', hafta: 'Haftalik', oy: 'Oylik', yil: 'Yillik' })[o.tur] || 'Kunlik';
+  const ob = KS.davr(contracts, KS.oyBoshi(now), KS.kunBoshi(now) + KS.KUN, { now, kurs });
   const izoh = '📊 ' + nom + ' kredit hisoboti — ' + sana(now) + '\n\n' +
     '🆕 Yangi kreditlar: ' + d.yangi.length + ' ta · ' + pul(d.berilgan) + '\n' +
     '💰 Tushum: ' + pul(d.tushum) + ' (' + d.tush.length + ' ta to‘lov)\n' +
     (o.tur !== 'kun' ? '📈 O‘rtacha kunlik: ' + pul(d.ortachaKunlik) + '\n' : '') +
+    (o.tur === 'kun' || o.tur === 'hafta' ? '🗓 Oy boshidan (1-kundan): ' + pul(ob.tushum) + '\n' : '') +
     '🎯 Oylik maqsad (+' + oy.maqsadFoiz + '%): ' + (oy.joriy.bajarildi == null ? '—' : oy.joriy.bajarildi.toFixed(0) + '% bajarildi') +
     (oy.joriy.prognozOsish != null ? ' · prognoz ' + foiz(oy.joriy.prognozOsish) : '');
-  const nomFayl = (o.tur === 'kun' ? 'Kunlik' : o.tur === 'oy' ? 'Oylik' : 'Haftalik') + '-kredit-hisobot-' + KS.kunKalit(now) + '.pdf';
+  const nomFayl = nom + '-kredit-hisobot-' + KS.kunKalit(now) + '.pdf';
   return { buf, izoh, nom: nomFayl };
 }
 module.exports = { hisobotPdf, wa, pul, son };

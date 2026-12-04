@@ -203,5 +203,50 @@
     }).filter(Boolean);
   }
 
-  return { undiruv, mijozIntizom, TZ, KUN, MAQSAD_FOIZ, kunKalit, oyKalit, kunBoshi, oyBoshi, oyQosh, oyKunlari, shartnoma, tushumlar, davr, portfel, oylar, haftalar, ekv, summa, vaqt };
+  /* V275: OY ICHIDAGI HAFTALAR — har oy 0 dan: 1–7, 8–14, 15–21, 22–28, 29–oxiri */
+  const yilBoshi = (ts) => { const d = new Date(Number(ts) + TZ); return Date.UTC(d.getUTCFullYear(), 0, 1) - TZ; };
+  const yilQosh = (ts, n) => { const d = new Date(Number(ts) + TZ); return Date.UTC(d.getUTCFullYear() + n, 0, 1) - TZ; };
+  const yilKalit = (ts) => new Date(Number(ts) + TZ).toISOString().slice(0, 4);
+  function oyHaftalari(ts) {
+    const b = oyBoshi(ts), oxiri = oyQosh(ts, 1), r = [];
+    for (let i = 0; b + i * 7 * KUN < oxiri; i++) {
+      const dan = b + i * 7 * KUN, gacha = Math.min(oxiri, dan + 7 * KUN);
+      r.push({ n: i + 1, dan, gacha });
+    }
+    /* 29–31 kunlar alohida qisqa hafta bo'lib qoladi */
+    return r;
+  }
+  /* ts tushgan oy-haftasi */
+  function oyHaftasi(ts) { return oyHaftalari(ts).find(h => ts >= h.dan && ts < h.gacha); }
+  /* oldingi oy-haftasi (1-hafta bo'lsa — o'tgan oyning oxirgisi) */
+  function oldingiOyHaftasi(ts) {
+    const h = oyHaftasi(ts); if (h.n > 1) return oyHaftalari(ts)[h.n - 2];
+    const o = oyHaftalari(oyQosh(ts, -1)); return o[o.length - 1];
+  }
+  /* seriya: berilgan [dan,gacha] bo'laklar bo'yicha hisob + o'sish */
+  function seriya(contracts, bolaklar, opts) {
+    const now = (opts && opts.now) || Date.now(), kurs = (opts && opts.kurs) || 0;
+    const r = bolaklar.map(b => { const d = davr(contracts, b.dan, b.gacha, { now, kurs });
+      return Object.assign({}, b, { tushum: d.tushum, berilgan: d.berilgan, yangiSoni: d.yangi.length, tolovSoni: d.tush.length, tushumEkv: d.tushumEkv, berilganEkv: d.berilganEkv, joriy: now >= b.dan && now < b.gacha }); });
+    r.forEach((m, i) => { const o = i ? r[i - 1] : (opts && opts.oldingi ? (() => { const d = davr(contracts, opts.oldingi.dan, opts.oldingi.gacha, { now, kurs }); return { tushumEkv: d.tushumEkv }; })() : null);
+      m.osishFoiz = o && o.tushumEkv > 0 ? (m.tushumEkv - o.tushumEkv) / o.tushumEkv * 100 : null;
+      m.osishBirlik = o ? m.tushumEkv - o.tushumEkv : null; });
+    return r;
+  }
+  /* yil oylari (Yanvar → joriy oy), Yanvar o'tgan yilning Dekabri bilan solishtiriladi */
+  function yilOylari(contracts, ts, opts) {
+    const now = (opts && opts.now) || Date.now(), b = yilBoshi(ts), r = [];
+    for (let i = 0; i < 12; i++) { const dan = oyQosh(b, i); if (dan > now) break; r.push({ oy: oyKalit(dan), dan, gacha: oyQosh(dan, 1) }); }
+    return seriya(contracts, r, Object.assign({}, opts, { oldingi: { dan: oyQosh(b, -1), gacha: b } }));
+  }
+  /* yillar — birinchi shartnomadan joriy yilgacha, har yil 0 dan */
+  function yillar(contracts, opts) {
+    const now = (opts && opts.now) || Date.now();
+    let min = now; (contracts || []).forEach(d => { const t = vaqt(d.qoshilganAt) || vaqt(d.createdAt); if (t && t < min) min = t;
+      (d.payments || []).forEach(p => { const x = p.status === 'paid' ? (vaqt(p.paidAt) || vaqt(p.dueDate)) : 0; if (x && x < min) min = x; }); });
+    const r = []; for (let y = yilBoshi(min); y <= now; y = yilQosh(y, 1)) r.push({ yil: yilKalit(y), dan: y, gacha: yilQosh(y, 1) });
+    return seriya(contracts, r, opts);
+  }
+
+  return { yilBoshi, yilQosh, yilKalit, oyHaftalari, oyHaftasi, oldingiOyHaftasi, seriya, yilOylari, yillar, undiruv, mijozIntizom, TZ, KUN, MAQSAD_FOIZ, kunKalit, oyKalit, kunBoshi, oyBoshi, oyQosh, oyKunlari, shartnoma, tushumlar, davr, portfel, oylar, haftalar, ekv, summa, vaqt };
 });
