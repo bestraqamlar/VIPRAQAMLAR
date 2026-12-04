@@ -15,7 +15,7 @@ const C = { ink: '#151B23', red: '#C8102E', muted: '#667085', line: '#D0D5DD', s
 const W = 595.28, H = 841.89, M = 36, CW = W - 2 * M;
 
 function wa(x) {
-  return String(x == null ? '' : x).replace(/[ʻʼ′´`‘’]/g, "'").replace(/№/g, 'No.').replace(/[−‒–—]/g, '-')
+  return require('./pdfMatn').lotin(String(x == null ? '' : x)).replace(/[ʻʼ′´`‘’]/g, "'").replace(/№/g, 'No.').replace(/[−‒–—]/g, '-')
     .replace(/[^\x20-\x7E -ÿ]/g, '');
 }
 const son = (n) => Math.round(Number(n) || 0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
@@ -33,7 +33,7 @@ const foiz = (v) => v == null ? '-' : (v > 0 ? '+' : '') + v.toFixed(1) + '%';
 function yarat(opts) {
   return new Promise((resolve, reject) => {
     try {
-      const doc = new PDFDocument({ size: 'A4', margin: M, bufferPages: true, info: { Title: wa(opts.sarlavha), Author: 'VIP RAQAMLAR' } });
+      const doc = new PDFDocument({ size: 'A4', margin: M, bufferPages: true, info: { Title: wa(opts.sarlavha), Author: 'VIP RAQAMLAR' } }); require('./pdfMatn').kiyin(doc);   /* V278: kirill/ʻ belgilar PDF'da buzilmasin */
       const bufs = []; doc.on('data', b => bufs.push(b)); doc.on('end', () => resolve(Buffer.concat(bufs)));
       opts.chiz(doc);
       /* pastki qator har sahifada */

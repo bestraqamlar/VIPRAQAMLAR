@@ -62,7 +62,7 @@ function ensureSpace(doc, neededHeight) {
 function buildPlansPdfBuffer(todayPlans, allPlans, ownerName) {
   return new Promise((resolve, reject) => {
     try {
-      const doc = new PDFDocument({ size: 'A4', margin: PAGE_MARGIN, bufferPages: true });
+      const doc = new PDFDocument({ size: 'A4', margin: PAGE_MARGIN, bufferPages: true }); require('./pdfMatn').kiyin(doc);   /* V278: kirill/ʻ belgilar PDF'da buzilmasin */
       const chunks = [];
       doc.on('data', c => chunks.push(c));
       doc.on('end', () => resolve(Buffer.concat(chunks)));
@@ -135,7 +135,7 @@ function drawPlanTable(doc, plans, title) {
 function buildStatsPdfBuffer(summary, periodLabel, ownerName) {
   return new Promise((resolve, reject) => {
     try {
-      const doc = new PDFDocument({ size: 'A4', margin: PAGE_MARGIN, bufferPages: true });
+      const doc = new PDFDocument({ size: 'A4', margin: PAGE_MARGIN, bufferPages: true }); require('./pdfMatn').kiyin(doc);   /* V278: kirill/ʻ belgilar PDF'da buzilmasin */
       const chunks = [];
       doc.on('data', c => chunks.push(c));
       doc.on('end', () => resolve(Buffer.concat(chunks)));
@@ -201,7 +201,7 @@ function buildStatsPdfBuffer(summary, periodLabel, ownerName) {
 function buildCreditPdfBuffer(contracts, ownerName) {
   return new Promise((resolve, reject) => {
     try {
-      const doc = new PDFDocument({ size: 'A4', margin: PAGE_MARGIN, bufferPages: true });
+      const doc = new PDFDocument({ size: 'A4', margin: PAGE_MARGIN, bufferPages: true }); require('./pdfMatn').kiyin(doc);   /* V278: kirill/ʻ belgilar PDF'da buzilmasin */
       const chunks = [];
       doc.on('data', c => chunks.push(c));
       doc.on('end', () => resolve(Buffer.concat(chunks)));

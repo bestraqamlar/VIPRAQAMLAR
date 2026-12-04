@@ -98,7 +98,7 @@ function tahlil(d, now){
    (U+02BB/U+02BC) va `№` unda YO'Q. Mijozdan kelgan har qanday matn shu
    yerdan o'tkaziladi, aks holda PDF buziladi. */
 function wa(x){
-  return String(x == null ? '' : x)
+  return require('./pdfMatn').lotin(String(x == null ? '' : x))
     .replace(/[ʻʼ′´`]/g, "'")
     .replace(/№/g, 'No.')
     .replace(/[−‒]/g, '-')
@@ -414,7 +414,7 @@ function buildReestrPdfBuffer(contracts, opts){
                  + '  ' + ik(d0.getHours()) + ':' + ik(d0.getMinutes());
 
       const doc = new PDFDocument({ size:[PAGE_W, PAGE_H], margin:0, bufferPages:true,
-        info:{ Title:'Bo‘lib to‘lash reestri', Author:SELLER_NAME } });
+        info:{ Title:'Bo‘lib to‘lash reestri', Author:SELLER_NAME } }); require('./pdfMatn').kiyin(doc);   /* V278: kirill/ʻ belgilar PDF'da buzilmasin */
       const boshlar = [];
       doc.on('data', c => boshlar.push(c));
       doc.on('end', () => bajar(Buffer.concat(boshlar)));

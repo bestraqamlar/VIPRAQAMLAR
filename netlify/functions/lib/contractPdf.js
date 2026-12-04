@@ -476,7 +476,7 @@ function buildContractPdfBuffer(contract){
 function buildContractPdfEski(contract){
   return new Promise((resolve, reject)=>{
     try{
-      const doc = new PDFDocument({ size: 'A4', margin: M, bufferPages: true });
+      const doc = new PDFDocument({ size: 'A4', margin: M, bufferPages: true }); require('./pdfMatn').kiyin(doc);   /* V278: kirill/ʻ belgilar PDF'da buzilmasin */
       const chunks = [];
       doc.on('data', c => chunks.push(c));
       doc.on('end', () => resolve(Buffer.concat(chunks)));

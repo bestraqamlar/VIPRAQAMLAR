@@ -3551,3 +3551,20 @@ html.low #nav{ background:linear-gradient(180deg, rgba(190,220,255,.08) 0%, rgba
   .avk-namuna .plate.sm{ --pl-h:40px; }
   .avk-tel{ font-size:26px; }
 }
+
+/* V279: Avto plastinkasi — harf "O" raqam "0" dan ajralib tursin (enliroq,
+   yumaloqroq), harf bilan son orasidagi ortiqcha bo'shliq olib tashlandi */
+#avPlate.plate.lg .pl-main{ justify-content:center; gap:calc(var(--pl-h) * .07); }
+/* V280: "O" harfi shriftdan EMAS — alohida chiziladi: tuxumsimon (oval)
+   halqa, ichi ham yumaloq. Shriftdagi "O" raqam "0" bilan bir xil edi
+   (ichi tor to'rtburchak). Matn ("O"/"OO") joyida qoladi, lekin ko'rinmaydi. */
+#avPlate .pl-harf{ --hc:rgba(18,20,23,.2); position:relative; display:inline-block; transform:none; color:transparent !important; letter-spacing:0; }
+#avPlate #avH1{ width:.6em; margin:0; }
+#avPlate #avH2{ width:1.24em; margin:0; }
+#avPlate .pl-harf::before, #avPlate .pl-harf::after{
+  content:''; position:absolute; bottom:var(--o-past, -.02em); width:.56em; height:.72em; box-sizing:border-box;
+  border:solid var(--hc); border-width:.135em .165em; border-radius:50%; }
+#avPlate #avH1::before{ left:.02em; }
+#avPlate #avH1::after{ display:none; }
+#avPlate #avH2::before{ left:.02em; }
+#avPlate #avH2::after{ right:.02em; }

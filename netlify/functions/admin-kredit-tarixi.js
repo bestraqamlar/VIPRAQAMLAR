@@ -42,7 +42,7 @@ const DRANG = { A:'#1B7A4B', B:'#4C9A2A', C:'#C99A06', D:'#D9730D', E:'#B3261E',
 const C = { ink:'#12161D', body:'#2B3240', muted:'#6B7482', hair:'#D7DCE4', zebra:'#F4F6F9', accent:'#B8862B' };
 const M = 46, PW = 595.28, PH = 841.89, CW = PW - M * 2;
 function wa(x){
-  return String(x == null ? '' : x).replace(/[ʻʼ′´`‘’]/g, "'").replace(/№/g, 'No.').replace(/[−‒–—]/g, '-')
+  return require('./lib/pdfMatn').lotin(String(x == null ? '' : x)).replace(/[ʻʼ′´`‘’]/g, "'").replace(/№/g, 'No.').replace(/[−‒–—]/g, '-')
     .replace(/[^\x20-\x7E -ÿ“”•…]/g, '');
 }
 const pul = (n, cur) => Math.round(Number(n) || 0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + (String(cur || '').toUpperCase() === 'USD' ? ' $' : " so'm");
@@ -53,7 +53,7 @@ function sir(){ return process.env.CONTRACT_QR_SECRET || process.env.FIREBASE_PR
 function pdfQur(p, shartnomalar){
   return new Promise((resolve, reject) => {
     try{
-      const doc = new PDFDocument({ size: 'A4', margin: M, bufferPages: true });
+      const doc = new PDFDocument({ size: 'A4', margin: M, bufferPages: true }); require('./lib/pdfMatn').kiyin(doc);   /* V278: kirill/ʻ belgilar PDF'da buzilmasin */
       const ch = []; doc.on('data', c => ch.push(c)); doc.on('end', () => resolve(Buffer.concat(ch))); doc.on('error', reject);
       const now = Date.now();
       const raqam = 'KT-' + new Date(now + 5 * 3600000).toISOString().slice(0, 10).replace(/-/g, '') + '-' + crypto.randomBytes(2).toString('hex').toUpperCase();

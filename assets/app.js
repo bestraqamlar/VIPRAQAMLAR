@@ -4353,12 +4353,16 @@ function avtoMos(n, q, r){
   const d9 = avD9(n);
   if(d9.length !== 9 || !q) return null;
   const d7 = d9.slice(2);
-  let i = d7.indexOf(q);
-  if(i < 0) return null;
-  const joylar = [];
-  while(i > -1){ joylar.push(i); i = d7.indexOf(q, i + 1); }
-
+  /* V281: FAQAT IKKI JOY (mijoz qoidasi): +998 XX ABC-DE-FG
+       * koddan keyingi 3 xona — ABC  (90 345-12-67)
+       * oxirgi 3 xona          — EFG (90 123-43-45)
+     O'rtadagi tasodifiy moslik (90 134-51-27) endi chiqmaydi. */
   const oxiri = d7.length - q.length;
+  const joylar = [];
+  if(d7.slice(0, q.length) === q) joylar.push(0);
+  if(oxiri > 0 && d7.slice(oxiri) === q && joylar.indexOf(oxiri) < 0) joylar.push(oxiri);
+  if(!joylar.length) return null;
+
   let ball, teg;
   if(joylar.indexOf(oxiri) > -1){ ball = 100; teg = 'oxir'; }
   else if(joylar.indexOf(0) > -1){ ball = 80; teg = 'bosh'; }
@@ -4457,7 +4461,8 @@ function avtoServerdan(){
   AV_SV_TM = setTimeout(async () => {
     AV_SERVER_KALIT = kalit; AV_SERVER_BAND = true; renderAvto();
     const naqshlar = [];
-    for(let p = 0; p <= 7 - q.length; p++) naqshlar.push('_'.repeat(p) + q + '_'.repeat(7 - q.length - p));
+    /* V281: faqat koddan keyin va oxirida */
+    naqshlar.push(q + '_'.repeat(7 - q.length), '_'.repeat(7 - q.length) + q);
     const javoblar = await Promise.all(naqshlar.map(mask =>
       withClientTimeout(fetch(FN + 'api-index?p=' + encodeURIComponent(mask) + '&limit=40').then(x => x.json()), kutishVaqti(9000))
         .catch(() => null)));
@@ -4534,8 +4539,8 @@ function renderAvto(){
         </span>
         <div><b>${LANG === 'ru' ? 'Введите цифры номера' : 'Raqamdagi sonlarni yozing'}</b>
         <p>${LANG === 'ru'
-            ? 'Например, 782 — найдём телефонные номера, где после кода оператора есть 782.'
-            : "Masalan 782 — operator kodidan keyin 782 qatnashgan telefon raqamlarini topamiz."}</p></div>
+            ? 'Например, 782 — найдём номера, где 782 сразу после кода (90 782-…) или в последних 3 цифрах (…-7-82).'
+            : "Masalan 782 — 782 koddan keyin darhol (90 782-..-..) yoki oxirgi 3 xonada (..-.7-82) turgan raqamlarni topamiz."}</p></div>
       </div>${kes.length ? `<div class="av-sarl av-tanl"><span>${LANG === 'ru' ? 'Номера для авто' : 'Avto uchun tanlangan raqamlar'}</span><i class="av-jami sg">${tanlangan.length}</i><button type="button" class="av-aralash" data-avaralash aria-label="${LANG === 'ru' ? 'Перемешать' : 'Aralashtirish'}"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg><span>${LANG === 'ru' ? 'Перемешать' : 'Aralashtirish'}</span></button></div>` : ''}`;
     return;
   }
@@ -5245,7 +5250,7 @@ function ikkinchiQism(){
   if(IKKINCHI_QISM) return IKKINCHI_QISM;
   IKKINCHI_QISM = new Promise((bajarildi, xato)=>{
     const s = document.createElement('script');
-    s.src = '/assets/app2.js?v=275';   /* V202: sw.js dagi V bilan BIR XIL bo'lishi SHART — aks holda oflayn rejimda bu fayl umuman yuklanmaydi */
+    s.src = '/assets/app2.js?v=281';   /* V202: sw.js dagi V bilan BIR XIL bo'lishi SHART — aks holda oflayn rejimda bu fayl umuman yuklanmaydi */
     s.async = true;
     s.onload = ()=> bajarildi(true);
     s.onerror = ()=>{ IKKINCHI_QISM = null; xato(new Error('app2 yuklanmadi')); };

@@ -153,7 +153,7 @@ function buildThemed(contract, kalit, opt){
   return new Promise((resolve, reject) => {
     try{
       const doc = new PDFDocument({ size: 'A4', margins: { top: T.TOP, left: T.L, right: T.R, bottom: PAST }, bufferPages: true,
-        info: { Title: 'Shartnoma ' + (contract.contractId || ''), Author: B.SELLER_NAME, Subject: "Bo'lib to'lash sharti bilan raqam sotish shartnomasi" } });
+        info: { Title: 'Shartnoma ' + (contract.contractId || ''), Author: B.SELLER_NAME, Subject: "Bo'lib to'lash sharti bilan raqam sotish shartnomasi" } }); require('./pdfMatn').kiyin(doc);   /* V278: kirill/ʻ belgilar PDF'da buzilmasin */
       const bo = []; doc.on('data', c => bo.push(c)); doc.on('end', () => resolve(Buffer.concat(bo))); doc.on('error', reject);
       doc.on('pageAdded', () => { sahifaFoni(doc, T, false); doc.y = T.TOP + (T.kalit === 'klassik' ? 16 : 6); doc.x = X; });
       sahifaFoni(doc, T, true);

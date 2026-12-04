@@ -1245,10 +1245,11 @@ async function loadCustomOrders(){
     listEl.innerHTML = orders.map((o, i)=>{
       const badgeClass = ZAKAZ_STATUS_CLASS[o.status] || 'opt-yangi';
       return `
-        <div class="zk-order-card" data-id="${o.id}" style="animation-delay:${Math.min(i * 0.03, 0.4)}s;">
+        <div class="zk-order-card zk-st-${badgeClass}" data-id="${o.id}" style="animation-delay:${Math.min(i * 0.03, 0.4)}s;">
           <div class="zk-order-summary" data-id="${o.id}">
             <span class="zk-order-pattern">${o.avto ? '🚗 •• ' + escapeHtml(o.pattern) + ' •• ••' : '••••' + escapeHtml(o.pattern)}</span>
             <span class="zk-order-summary-name">${escapeHtml(o.name)}</span>
+            <span class="zk-order-summary-meta">${o.phone ? '📞 ' + escapeHtml(o.phone) : ''}${o.operator ? ' · ' + escapeHtml(o.operator) : ''}${o.createdAt ? ' · ' + escapeHtml(o.createdAt) : ''}</span>
             <span class="zk-order-badge ${badgeClass}">${escapeHtml(o.status || 'Yangi')}</span>
             ${kutTaymer(o)}
             <span class="zk-order-arrow">▾</span>

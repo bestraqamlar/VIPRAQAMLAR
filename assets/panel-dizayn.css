@@ -3458,7 +3458,12 @@ html[data-theme="dark"] #paneCredit .qz-tiles .qz-tile.qt-muammoli{ --qt:#FF6B6B
    — telefonni og'irlashtirmaydi; "harakatni kamaytirish" yoqilsa o'chadi.
    ================================================================== */
 .pane.active{ animation:pnKel .38s cubic-bezier(.2,.8,.2,1) both; }
-@keyframes pnKel{ from{ opacity:0; transform:translateY(10px); } }
+/* V277: "to" ANIQ yozildi. Ilgari faqat "from" bor edi — animatsiya
+   tugagach element o'zining asl opacity'siga qaytardi; Zakaz kartalarida
+   (panel.css: opacity:0 + boshqa animatsiya) bu 0 edi va BUTUN RO'YXAT
+   ko'rinmay qolardi. */
+@keyframes pnKel{ from{ opacity:0; transform:translateY(10px); } to{ opacity:1; transform:none; } }
+#customOrdersList > .zk-order-card{ opacity:1; }
 .dash-stat-card, .kpi, .dash-card, .settings-form, .qz-stat, .zk-order-card, .order-card, .qz-item, .jr-yozuv, .wt-card, .mgmt-row{
   transition:transform .2s cubic-bezier(.2,.9,.3,1.2), box-shadow .25s, border-color .25s;
 }
@@ -3885,3 +3890,24 @@ td .ks-usd-n, b .ks-usd-n{ display:inline; margin-left:4px; }
   .ks-m-info{ padding:10px 12px 0; gap:4px 12px; font-size:12.5px; }
 }
 .ks-pdf-g{ grid-template-columns:repeat(4, minmax(0,1fr)) !important; } @media (max-width:1100px){ .ks-pdf-g{ grid-template-columns:repeat(2, minmax(0,1fr)) !important; } } @media (max-width:700px){ .ks-pdf-g{ grid-template-columns:1fr !important; } }
+
+/* V277 — Zakaz so'rovlari: aniq, tiniq, holatiga qarab rangli */
+#customOrdersList > .zk-order-card{ border:1px solid var(--line); border-left:4px solid var(--muted-2); background:var(--panel); box-shadow:var(--sh-1); }
+#customOrdersList > .zk-order-card.zk-st-opt-yangi{ border-left-color:#4F7DFF; }
+#customOrdersList > .zk-order-card.zk-st-opt-boglanildi{ border-left-color:#7FA0FF; }
+#customOrdersList > .zk-order-card.zk-st-opt-yolda{ border-left-color:#9B7BFF; }
+#customOrdersList > .zk-order-card.zk-st-opt-yakunlandi{ border-left-color:#2FD48F; }
+#customOrdersList > .zk-order-card.zk-st-opt-bekor{ border-left-color:#FF5F6D; opacity:.78; }
+#customOrdersList > .zk-order-card.zk-open{ border-color:color-mix(in srgb, var(--blue) 55%, var(--line)); }
+#customOrdersList .zk-order-summary{ gap:12px; padding:14px 16px; }
+#customOrdersList .zk-order-summary-name{ font-size:15px; font-weight:700; color:var(--text); }
+#customOrdersList .zk-order-summary-meta{ flex:1; min-width:0; font-size:12.5px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#customOrdersList .zk-order-badge{ font-size:12px; font-weight:700; padding:4px 10px; }
+#customOrdersList .zk-order-body{ color:var(--text-2); }
+#customOrdersList .zk-order-info span:nth-child(odd){ color:var(--muted); }
+#customOrdersList .zk-order-info span:nth-child(even){ color:var(--text); font-weight:600; }
+@media (max-width:700px){
+  #customOrdersList .zk-order-summary{ flex-wrap:wrap; row-gap:6px; padding:12px; }
+  #customOrdersList .zk-order-summary-meta{ order:9; flex-basis:100%; white-space:normal; }
+}
+#customOrdersList .zk-order-summary-name{ flex:0 1 auto; max-width:40%; }
