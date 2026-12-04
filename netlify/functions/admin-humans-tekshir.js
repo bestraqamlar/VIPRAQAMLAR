@@ -166,7 +166,7 @@ exports.handler = async function (event) {
     if (!idToken) return javob(401, { ok: false, error: 'Token yo\'q' });
     const decoded = await admin.auth().verifyIdToken(idToken);
     if (decoded.superAdmin !== true) return javob(403, { ok: false, error: 'Faqat bosh admin' });
-    if (decoded.tfaOn === true && Number(decoded.tfa) !== Number(decoded.auth_time)) return javob(401, { ok: false, error: 'Avval Authenticator kodini kiriting' });   /* V260 2FA */
+    if (!require('./lib/adminAuth').tfaYangimi(decoded)) return javob(401, { ok: false, error: 'Kirish tasdiqlanmagan — kirishni tasdiqlang' });   /* V260 2FA */
   } catch (e) {
     return javob(401, { ok: false, error: 'Token tekshirilmadi' });
   }

@@ -128,7 +128,7 @@ exports.handler = async function (event) {
       const r = await kodTekshir(ref, d, b.kod, 'kutish');
       if (!r.ok) return javob(r.kod, { ok: false, error: r.xato });
       await ref.set({ sir: d.kutish, kutish: admin.firestore.FieldValue.delete(), yoqilganAt: Date.now(), email: decoded.email || '' }, { merge: true });
-      await claimQosh(decoded.uid, { tfaOn: true, tfa: decoded.auth_time, tfaAt: Math.floor(Date.now() / 1000) });
+      await claimQosh(decoded.uid, Object.assign({ tfaOn: true }, require('./lib/adminAuth').tasdiqClaim((await admin.auth().getUser(decoded.uid)).customClaims, decoded.auth_time)));
       await J.yoz(decoded, { bolim: 'admins', amal: 'ruxsat', obyekt: decoded.email || decoded.uid, matn: '2FA (ikki bosqichli kirish) yoqildi' });
       return javob(200, { ok: true, yangilash: true });
     }
@@ -138,7 +138,7 @@ exports.handler = async function (event) {
       if (shuKirishOk) return javob(200, { ok: true });
       const r = await kodTekshir(ref, d, b.kod, 'sir');
       if (!r.ok) return javob(r.kod, { ok: false, error: r.xato });
-      await claimQosh(decoded.uid, { tfa: decoded.auth_time, tfaAt: Math.floor(Date.now() / 1000) });
+      await claimQosh(decoded.uid, require('./lib/adminAuth').tasdiqClaim((await admin.auth().getUser(decoded.uid)).customClaims, decoded.auth_time));
       return javob(200, { ok: true, yangilash: true });
     }
 
@@ -148,7 +148,7 @@ exports.handler = async function (event) {
       if (!r.ok) return javob(r.kod, { ok: false, error: r.xato });
       await ref.delete();
       /* V262: Telegram tasdig'i majburiy bo'lsa — tfaOn qoladi (faqat Authenticator o'chadi) */
-      if (!(await majburiymi(db))) await claimQosh(decoded.uid, null, ['tfaOn', 'tfa']);
+      if (!(await majburiymi(db))) await claimQosh(decoded.uid, null, ['tfaOn', 'tfa', 'tfaL']);
       await J.yoz(decoded, { bolim: 'admins', amal: 'ruxsat', obyekt: decoded.email || decoded.uid, matn: '2FA o‘chirildi' });
       return javob(200, { ok: true, yangilash: true });
     }
@@ -162,7 +162,7 @@ exports.handler = async function (event) {
       const uid = String(b.uid || '').slice(0, 128);
       if (!uid || uid === decoded.uid) return javob(400, { ok: false, error: "O'zingizniki uchun \"O'chirish\" dan foydalaning" });
       await db.collection(KOL).doc(uid).delete();
-      await claimQosh(uid, null, (await majburiymi(db)) ? ['tfa'] : ['tfaOn', 'tfa']);
+      await claimQosh(uid, null, (await majburiymi(db)) ? ['tfa', 'tfaL'] : ['tfaOn', 'tfa', 'tfaL']);
       await admin.auth().revokeRefreshTokens(uid);
       await J.yoz(decoded, { bolim: 'admins', amal: 'ruxsat', obyekt: uid, matn: 'Adminning 2FA si bosh admin tomonidan tiklandi (o‘chirildi)' });
       return javob(200, { ok: true });

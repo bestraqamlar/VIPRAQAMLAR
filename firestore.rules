@@ -28,9 +28,11 @@ service cloud.firestore {
     // 2FA yoqilmagan adminlarga hech narsa o'zgarmaydi.
     function tfaOk(){
       return request.auth.token.get('tfaOn', false) != true
-        || (request.auth.token.get('tfa', 0) == request.auth.token.auth_time
-            /* V262: tasdiqlangan seans ham 24 soatdan keyin yaroqsiz */
-            && request.time.toMillis() < request.auth.token.get('tfaAt', request.auth.token.auth_time) * 1000 + 86400000);
+        || ((request.auth.token.get('tfa', 0) == request.auth.token.auth_time
+             /* V276: bir nechta qurilma — tasdiqlangan seanslar ro'yxati */
+             || request.auth.token.get('tfaL', []).hasAny([request.auth.token.auth_time]))
+            /* V276: tasdiqlangan kirish 7 kun amal qiladi */
+            && request.time.toMillis() < request.auth.token.get('tfaAt', request.auth.token.auth_time) * 1000 + 604800000);
     }
 
     // BOSH ADMIN (superAdmin) — bu huquq FAQAT qo'lda, maxfiy kalit

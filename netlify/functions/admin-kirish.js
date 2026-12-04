@@ -28,7 +28,7 @@ async function claimQosh(uid, qosh, olib) {
   (olib || []).forEach(k => { delete c[k]; });
   await admin.auth().setCustomUserClaims(uid, c);
 }
-async function ochish(decoded) { await claimQosh(decoded.uid, { tfa: decoded.auth_time, tfaAt: Math.floor(Date.now() / 1000) }); }
+async function ochish(decoded) { const u = await admin.auth().getUser(decoded.uid); await claimQosh(decoded.uid, require('./lib/adminAuth').tasdiqClaim(u.customClaims, decoded.auth_time)); }
 
 async function hammaAdminlar() {
   const r = []; let sahifa;
@@ -132,9 +132,9 @@ exports.handler = async function (event) {
       for (const u of adminlar) {
         if (b.yoq) {
           /* o'zini qulflab qo'ymasin: shu seansi darhol tasdiqlangan */
-          await claimQosh(u.uid, u.uid === decoded.uid ? { tfaOn: true, tfa: decoded.auth_time, tfaAt: Math.floor(Date.now() / 1000) } : { tfaOn: true });
+          await claimQosh(u.uid, u.uid === decoded.uid ? Object.assign({ tfaOn: true }, require('./lib/adminAuth').tasdiqClaim(u.customClaims, decoded.auth_time)) : { tfaOn: true });
         } else if (!authOn.has(u.uid)) {
-          await claimQosh(u.uid, null, ['tfaOn', 'tfa']);
+          await claimQosh(u.uid, null, ['tfaOn', 'tfa', 'tfaL']);
         }
       }
       await SIYOSAT().set({ majburiy: b.yoq, at: Date.now(), kim: decoded.email || decoded.uid }, { merge: true });

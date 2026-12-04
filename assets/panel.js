@@ -5294,7 +5294,12 @@ async function loadCreditContracts(){
     /* V266: sabab kirish tasdig'i (24 soat o'tgan) bo'lsa — tasdiq oynasi
        chiqadi, tasdiqlangach ro'yxat o'zi qayta yuklanadi */
     if(/tasdiq|Authenticator/i.test(String(err && err.message))){
-      if(await tfaQayta()) return loadCreditContracts();
+      /* V276: creCall o'zi tasdiq + yangi token bilan qayta uringan.
+         Faqat tasdiq oynasi endi yopilgan bo'lsa — bir marta qayta yuklaymiz. */
+      if(!loadCreditContracts.__qayta && await tfaQayta()){
+        loadCreditContracts.__qayta = true;
+        try{ return await loadCreditContracts(); } finally { loadCreditContracts.__qayta = false; }
+      }
     }
     const kesh = krdKeshdanOl();
     if(!kesh){
@@ -17201,7 +17206,10 @@ async function tfaQayta(){
       const w = await r.json().catch(() => ({}));
       if(!w || !w.ok) return false;
       window.__WHOAMI = w;
-      if(!(w.tfaOn && !w.tfaOk)) return false;
+      /* V276: yangi token bilan hammasi joyida bo'lsa (masalan, boshqa
+         qurilmada tasdiqlangan yoki eski token keshlangan edi) — chaqiruv
+         YANGI token bilan qayta urinilsin (ilgari xato bo'lib qolardi) */
+      if(!w.tfaOn || w.tfaOk) return true;
       await tfaDarvoza();
       return true;
     }catch(e){ return false; }
@@ -17214,8 +17222,9 @@ setInterval(async () => {
   try{
     const u = firebase.auth().currentUser; if(!u || typeof u.getIdTokenResult !== 'function') return;
     const c = (await u.getIdTokenResult()).claims || {};
-    const eski = Date.now() / 1000 - Number(c.tfaAt || c.auth_time || 0) > 86400 - 60;
-    if(c.tfaOn && (Number(c.tfa) !== Number(c.auth_time) || eski)){
+    const eski = Date.now() / 1000 - Number(c.tfaAt || c.auth_time || 0) > 7 * 86400 - 60;   /* V276: 7 kun */
+    const shuSeans = Number(c.tfa) === Number(c.auth_time) || (Array.isArray(c.tfaL) && c.tfaL.map(Number).includes(Number(c.auth_time)));
+    if(c.tfaOn && (!shuSeans || eski)){
       if(await tfaQayta()){ try{ if(typeof loadCreditContracts === 'function' && document.getElementById('paneCredit') && document.getElementById('paneCredit').classList.contains('active')) loadCreditContracts(); }catch(e){} try{ if(typeof refreshOrders === 'function') refreshOrders(); }catch(e){} }
     }
   }catch(e){}

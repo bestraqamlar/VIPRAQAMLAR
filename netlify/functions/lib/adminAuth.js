@@ -31,6 +31,8 @@
 // admin-grant-role.js fayldagi yo'riqnomaga qarang.
 
 const admin = require('firebase-admin');
+/* V276: tasdiqlangan kirish 7 kun amal qiladi (ilgari 24 soat — har kuni qayta tasdiq bezor qilardi) */
+const TFA_MUDDAT = 7 * 86400;
 
 /* TUZATISH (V105): Admin SDK SHU YERDA ishga tushiriladi.
    ------------------------------------------------------------------
@@ -133,14 +135,20 @@ async function requireAdmin(event, opts) {
      (Firestore qoidalari ham xuddi shu shartni tekshiradi.) */
   /* V262: tasdiqlangan seans ham 24 soatdan keyin yaroqsiz — o'g'irlangan
      uzoq muddatli seans bilan kirib bo'lmaydi (qayta kirish + qayta tasdiq). */
-  if (decoded.tfaOn === true && Date.now() / 1000 - Number(decoded.tfaAt || decoded.auth_time) > 86400 && !(opts && opts.tfaShartEmas)) {
+  /* V276: BIR NECHTA QURILMA. Ilgari tasdiqlangan seans bitta edi (`tfa`):
+     telefondan kirib tasdiqlansa, kompyuterdagi seans "tasdiqlanmagan"
+     bo'lib qolardi va panel "Authenticator kodini kiriting" deb to'xtardi.
+     Endi tasdiqlangan seanslar RO'YXATI (`tfaL`, oxirgi 6 ta) saqlanadi —
+     har bir qurilma o'z kirishini bir marta tasdiqlaydi va ishlayveradi.
+     Yangi kirish (parol bilan) baribir Telegram tasdig'isiz ishlamaydi. */
+  if (decoded.tfaOn === true && Date.now() / 1000 - Number(decoded.tfaAt || decoded.auth_time) > TFA_MUDDAT && !(opts && opts.tfaShartEmas)) {
     const err = new Error('Kirish tasdig‘i muddati tugadi (24 soat) — qayta tasdiqlang.');
     err.statusCode = 401;
     err.tfaKerak = true;
     throw err;
   }
-  if (decoded.tfaOn === true && Number(decoded.tfa) !== Number(decoded.auth_time) && !(opts && opts.tfaShartEmas)) {
-    const err = new Error('Ikki bosqichli kirish: Authenticator kodini kiriting');
+  if (decoded.tfaOn === true && !seansTasdiqlangan(decoded) && !(opts && opts.tfaShartEmas)) {
+    const err = new Error('Kirish tasdiqlanmagan — kirishni tasdiqlang (Telegram)');
     err.statusCode = 401;
     err.tfaKerak = true;
     throw err;
@@ -206,8 +214,20 @@ async function requireSuperAdmin(event) {
    saqlangan nusxaga o'tib, tugmalar ishlamay qolardi.) */
 function tfaYangimi(decoded) {
   if (!decoded || decoded.tfaOn !== true) return true;
-  if (Number(decoded.tfa) !== Number(decoded.auth_time)) return false;
-  return Date.now() / 1000 - Number(decoded.tfaAt || decoded.auth_time) <= 86400;
+  if (!seansTasdiqlangan(decoded)) return false;
+  return Date.now() / 1000 - Number(decoded.tfaAt || decoded.auth_time) <= TFA_MUDDAT;
+}
+/* V276: shu seans (auth_time) tasdiqlanganlar ro'yxatidami */
+function seansTasdiqlangan(decoded) {
+  const at = Number(decoded.auth_time);
+  return Number(decoded.tfa) === at || (Array.isArray(decoded.tfaL) && decoded.tfaL.map(Number).includes(at));
+}
+/* V276: yangi tasdiq uchun claim'lar (eski seanslar saqlanadi, oxirgi 6 ta) */
+function tasdiqClaim(eskiClaims, authTime) {
+  const at = Number(authTime), eski = Array.isArray(eskiClaims && eskiClaims.tfaL) ? eskiClaims.tfaL.map(Number) : [];
+  if (eskiClaims && eskiClaims.tfa) eski.push(Number(eskiClaims.tfa));
+  const L = Array.from(new Set(eski.filter(x => x > 0 && x !== at))).sort((a, b) => a - b).slice(-5).concat([at]);
+  return { tfa: at, tfaL: L, tfaAt: Math.floor(Date.now() / 1000) };
 }
 
-module.exports = { tfaYangimi, requireAdmin, requireSuperAdmin };
+module.exports = { tfaYangimi, seansTasdiqlangan, tasdiqClaim, TFA_MUDDAT, requireAdmin, requireSuperAdmin };
