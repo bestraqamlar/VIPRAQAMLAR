@@ -120,9 +120,12 @@ function muhr(doc, cx, cy, r, rang, past, markaz, sanaM) {
   doc.lineWidth(0.7).circle(cx, cy, r - 5).stroke();
   doc.lineWidth(0.6).circle(cx, cy, r - 17).stroke();
   doc.fillColor(rang);
-  halqaMatn(doc, B.SELLER_NAME + ' * ' + B.SELLER_CITY.toUpperCase().replace(' SHAHRI', ''), cx, cy, r - 11.5, -Math.PI / 2, 1, 6.4, 0.9);
+  halqaMatn(doc, r >= 44 ? B.SELLER_NAME + ' * ' + B.SELLER_CITY.toUpperCase().replace(' SHAHRI', '') : B.SELLER_NAME, cx, cy, r - 11.5, -Math.PI / 2, 1, r >= 44 ? 6.4 : 6, 0.9);
   halqaMatn(doc, past, cx, cy, r - 11, Math.PI / 2, -1, 5, 0.6);
-  doc.font('Helvetica-Bold').fontSize(10).text(markaz, cx - 40, cy - 9, { width: 80, align: 'center', lineBreak: false });
+  /* markaziy yozuv ichki halqaga sig'sin */
+  const ichki = 2 * (r - 17) - 6;
+  let fo = 10; doc.font('Helvetica-Bold'); while (fo > 5 && doc.fontSize(fo).widthOfString(markaz) > ichki) fo -= 0.5;
+  doc.fontSize(fo).text(markaz, cx - 40, cy - fo + 1, { width: 80, align: 'center', lineBreak: false });
   doc.font('Helvetica-Bold').fontSize(6.2).text(sanaM, cx - 40, cy + 3, { width: 80, align: 'center', lineBreak: false });
   try { doc.opacity(1); } catch (e) {}
   doc.restore();
@@ -246,6 +249,7 @@ function ogohMalumot(d, at) {
 }
 function ogohXat(d, opts) {
   const at = (opts && opts.at) || Date.now();
+  opts = opts || {};
   const { pays, kech, kechSum, raqam, kod } = ogohMalumot(d, at);
   const jami = pays.reduce((a, x) => a + summa(x, d), 0);
   const tolangan = pays.filter(x => x.status === 'paid').reduce((a, x) => a + summa(x, d), 0);
@@ -312,15 +316,33 @@ function ogohXat(d, opts) {
     band(5, "Qarz to'langanidan so'ng ushbu talabnoma bo'yicha da'volar to'xtatiladi va shartnoma odatiy tartibda davom etadi.");
     if (y > H - 54 - 168) { doc.addPage(); gilosh(doc, 22, 22, W - 44, H - 44, C.navy); y = M + 16; }
     y += 4;
-    /* imzolar */
-    const yi = y;
+    /* V285: IMZO va MUHR.
+       * Rahbarning HAQIQIY imzosi (bosh admin panelda yuklagan rasm) bo'lsa — chiziq ustiga qo'yiladi.
+       * Bo'lmasa — "Elektron tasdiqlangan" belgisi: kim, qachon, nazorat kodi (soxta qo'l imzosi CHIZILMAYDI).
+       * Kompaniyaning elektron muhri — imzo ustiga qisman tushib turadi (haqiqiy hujjatdagidek). */
+    const yi = y, sz = (opts && opts.sozlama) || {};
+    const lavozim = sz.lavozim || 'Rahbar', rahbar = sz.rahbar || '';
     doc.font('Helvetica-Bold').fontSize(10).fillColor(C.ink).text(B.SELLER_NAME, M, yi);
-    doc.font('Helvetica').fontSize(8.6).fillColor(C.muted).text("Rahbar / vakolatli shaxs", M, yi + 14);
-    doc.moveTo(M, yi + 52).lineTo(M + 170, yi + 52).lineWidth(0.7).strokeColor(C.ink).stroke();
-    doc.font('Helvetica').fontSize(7.6).fillColor(C.muted).text('(imzo)                      (F.I.Sh.)', M, yi + 56);
-    /* M.O'. (muhr o'rni) */
-    doc.save(); doc.dash(2, { space: 2 }).lineWidth(0.7).strokeColor(C.muted).circle(M + 220, yi + 40, 30).stroke().undash(); doc.restore();
-    doc.font('Helvetica-Bold').fontSize(9).fillColor(C.muted).text("M.O'.", M + 200, yi + 35, { width: 40, align: 'center' });
+    doc.font('Helvetica').fontSize(8.6).fillColor(C.muted).text(lavozim + (rahbar ? '' : ' / vakolatli shaxs'), M, yi + 14);
+    let imzoBor = false;
+    if (sz.imzo) {
+      try {
+        const buf = Buffer.from(String(sz.imzo).replace(/^data:image\/\w+;base64,/, ''), 'base64');
+        doc.image(buf, M + 4, yi + 22, { fit: [150, 34], align: 'center', valign: 'bottom' });
+        imzoBor = true;
+      } catch (e) {}
+    }
+    if (!imzoBor) {
+      doc.save(); doc.roundedRect(M, yi + 24, 170, 26, 4).lineWidth(0.6).strokeColor(C.muhr).dash(1.5, { space: 1.5 }).stroke().undash(); doc.restore();
+      doc.font('Helvetica-Bold').fontSize(7.4).fillColor(C.muhr).text('ELEKTRON TASDIQLANGAN', M + 8, yi + 28, { width: 154, characterSpacing: 0.6 });
+      doc.font('Helvetica').fontSize(6.6).fillColor(C.muhr).text(String((opts && opts.kim) || B.SELLER_NAME).split('@')[0] + '  ·  ' + sana(at) + ' ' + soat(at) + '  ·  ' + kod, M + 8, yi + 39, { width: 154, lineBreak: false });
+    }
+    doc.moveTo(M, yi + 54).lineTo(M + 170, yi + 54).lineWidth(0.7).strokeColor(C.ink).stroke();
+    doc.font('Helvetica').fontSize(7.6).fillColor(C.muted).text('(imzo)', M, yi + 58);
+    if (rahbar) doc.font('Helvetica-Bold').fontSize(8.4).fillColor(C.ink).text(rahbar, M + 40, yi + 57.5, { width: 130, align: 'right' });
+    else doc.font('Helvetica').fontSize(7.6).fillColor(C.muted).text('(F.I.Sh.)', M + 40, yi + 58, { width: 130, align: 'right' });
+    /* kompaniyaning elektron muhri */
+    muhr(doc, M + 224, yi + 34, 36, C.muhr, 'TOSHKENT', 'TASDIQ', sana(at));
     /* QR */
     const qrO = 74;
     B.qrChiz(doc, tekshirHavola(raqam, kod), W - M - qrO, yi - 4, qrO);

@@ -4139,3 +4139,19 @@ td .ks-usd-n, b .ks-usd-n{ display:inline; margin-left:4px; }
   .un-ctl input{ flex-basis:100%; }
   .un-k-h{ flex-wrap:wrap; } .un-k-h .un-bt{ order:3; }
 }
+
+/* V285 — hujjat sozlamalari (rahbar imzosi) */
+.hs-qator{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-top:-4px; } .hs-qator span{ font-size:12px; color:var(--muted); }
+.hs-quti{ width:min(560px, 100%); max-height:92vh; overflow:auto; }
+.hs-inp{ height:42px; border-radius:12px; border:1px solid var(--line); background:var(--panel-2); color:var(--text); padding:0 12px; font:600 14px inherit; }
+.hs-chiz{ display:grid; gap:6px; } .hs-chiz[hidden], .hs-yukla[hidden]{ display:none; }
+#hsPad{ width:100%; aspect-ratio:3/1; border-radius:14px; background:#fff; border:2px dashed #98A2B3; touch-action:none; cursor:crosshair; }
+.hs-chiz-a{ display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:12px; color:var(--muted); } .hs-chiz-a .ark-btn{ height:32px; }
+.hs-fayl{ display:grid; place-items:center; gap:6px; padding:22px; border:2px dashed var(--line); border-radius:14px; text-align:center; font-size:12.5px; color:var(--muted); cursor:pointer; }
+.hs-fayl input{ font-size:12px; color:var(--text); }
+.hs-old{ display:flex; gap:12px; align-items:flex-end; flex-wrap:wrap; } .hs-old > span{ flex-basis:100%; font-size:12px; font-weight:700; color:var(--muted); }
+.hs-qogoz{ flex:1; min-width:220px; background:#fff; border-radius:10px; padding:12px 16px 8px; color:#10161F; display:grid; grid-template-columns:auto 1fr; align-items:end; }
+.hs-imzo{ grid-column:1 / -1; height:52px; display:flex; align-items:flex-end; } .hs-imzo img{ max-height:52px; max-width:220px; } .hs-imzo i{ font-size:11px; color:#667085; }
+.hs-chiziq{ grid-column:1 / -1; height:1px; background:#10161F; margin:2px 0 3px; }
+.hs-qogoz small{ font-size:10px; color:#667085; } .hs-qogoz b{ text-align:right; font-size:12px; }
+.hs-izoh{ margin:0; font-size:11.5px; color:var(--muted); line-height:1.5; }

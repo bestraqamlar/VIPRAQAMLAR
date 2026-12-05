@@ -814,6 +814,28 @@ async function muammoliAmal(body, decoded) {
   return { ok: true };
 }
 
+/* V285: HUJJAT SOZLAMALARI — rahbar F.I.Sh., lavozimi va HAQIQIY imzosi
+   (rasm). Server-only: sys_config/hujjat_sozlama. Faqat bosh admin o'zgartiradi. */
+async function hujjatSozlama() {
+  try { const s = await db.collection('sys_config').doc('hujjat_sozlama').get(); return (s.exists && s.data()) || {}; } catch (e) { return {}; }
+}
+async function hujjatSozlamaSaqla(body, decoded) {
+  if (decoded.superAdmin !== true) { const e = new Error('Faqat bosh admin o‘zgartira oladi'); e.statusCode = 403; throw e; }
+  const rahbar = String(body.rahbar || '').trim().slice(0, 80), lavozim = String(body.lavozim || '').trim().slice(0, 60) || 'Rahbar';
+  const patch = { rahbar, lavozim, at: Date.now(), kim: jKim(decoded) };
+  if (body.imzo === null) patch.imzo = admin.firestore.FieldValue.delete();
+  else if (body.imzo) {
+    const m = /^data:image\/png;base64,([A-Za-z0-9+/=]+)$/.exec(String(body.imzo));
+    if (!m) { const e = new Error('Imzo PNG rasm bo‘lishi kerak'); e.statusCode = 400; throw e; }
+    const buf = Buffer.from(m[1], 'base64');
+    if (buf.length > 200 * 1024 || buf.slice(1, 4).toString() !== 'PNG') { const e = new Error('Imzo rasmi noto‘g‘ri yoki juda katta (200 KB gacha)'); e.statusCode = 400; throw e; }
+    patch.imzo = String(body.imzo);
+  }
+  await db.collection('sys_config').doc('hujjat_sozlama').set(patch, { merge: true });
+  await J.yoz(decoded, { bolim: 'credit', amal: 'sozlama', obyekt: 'Hujjat sozlamalari', matn: 'Rahbar: ' + (rahbar || '—') + ' · ' + lavozim + (body.imzo === null ? ' · imzo o‘chirildi' : body.imzo ? ' · imzo yangilandi' : '') });
+  return { ok: true };
+}
+
 /* V283: UNDIRUV — qo'ng'iroq / uchrashuv natijasi (shartnoma ichida, oxirgi 60 ta) */
 const UND_TUR = { qongiroq: 'Qo‘ng‘iroq', uchrashuv: 'Uchrashuv', xabar: 'Xabar yuborildi', izoh: 'Izoh' };
 const UND_NATIJA = { javob: 'Javob berdi', vada: 'To‘lashga va’da berdi', javobsiz: 'Javob bermadi', rad: 'To‘lashdan bosh tortdi', tolaydi: 'To‘lov qildi / qilmoqda', raqam: 'Raqam o‘chiq / noto‘g‘ri', boshqa: 'Boshqa' };
@@ -890,7 +912,13 @@ exports.handler = async function (event) {
         const [docId, oy] = String(hk.id).split('|');
         const { data, id } = await shartnomaOl({ id: docId }, hk.decoded);
         const HP = require('./lib/hujjatPdf');
-        const r = tur === 'kv' ? await HP.kvitansiya(Object.assign({ contractId: id }, data), Number(oy)) : await HP.ogohXat(Object.assign({ contractId: id }, data), { at: Number(oy) || Date.now() });
+        let r;
+        if (tur === 'kv') r = await HP.kvitansiya(Object.assign({ contractId: id }, data), Number(oy));
+        else {
+          const at = Number(oy) || Date.now();
+          const yoz = (data.undiruv || []).find(x => x.tur === 'xat' && x.at === at) || {};
+          r = await HP.ogohXat(Object.assign({ contractId: id }, data), { at, kim: yoz.kim, sozlama: await hujjatSozlama() });
+        }
         return PH.pdfJavob(r.buf, r.nom, qs.y === '1');
       } catch (e) { return PH.xatoSahifa(e.statusCode === 403 ? 'Ruxsat yo‘q' : (e.statusCode === 404 ? e.message : 'PDF tayyorlanmadi')); }
     }
@@ -928,6 +956,8 @@ exports.handler = async function (event) {
       case 'arxiv':          result = await arxivAmal(body, decoded); break;   /* V282 */
       case 'muammoli':       result = await muammoliAmal(body, decoded); break; /* V282 */
       case 'undiruvYoz':     result = await undiruvYoz(body, decoded); break;   /* V283 */
+      case 'hujjatSozlama': { const s = await hujjatSozlama(); result = { rahbar: s.rahbar || '', lavozim: s.lavozim || 'Rahbar', imzo: decoded.superAdmin === true ? (s.imzo || '') : (s.imzo ? 'bor' : '') }; break; }   /* V285 */
+      case 'hujjatSozlamaSaqla': result = await hujjatSozlamaSaqla(body, decoded); break;   /* V285 */
       case 'kvHavola': {     /* V283: to'lov kvitansiyasi */
         const { data, id } = await shartnomaOl(body, decoded);
         const oy = Number(body.month);

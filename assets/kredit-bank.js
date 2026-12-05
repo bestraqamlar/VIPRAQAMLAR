@@ -161,6 +161,7 @@
     p.innerHTML = '<div class="un-wrap">' +
       '<header class="un-hero"><div><div class="ks-eyebrow"><i></i>Undiruv markazi</div><h2>Qarzni qaytarish</h2><p>Kechikkan mijozlar kechikish kunlariga qarab 5 bosqichda. Har bir aloqa natijasi yoziladi — keyingi admin nima qilinganini ko‘radi.</p></div>' +
         '<div class="un-hero-k"><div><span>Muddati o‘tgan qarz</span><b>' + qisqa(jami) + ' <small>so‘m</small></b></div><div><span>Qarzdorlar</span><b>' + r.length + '</b></div><div class="un-bugun"><span>Bugun aloqa kerak</span><b>' + bugun.length + '</b></div></div></header>' +
+      (window.CURRENT_ADMIN_IS_SUPER ? '<div class="hs-qator"><button type="button" class="ark-btn" id="hsOch">✍ Hujjat sozlamalari: rahbar imzosi</button><span>Talabnomaga qo‘yiladigan imzo va rahbar ismi</span></div>' : '') +
       '<div class="un-bosq">' +
         '<button type="button" class="un-b un-b-bugun' + (U.bosqich === 'bugun' ? ' on' : '') + '" data-un="bugun"><span class="un-b-n">' + bugun.length + '</span><b>Bugun</b><small>aloqa qilish kerak</small></button>' +
         bos.map(b => '<button type="button" class="un-b' + (String(U.bosqich) === String(b.n) ? ' on' : '') + '" data-un="' + b.n + '" style="--bc:' + BRANG[b.n] + '"><span class="un-b-n">' + b.soni + '</span><b>' + b.n + '. ' + b.nom + '</b><small>' + (b.gacha > 1e6 ? b.dan + '+ kun' : b.dan + '–' + b.gacha + ' kun') + ' · ' + qisqa(b.summa) + '</small></button>').join('') +
@@ -189,6 +190,7 @@
     p.querySelectorAll('[data-un]').forEach(b => b.addEventListener('click', () => { U.bosqich = b.dataset.un; undChiz(); }));
     const qi = $('#unQidir'); qi.addEventListener('input', () => { U.qidir = qi.value; const pos = qi.selectionStart; undChiz(); const n = $('#unQidir'); n.focus(); try{ n.setSelectionRange(pos, pos); }catch(e){} });
     $('#unYangila').addEventListener('click', () => undYukla(true));
+    const hs = $('#hsOch'); if(hs) hs.addEventListener('click', sozlamaOyna);
     p.querySelectorAll('[data-un-yoz]').forEach(b => b.addEventListener('click', () => yozOyna(b.dataset.unYoz)));
     p.querySelectorAll('[data-un-xat]').forEach(b => b.addEventListener('click', async () => { const r = await pdfOch('ogohXat', { id: b.dataset.unXat }); if(r){ await undYukla(true); } }));
     p.querySelectorAll('[data-un-mijoz]').forEach(b => b.addEventListener('click', () => {
@@ -225,5 +227,79 @@
     });
   }
 
-  window.UndiruvPanel = { yukla: undYukla, chiz: undChiz, U };
+
+  /* ================= V285: HUJJAT SOZLAMALARI (rahbar imzosi) =================
+     Rahbar imzosini ekranda CHIZADI (barmoq/sichqoncha) yoki qog'ozdagi imzo
+     suratini YUKLAYDI — oq fon avtomatik olib tashlanadi, imzo qirqiladi.
+     Saqlangan imzo Talabnomaga qo'yiladi. Faqat bosh admin. */
+  function imzoTozala(canvas){
+    /* oq/kulrang fonni shaffof qilish, siyohni to'q ko'k qilish, chetlarini qirqish */
+    const c = canvas.getContext('2d'), w = canvas.width, h = canvas.height;
+    const img = c.getImageData(0, 0, w, h), d = img.data;
+    let x0 = w, y0 = h, x1 = -1, y1 = -1;
+    for(let i = 0; i < d.length; i += 4){
+      const yor = (d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114);
+      const a = d[i + 3] === 0 ? 0 : Math.max(0, Math.min(255, (205 - yor) * 2.2));
+      d[i] = 16; d[i + 1] = 38; d[i + 2] = 110; d[i + 3] = a;
+      if(a > 40){ const p = i / 4, x = p % w, y = (p / w) | 0; if(x < x0) x0 = x; if(x > x1) x1 = x; if(y < y0) y0 = y; if(y > y1) y1 = y; }
+    }
+    if(x1 < 0) return null;
+    c.putImageData(img, 0, 0);
+    const pad = 6, cw = Math.min(w, x1 - x0 + pad * 2), ch = Math.min(h, y1 - y0 + pad * 2);
+    const k = Math.min(1, 600 / cw, 200 / ch);
+    const o = document.createElement('canvas'); o.width = Math.round(cw * k); o.height = Math.round(ch * k);
+    o.getContext('2d').drawImage(canvas, Math.max(0, x0 - pad), Math.max(0, y0 - pad), cw, ch, 0, 0, o.width, o.height);
+    return o.toDataURL('image/png');
+  }
+  async function sozlamaOyna(){
+    let s; try{ s = await creCall('hujjatSozlama', {}); }catch(e){ return toast(e.message, 'err'); }
+    let m = $('#hsOyna');
+    if(!m){ m = document.createElement('div'); m.id = 'hsOyna'; m.className = 'ark-oyna'; document.body.appendChild(m);
+      m.addEventListener('click', (e) => { if(e.target === m || e.target.closest('[data-hs-yop]')) m.classList.remove('on'); }); }
+    let imzo = s.imzo || '';
+    m.innerHTML = '<div class="ark-quti hs-quti">' +
+      '<div class="ark-h"><span class="ark-ic">✍</span><div><b>Hujjat sozlamalari</b><small>Talabnomadagi rahbar imzosi va ismi</small></div><button type="button" class="ark-x" data-hs-yop>✕</button></div>' +
+      '<div class="un-f"><label>Rahbar F.I.Sh.</label><input id="hsRahbar" class="hs-inp" maxlength="80" placeholder="Masalan: Rustamov A. B." value="' + esc(s.rahbar || '') + '"></div>' +
+      '<div class="un-f"><label>Lavozimi</label><input id="hsLavozim" class="hs-inp" maxlength="60" value="' + esc(s.lavozim || 'Rahbar') + '"></div>' +
+      '<div class="un-f"><label>Imzo</label><div class="un-seg hs-tab"><label><input type="radio" name="hsT" value="chiz" checked><span>✍ Ekranda chizish</span></label><label><input type="radio" name="hsT" value="yukla"><span>📷 Rasm yuklash</span></label></div></div>' +
+      '<div class="hs-chiz"><canvas id="hsPad" width="900" height="300"></canvas><div class="hs-chiz-a"><span>Shu yerga rahbar o‘zi imzo qo‘ysin</span><button type="button" class="ark-btn" id="hsTozala">Tozalash</button></div></div>' +
+      '<div class="hs-yukla" hidden><label class="hs-fayl"><input type="file" id="hsFayl" accept="image/*"><span>Oq qog‘ozdagi imzo suratini tanlang — fon avtomatik olib tashlanadi</span></label></div>' +
+      '<div class="hs-old"><span>Hujjatda ko‘rinishi:</span><div class="hs-qogoz"><div class="hs-imzo" id="hsKor">' + (imzo ? '<img src="' + imzo + '" alt="imzo">' : '<i>imzo yo‘q — “Elektron tasdiqlangan” belgisi chiqadi</i>') + '</div><div class="hs-chiziq"></div><small>(imzo)</small><b id="hsKorIsm">' + esc(s.rahbar || '') + '</b></div>' +
+        (imzo ? '<button type="button" class="ark-btn ark-muammo" id="hsOchir">Imzoni o‘chirish</button>' : '') + '</div>' +
+      '<p class="hs-izoh">Imzoni faqat rahbarning o‘zi qo‘yishi kerak. Imzo maxfiy joyda saqlanadi va faqat Talabnomaga qo‘yiladi.</p>' +
+      '<div class="ark-amal"><button type="button" class="ark-btn" data-hs-yop>Bekor qilish</button><button type="button" class="ark-btn ark-arxiv on" id="hsSaqla">Saqlash</button></div></div>';
+    requestAnimationFrame(() => m.classList.add('on'));
+    const pad = m.querySelector('#hsPad'), ctx = pad.getContext('2d');
+    let chizildi = false, oz = null, yangiImzo = undefined;
+    const tozalaPad = () => { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, pad.width, pad.height); chizildi = false; };
+    tozalaPad();
+    const nuqta = (e) => { const r = pad.getBoundingClientRect(); return [(e.clientX - r.left) * pad.width / r.width, (e.clientY - r.top) * pad.height / r.height]; };
+    pad.addEventListener('pointerdown', (e) => { e.preventDefault(); pad.setPointerCapture(e.pointerId); oz = nuqta(e); });
+    pad.addEventListener('pointermove', (e) => { if(!oz) return; const n = nuqta(e);
+      ctx.strokeStyle = '#10266E'; ctx.lineWidth = Math.max(3, 7 - Math.hypot(n[0] - oz[0], n[1] - oz[1]) / 12); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.beginPath(); ctx.moveTo(oz[0], oz[1]); ctx.lineTo(n[0], n[1]); ctx.stroke(); oz = n; chizildi = true; });
+    const tugat = () => { if(!oz) return; oz = null; if(chizildi){ const c2 = document.createElement('canvas'); c2.width = pad.width; c2.height = pad.height; c2.getContext('2d').drawImage(pad, 0, 0); yangiImzo = imzoTozala(c2); kor(); } };
+    pad.addEventListener('pointerup', tugat); pad.addEventListener('pointercancel', tugat); pad.addEventListener('pointerleave', tugat);
+    m.querySelector('#hsTozala').addEventListener('click', () => { tozalaPad(); yangiImzo = undefined; kor(); });
+    const kor = () => { const v = yangiImzo !== undefined ? yangiImzo : imzo; m.querySelector('#hsKor').innerHTML = v ? '<img src="' + v + '" alt="imzo">' : '<i>imzo yo‘q — “Elektron tasdiqlangan” belgisi chiqadi</i>'; };
+    m.querySelectorAll('input[name="hsT"]').forEach(r => r.addEventListener('change', () => { const t = m.querySelector('input[name="hsT"]:checked').value; m.querySelector('.hs-chiz').hidden = t !== 'chiz'; m.querySelector('.hs-yukla').hidden = t !== 'yukla'; }));
+    m.querySelector('#hsFayl').addEventListener('change', (e) => {
+      const f = e.target.files && e.target.files[0]; if(!f) return;
+      const img = new Image(); img.onload = () => { const k = Math.min(1, 1400 / img.width); const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(img.src);
+        yangiImzo = imzoTozala(c); if(!yangiImzo) toast('Rasmda imzo topilmadi — oq qog‘ozga to‘q siyohda qo‘yilgan imzoni suratga oling', 'err'); kor(); };
+      img.src = URL.createObjectURL(f);
+    });
+    m.querySelector('#hsRahbar').addEventListener('input', (e) => { m.querySelector('#hsKorIsm').textContent = e.target.value; });
+    const och = m.querySelector('#hsOchir'); if(och) och.addEventListener('click', () => { yangiImzo = null; imzo = ''; kor(); och.remove(); });
+    m.querySelector('#hsSaqla').addEventListener('click', async (e) => {
+      const b = e.currentTarget; b.disabled = true; b.classList.add('band');
+      try{
+        await creCall('hujjatSozlamaSaqla', { rahbar: m.querySelector('#hsRahbar').value, lavozim: m.querySelector('#hsLavozim').value, imzo: yangiImzo === undefined ? undefined : yangiImzo });
+        m.classList.remove('on'); toast('Hujjat sozlamalari saqlandi', 'ok');
+      }catch(err){ b.disabled = false; b.classList.remove('band'); toast(err.message, 'err'); }
+    });
+  }
+
+  window.UndiruvPanel = { yukla: undYukla, chiz: undChiz, U, sozlamaOyna, imzoTozala };
 })();
