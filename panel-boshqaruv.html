@@ -13,8 +13,8 @@
      boshlasin (fayl <body> oxirida turadi, preload bo'lmasa brauzer
      uni faqat o'sha yerga yetganda ko'radi). Firebase serveriga
      ulanish ham oldindan ochiladi — birinchi so'rov tezroq ketadi. -->
-<link rel="preload" as="style" href="assets/panel.css?v=278">
-<link rel="preload" as="script" href="assets/panel.js?v=278">
+<link rel="preload" as="style" href="assets/panel.css?v=284">
+<link rel="preload" as="script" href="assets/panel.js?v=284">
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
 <link rel="dns-prefetch" href="https://www.gstatic.com">
 <!-- KIRISH EKRANINING ZAXIRA USLUBI (shu faylning ICHIDA).
@@ -54,16 +54,16 @@
   .login-pastki{margin-top:18px;padding-top:14px;border-top:1px solid rgba(255,255,255,.1);color:#8A8F99;font-size:11px}
   .login-pastki svg,.login-pastki i{display:none}
 </style>
-<link rel="stylesheet" href="assets/panel.css?v=278">
+<link rel="stylesheet" href="assets/panel.css?v=284">
 <!-- TELEFON KO'RINISHI (V148) — mijoz sayti shablonida.
      `panel.css` dan KEYIN turishi shart: u faqat 899px dan tor
      ekranda ishlaydi va asosiy uslublar ustiga yoziladi.
      Kompyuterda bu fayl bitta ham qoida bermaydi. -->
-<link rel="stylesheet" href="assets/panel-mobil.css?v=278">
+<link rel="stylesheet" href="assets/panel-mobil.css?v=284">
 <!-- YANGI DIZAYN QATLAMI (V151). panel.css VA panel-mobil.css dan
      KEYIN turishi SHART: u ikkisining ko'rinish qoidalarini qayta
      belgilaydi. Tuzilma va funksiya o'zgarmaydi — faqat ko'rinish. -->
-<link rel="stylesheet" href="assets/panel-dizayn.css?v=278">
+<link rel="stylesheet" href="assets/panel-dizayn.css?v=284">
 
 </head>
 <body>
@@ -151,6 +151,7 @@
           <button class="tab" data-tab="tolov"><span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6.5" y="2.5" width="11" height="19" rx="2.6"/><path d="M10 18.6h4"/><path d="M9.2 9.6h5.6M9.2 12.4h5.6"/></svg></span><span class="tab-label">Raqam to'lovi</span><span class="task-tab-badge" id="tlvTabBadge" style="display:none;">0</span></button>
           <button class="tab" data-tab="credit"><span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2.4"/><path d="M3 10h18"/><path d="M7 15h4"/></svg></span><span class="tab-label">Kredit</span></button>
           <button class="tab" data-tab="kreditstat"><span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/><path d="M15 8h4v4"/></svg></span><span class="tab-label">Kredit statistikasi</span></button>
+          <button class="tab" data-tab="undiruv"><span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h4l2 5-2.5 1.5a11 11 0 0 0 5 5L16 12l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 4 5a2 2 0 0 1 2-2z"/></svg></span><span class="tab-label">Undiruv</span><span class="task-tab-badge" id="unTabSon" style="display:none;">0</span></button>
           <button class="tab" data-tab="finance"><span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20"/><path d="M17 5.5c0-1.7-2-3-5-3s-5 1.3-5 3 2 2.3 5 2.9c3 .6 5 1.6 5 3.4 0 1.7-2 3-5 3s-5-1.3-5-3"/></svg></span><span class="tab-label">Kirim-chiqim</span></button>
           <button class="tab" data-tab="personalbase"><span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg></span><span class="tab-label">Shaxsiy baza</span></button>
           </div>
@@ -204,6 +205,9 @@
         <div class="tab-divider" id="mgmtTabDivider" style="display:none;"><span>SUPER ADMIN</span></div>
       <button class="tab tab-super" data-tab="management" id="mgmtTabBtn" style="display:none;"><span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c0-3 2.5-5.2 5.5-5.2s5.5 2.2 5.5 5.2"/><circle cx="17.5" cy="8.5" r="2.4"/><path d="M15.8 13.8c2.3.2 4.2 2.1 4.2 5.2"/></svg></span><span class="tab-label">👑 Boshqaruv</span></button>
       <button class="tab tab-super" data-tab="jurnal" id="jurnalTabBtn" style="display:none;"><span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></svg></span><span class="tab-label">📜 Jurnal</span></button>
+      <!-- V282: UMUMIY ARXIV — eng pastda, barcha bo'limlar tagida -->
+      <div class="tab-divider ark-divider"><span>ARXIV</span></div>
+      <button class="tab tab-arxiv" data-tab="arxiv"><span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="3.5" width="19" height="5" rx="1.5"/><path d="M4.5 8.5v10a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-10M10 12.5h4"/></svg></span><span class="tab-label">Umumiy arxiv</span><span class="task-tab-badge ark-tab-son" id="arxivTabSon" style="display:none;">0</span></button>
       </nav>
   </aside>
 
@@ -1549,6 +1553,10 @@
 
   <!-- V271: Kredit statistikasi (kredit-stat-panel.js chizadi) -->
   <div class="pane" id="paneKreditstat"></div>
+  <!-- V282: Umumiy arxiv (arxiv-panel.js chizadi) -->
+  <div class="pane" id="paneArxiv"></div>
+  <!-- V283: Undiruv markazi (kredit-bank.js chizadi) -->
+  <div class="pane" id="paneUndiruv"></div>
 
   <div class="pane" id="paneCredit">
     <div class="mgmt-hint" id="creditFilterBanner" style="display:none;"></div>
@@ -2776,9 +2784,11 @@
 <script defer src="https://www.gstatic.com/firebasejs/10.13.2/firebase-auth-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/10.13.2/firebase-storage-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/10.13.2/firebase-app-check-compat.js"></script>
-<script defer src="assets/hujjat-oqish.js?v=278"></script>
-<script defer src="assets/panel.js?v=278"></script>
-<script defer src="assets/kredit-stat.js?v=278"></script>
-<script defer src="assets/kredit-stat-panel.js?v=278"></script>
+<script defer src="assets/hujjat-oqish.js?v=284"></script>
+<script defer src="assets/panel.js?v=284"></script>
+<script defer src="assets/kredit-stat.js?v=284"></script>
+<script defer src="assets/kredit-stat-panel.js?v=284"></script>
+<script defer src="assets/arxiv-panel.js?v=284"></script>
+<script defer src="assets/kredit-bank.js?v=284"></script>
 </body>
 </html>

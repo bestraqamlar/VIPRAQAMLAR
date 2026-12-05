@@ -214,8 +214,22 @@ exports.handler = async function (event) {
                                     (tel.length === 9 && (c.phoneNormalized || R.telKalit(c.customerPhone)) === tel));
       if(!mos.length) return { statusCode: 200, headers: H, body: JSON.stringify({ ok: true, topildi: false }) };
       const p = R.profil(mos);
+      /* V283: KREDIT QARORI uchun — hozirgi oylik yuk, eng katta muvaffaqiyatli
+         oylik to'lov va shartnomalar ro'yxati (qisqa) */
+      const KS = require('../../assets/kredit-stat.js'), now = Date.now();
+      const yuk = { UZS: 0, USD: 0 }, engKatta = { UZS: 0, USD: 0 };
+      const royxat = mos.map(c => {
+        const s = KS.shartnoma(c, now), h = KS.holatSanada(c, now), v = s.usd ? 'USD' : 'UZS';
+        if (s.faol) yuk[v] += s.oylik;
+        const pays = (c.payments || []).filter(x => x.status === 'paid');
+        const kechTolagan = pays.some(x => (Number(x.paidAt) || 0) - (Number(x.dueDate) || 0) > 7 * 86400000);
+        if (pays.length >= 2 && !kechTolagan && !(c.arxiv && c.arxiv.sabab !== 'yopildi')) engKatta[v] = Math.max(engKatta[v], s.oylik);
+        return { contractId: c.contractId || c.id, raqam: c.number || '', oylik: s.oylik, valyuta: v, oy: s.oy, tolangan: s.tolangan, jami: s.jami, qarz: s.qarz,
+          holat: c.arxiv ? 'arxiv' : (s.faol ? (h.maxDpd >= 30 || c.muammoliQolda ? 'muammoli' : h.maxDpd >= 1 ? 'kech' : 'faol') : (s.bekor || c.contractStatus === 'cancelled' ? 'bekor' : 'yopilgan')),
+          dpd: h.maxDpd, berilgan: s.berilgan };
+      }).sort((a, b) => b.berilgan - a.berilgan).slice(0, 8);
       return { statusCode: 200, headers: H, body: JSON.stringify({ ok: true, topildi: true, ism: mos[0].customerName || '', profil: qisqaXulosa(p),
-        boshqaAdmin: mos.some(c => c.addedByUid && c.addedByUid !== decoded.uid) }) };
+        boshqaAdmin: mos.some(c => c.addedByUid && c.addedByUid !== decoded.uid), yuk, engKatta, royxat }) };
     }
     if(body.action === 'pdfHavola'){
       /* ruxsatni hozir tekshiramiz (havola keyin ishlatiladi) */

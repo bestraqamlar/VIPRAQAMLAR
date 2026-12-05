@@ -3591,7 +3591,11 @@ const TAB_PERM_MAP = {
   /* "Statistika" — Seanslar bilan bir xil turdagi hisobot bo'limi */
   stats: 'sessions',
   /* V271: Kredit statistikasi — Kredit bo'limi ruxsati bilan */
-  kreditstat: 'credit'
+  kreditstat: 'credit',
+  /* V282: Umumiy arxiv (hozircha kredit arxivi) */
+  arxiv: 'credit',
+  /* V283: Undiruv markazi */
+  undiruv: 'credit'
 };
 
 // Joriy adminning ruxsatlari — boshqa joylarda (masalan login paytida
@@ -4507,7 +4511,7 @@ setTimeout(()=>{
   groups.forEach(group => setTabGroupOpen(group, true, false));
 })();
 
-const TAB_PANE_MAP = { dashboard:'Dashboard', bazaraqam:'Bazaraqam', management:'Management', numbers:'Numbers', aksiya:'Aksiya', avto:'Avto', kuntavsiyasi:'Kuntavsiyasi', xabarlar:'Xabarlar', tolov:'Tolov', ai:'Ai', instagram:'Instagram', telegramai:'Telegramai', videos:'Videos', orders:'Orders', zakaz:'Zakaz', credit:'Credit', kreditstat:'Kreditstat', personalbase:'Personalbase', vazifalar:'Vazifalar', finance:'Finance', sessions:'Sessions', jurnal:'Jurnal', stats:'Stats', sellers:'Sellers', styles:'Styles', operators:'Operators', watch:'Watch', uzex:'Uzex', vakansiya:'Vakansiya', settings:'Settings', stories:'Stories', kanalpost:'Kanalpost' };
+const TAB_PANE_MAP = { dashboard:'Dashboard', bazaraqam:'Bazaraqam', management:'Management', numbers:'Numbers', aksiya:'Aksiya', avto:'Avto', kuntavsiyasi:'Kuntavsiyasi', xabarlar:'Xabarlar', tolov:'Tolov', ai:'Ai', instagram:'Instagram', telegramai:'Telegramai', videos:'Videos', orders:'Orders', zakaz:'Zakaz', credit:'Credit', kreditstat:'Kreditstat', undiruv:'Undiruv', arxiv:'Arxiv', personalbase:'Personalbase', vazifalar:'Vazifalar', finance:'Finance', sessions:'Sessions', jurnal:'Jurnal', stats:'Stats', sellers:'Sellers', styles:'Styles', operators:'Operators', watch:'Watch', uzex:'Uzex', vakansiya:'Vakansiya', settings:'Settings', stories:'Stories', kanalpost:'Kanalpost' };
 /* ==================================================================
    YUQORIDAGI YO'L KO'RSATKICHI
    Avval tepada doim "Boshqaruv paneli" deb turardi — ya'ni qayerda
@@ -4580,6 +4584,8 @@ document.querySelectorAll('.tab').forEach(tab=>{
       if(dateEl && !dateEl.value) dateEl.value = new Date().toISOString().slice(0,10);
     }
     if(tab.dataset.tab === 'kreditstat'){ if(window.KSPanel) window.KSPanel.yukla(); }
+    if(tab.dataset.tab === 'arxiv'){ if(window.ArxivPanel) window.ArxivPanel.yukla(); }
+    if(tab.dataset.tab === 'undiruv'){ if(window.UndiruvPanel) window.UndiruvPanel.yukla(); }
     if(tab.dataset.tab === 'finance'){ loadFinanceSummary(); }
     if(tab.dataset.tab === 'personalbase'){ loadPersonalBaseStats(); loadPersonalNumbersCount(); }
     if(tab.dataset.tab === 'vazifalar'){
@@ -5423,6 +5429,8 @@ function qzAnalyze(d){
     state = 'soon';
     days = Math.max(0, Math.ceil((next.dueDate - now) / QZ_DAY));
   }
+  /* V282: admin qo'lda "Muammoli" deb belgilagan (ko'p to'lamagan mijoz) */
+  if(d.muammoliQolda && state !== 'done') state = 'muammoli';
 
   return {
     paid, total, left, monthly, next, days, state, closed, archived,
@@ -6299,15 +6307,20 @@ function qzRenderFilters(contracts){
   });
 }
 
+/* V282: Umumiy arxivdagi shartnomalar kredit bo'limida UMUMAN ko'rinmaydi
+   (ro'yxatda ham, tepadagi summa va plitkalarda ham) */
+const krKorinadi = (arr) => (Array.isArray(arr) ? arr : []).filter(d => !d.arxiv);
 function renderCreditList(contracts){
   const list = document.getElementById('creditList');
-  const all = Array.isArray(contracts) ? contracts : [];
+  const all = krKorinadi(contracts);
 
   // Tepadagi raqamlar va filtr tugmalari HAR DOIM to'liq ro'yxat bo'yicha
   // hisoblanadi — qidiruv yoki filtr ularni o'zgartirmasligi kerak.
-  try{ KR_PROFIL = KR.hammasi(currentCreditContracts || all); }catch(e){ KR_PROFIL = {}; }   /* V240 */
-  qzRenderStats(currentCreditContracts || all);
-  qzRenderFilters(currentCreditContracts || all);
+  const korin = currentCreditContracts ? krKorinadi(currentCreditContracts) : all;
+  try{ KR_PROFIL = KR.hammasi(korin); }catch(e){ KR_PROFIL = {}; }   /* V240 */
+  qzRenderStats(korin);
+  qzRenderFilters(korin);
+  if(typeof window.arxivSoniniYangila === 'function') window.arxivSoniniYangila();
 
   // Qidiruv: raqam, telefon, ism va shartnoma raqami bo'yicha.
   let rows = all;
@@ -6437,6 +6450,11 @@ function renderCreditList(contracts){
         '<div class="oy-panel" data-oypanel="' + d.id + '" hidden></div>' +
         '<p class="qz-hint">Oyni bosing — to‘lovni belgilash yoki izoh yozish (masalan, “5 kundan keyin to‘layman dedi”).</p>' +
         izohlarBolim(d) +
+        /* V283: to'langan oylar kvitansiyalari (mijozga Telegramda ham ketadi) */
+        ((d.payments || []).some(p => p.status === 'paid')
+          ? '<div class="kv-qator"><span class="kv-l">🧾 Kvitansiyalar:</span>' + (d.payments || []).filter(p => p.status === 'paid').sort((x, y) => x.month - y.month)
+              .map(p => '<button type="button" class="kv-b" data-kv-id="' + d.id + '" data-kv-oy="' + p.month + '">' + p.month + '-oy</button>').join('') + '</div>'
+          : '') +
         /* V239: Telegram bot va Ichki ma'lumot — jadvaldan KEYIN,
            yig'iladigan/yoyiladigan bloklar (sarlavhada qisqa holat) */
         '<div class="yg-guruh">' +
@@ -6454,6 +6472,16 @@ function renderCreditList(contracts){
               ' title="' + st.label + '"' +
               ' data-id="' + d.id + '" data-status="' + st.key + '">' + (st.short || st.label) + '</button>').join('') +
           '</div>' +
+        '</div>' +
+
+        /* V282: Umumiy arxiv va Muammoli — har bir mijoz uchun */
+        '<div class="ark-qator">' +
+          '<div class="qz-section-title">Joylashuv</div>' +
+          '<div class="ark-btns">' +
+            '<button type="button" class="ark-btn ark-arxiv" data-arxivga="' + d.id + '"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="3.5" width="19" height="5" rx="1.5"/><path d="M4.5 8.5v10a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-10M10 12.5h4"/></svg><span>Umumiy arxivga</span></button>' +
+            '<button type="button" class="ark-btn ark-muammo' + (d.muammoliQolda ? ' on' : '') + '" data-muammoli="' + d.id + '" data-q="' + (d.muammoliQolda ? '0' : '1') + '"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9z"/><path d="M12 8v5M12 16.5v.5"/></svg><span>' + (d.muammoliQolda ? 'Muammolidan olib tashlash' : 'Muammoli deb belgilash') + '</span></button>' +
+          '</div>' +
+          '<p class="qz-hint">Arxivga faqat to‘liq yopilgan yoki xato kiritilgan (to‘lov qilinmagan) shartnoma o‘tadi. Qarzi qolgan mijoz — <b>Muammoli</b>ga.</p>' +
         '</div>' +
 
         '<button type="button" class="qz-edit-toggle" data-id="' + d.id + '">' +
@@ -16309,6 +16337,8 @@ function stChiz(){
       const j = await res.json().catch(() => ({}));
       if(oxirgi !== kalit) return;
       if(!res.ok || !j.ok) throw new Error(j.error || ('HTTP ' + res.status));
+      /* V283: to'liq KREDIT QARORI kartochkasi (kredit-bank.js) */
+      if(window.KreditQaror){ window.KreditQaror.Q.j = j; window.KreditQaror.Q.kalit = kalit; quti.hidden = false; window.KreditQaror.chiz(); return; }
       if(!j.topildi){
         quti.className = 'kr-ogoh yangi kichik';
         quti.innerHTML = '<span class="kr-og-nuq">✓</span><b>Yangi mijoz</b><i>oldin shartnoma bo‘lmagan</i>';

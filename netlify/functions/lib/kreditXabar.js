@@ -250,6 +250,21 @@ async function yubor(chatId, matn, kb){
   }
 }
 
+/* V283: hujjat (PDF) yuborish — to'lov kvitansiyasi */
+async function hujjatYubor(chatId, buf, nom, izoh){
+  const token = process.env.CUSTOMER_BOT_TOKEN;
+  if(!token || !chatId) return { ok: false, xato: 'bot yoki chat yo‘q' };
+  try{
+    const f = new FormData();
+    f.append('chat_id', String(chatId));
+    if(izoh){ f.append('caption', izoh); f.append('parse_mode', 'HTML'); }
+    f.append('document', new Blob([buf], { type: 'application/pdf' }), nom);
+    const r = await fetch(`https://api.telegram.org/bot${token}/sendDocument`, { method: 'POST', body: f });
+    const j = await r.json().catch(() => ({}));
+    return j && j.ok ? { ok: true } : { ok: false, xato: (j && j.description) || ('HTTP ' + r.status), blok: r.status === 403 };
+  }catch(e){ return { ok: false, xato: String((e && e.message) || e) }; }
+}
+
 /* ==================================================================
    V251 — BIR SHARTNOMA, BIR NECHTA QURILMA (Telegram chat)
    ------------------------------------------------------------------
@@ -369,6 +384,6 @@ module.exports = {
   kunT, soatT, kunduzmi, sana, pul, esc, chiroyliRaqam,
   holat, kerakliEslatma,
   matnOldin, matnTolandi, matnKechik, matnBekor, matnHolat, shartnomaKarta, jadvalMatni,
-  yubor, jurnalYozuvi, jurnalgaQosh,
+  yubor, hujjatYubor, jurnalYozuvi, jurnalgaQosh,
   imzo, startKod, botHavola, havolaTekshir, pasportToza
 };

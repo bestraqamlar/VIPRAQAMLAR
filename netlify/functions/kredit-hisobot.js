@@ -97,6 +97,16 @@ async function handler(event) {
     try {
       switch (b.action) {
         case 'sozlama': return javob(200, Object.assign({ ok: true }, await sozlama()));
+        case 'adminNomlar': {   /* V283: "Admin sifati" jadvali uchun uid -> ism */
+          if (decoded.superAdmin !== true) return javob(200, { ok: true, nomlar: {} });
+          const uids = Array.from(new Set((Array.isArray(b.uids) ? b.uids : []).map(String).filter(u => /^[A-Za-z0-9_-]{6,128}$/.test(u)))).slice(0, 100);
+          const nomlar = {};
+          if (uids.length) {
+            const r = await admin.auth().getUsers(uids.map(uid => ({ uid })));
+            r.users.forEach(u => { nomlar[u.uid] = u.displayName || (u.email ? u.email.split('@')[0] : u.uid.slice(0, 6)); });
+          }
+          return javob(200, { ok: true, nomlar });
+        }
         case 'sozlamaSaqla': {
           if (decoded.superAdmin !== true) return javob(403, { error: 'Faqat bosh admin o‘zgartira oladi' });
           const kurs = Math.round(Number(b.kurs)), maqsad = Number(b.maqsad);

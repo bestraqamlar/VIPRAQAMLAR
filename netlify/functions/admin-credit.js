@@ -435,6 +435,13 @@ async function updatePayment(body, decoded) {
     tolandi.tg = Object.assign({}, tolandi.tg || {}, { tolandi: Date.now() });
     patch.tgJurnal = K.jurnalgaQosh(data.tgJurnal, K.jurnalYozuvi(K.holat(joriy).hammasi ? 'yakun' : 'tolandi', r, { oy: tolandi.month }));
     xabar = r.ok ? 'yuborildi' : ('yuborilmadi: ' + r.xato);
+    /* V283: mijozga raqamlangan PDF kvitansiya ham ketadi */
+    try {
+      const HP = require('./lib/hujjatPdf');
+      const kv = await HP.kvitansiya(Object.assign({ contractId: data.contractId || id }, joriy), tolandi.month);
+      for (const c of K.faolChatlar(data)) await K.hujjatYubor(c, kv.buf, kv.nom, '🧾 <b>' + kv.raqam + '</b> — ' + tolandi.month + '-oy to‘lovi kvitansiyasi');
+      tolandi.tg.kv = Date.now();
+    } catch (e) { console.error('KVITANSIYA YUBORILMADI', e && e.message); }
   }
   await ref.update(patch);
   const summa = Number(ozgardi.amount) > 0 ? Number(ozgardi.amount) : data.monthlyPayment;
@@ -742,6 +749,93 @@ async function updateStatus(body, decoded) {
   return { ok: true };
 }
 
+
+/* ==================================================================
+   V282 — UMUMIY ARXIV va MUAMMOLI (qo'lda)
+   ------------------------------------------------------------------
+   Arxiv — kredit bo'limidan butunlay chiqariladi (joy egallamasin,
+   chalkashtirmasin). Faqat ikki holatda ruxsat:
+     * to'liq yopilgan (hamma oy to'langan yoki "Yakunlandi");
+     * mijoz HECH NARSA qilmagan — 1-oydan keyin bitta ham to'lov yo'q
+       (xato kiritilgan, raqam qaytarildi va h.k.) — sabab majburiy.
+   Qisman to'lab, qarzi qolgan mijoz ARXIVGA EMAS — "Muammoli"ga.
+   Arxivdan chiqarish — hammasi avvalgi holatiga qaytadi.
+   ================================================================== */
+const ARXIV_SABAB = { yopildi: 'To‘liq yopilgan', xato: 'Xato kiritilgan', qaytarildi: 'Raqam qaytarildi / kelishuv bekor', boshqa: 'Boshqa sabab' };
+async function arxivAmal(body, decoded) {
+  const id = String(body.id || '').slice(0, 40);
+  const ref = db.collection(COLLECTION).doc(id);
+  const doc = await ref.get();
+  if (!doc.exists) { const e = new Error('Shartnoma topilmadi'); e.statusCode = 404; throw e; }
+  const d = doc.data();
+  if (!canAccessContract(decoded, d)) { const e = new Error('Bu shartnomaga ruxsatingiz yo\'q'); e.statusCode = 403; throw e; }
+  const KS = require('../../assets/kredit-stat.js');
+  const sh = KS.shartnoma(d, Date.now());
+  const kim = decoded.email || decoded.uid;
+
+  if (body.amal === 'chiqar') {
+    if (!d.arxiv) return { ok: true };
+    const patch = { arxiv: admin.firestore.FieldValue.delete() };
+    if (d.arxiv.eskiHolat !== undefined) patch.contractStatus = d.arxiv.eskiHolat || 'active';
+    await ref.update(patch);
+    await J.yoz(decoded, { bolim: 'credit', amal: 'holat', obyektId: id, obyekt: jBelgi(d, id), matn: 'Umumiy arxivdan chiqarildi — kredit bo‘limiga qaytdi' });
+    return { ok: true };
+  }
+
+  /* arxivga qo'yish */
+  const toliq = sh.tolangan >= sh.jami - 0.5 || d.contractStatus === 'completed';
+  const hechNarsa = sh.tolangan <= sh.birinchi + 0.5;
+  if (!toliq && !hechNarsa) {
+    const e = new Error('Mijozda qarz bor (' + Math.round(sh.qarz).toLocaleString('ru-RU') + (sh.usd ? ' $' : ' so‘m') + ') va u qisman to‘lagan — arxivga emas, “Muammoli” bo‘limiga o‘tkazing.');
+    e.statusCode = 409; e.muammoli = true; throw e;
+  }
+  let sabab = toliq ? 'yopildi' : String(body.sabab || '');
+  if (!ARXIV_SABAB[sabab] || (!toliq && sabab === 'yopildi')) { const e = new Error('Arxivga o‘tkazish sababini tanlang'); e.statusCode = 400; throw e; }
+  const izoh = String(body.izoh || '').trim().slice(0, 300);
+  const arxiv = { at: Date.now(), kim, sabab, izoh, eskiHolat: d.contractStatus || 'active' };
+  const patch = { arxiv };
+  /* to'lanmagan oylar qolgan bo'lsa — eslatmalar to'xtasin */
+  if (!toliq) patch.contractStatus = 'cancelled';
+  else if (!d.contractStatus || d.contractStatus === 'active') patch.contractStatus = 'completed';
+  await ref.update(patch);
+  await J.yoz(decoded, { bolim: 'credit', amal: 'holat', obyektId: id, obyekt: jBelgi(d, id), matn: 'Umumiy arxivga o‘tkazildi · ' + ARXIV_SABAB[sabab] + (izoh ? ' · ' + izoh : '') });
+  return { ok: true, sabab };
+}
+async function muammoliAmal(body, decoded) {
+  const id = String(body.id || '').slice(0, 40);
+  const ref = db.collection(COLLECTION).doc(id);
+  const doc = await ref.get();
+  if (!doc.exists) { const e = new Error('Shartnoma topilmadi'); e.statusCode = 404; throw e; }
+  const d = doc.data();
+  if (!canAccessContract(decoded, d)) { const e = new Error('Bu shartnomaga ruxsatingiz yo\'q'); e.statusCode = 403; throw e; }
+  const q = body.qiymat === true;
+  await ref.update({ muammoliQolda: q ? { at: Date.now(), kim: decoded.email || decoded.uid } : admin.firestore.FieldValue.delete() });
+  await J.yoz(decoded, { bolim: 'credit', amal: 'holat', obyektId: id, obyekt: jBelgi(d, id), matn: q ? '“Muammoli” deb belgilandi (qo‘lda)' : '“Muammoli” belgisi olib tashlandi' });
+  return { ok: true };
+}
+
+/* V283: UNDIRUV — qo'ng'iroq / uchrashuv natijasi (shartnoma ichida, oxirgi 60 ta) */
+const UND_TUR = { qongiroq: 'Qo‘ng‘iroq', uchrashuv: 'Uchrashuv', xabar: 'Xabar yuborildi', izoh: 'Izoh' };
+const UND_NATIJA = { javob: 'Javob berdi', vada: 'To‘lashga va’da berdi', javobsiz: 'Javob bermadi', rad: 'To‘lashdan bosh tortdi', tolaydi: 'To‘lov qildi / qilmoqda', raqam: 'Raqam o‘chiq / noto‘g‘ri', boshqa: 'Boshqa' };
+async function undiruvYoz(body, decoded) {
+  const { ref, data, id } = await shartnomaOl(body, decoded);
+  const tur = UND_TUR[body.tur] ? body.tur : 'qongiroq';
+  const natija = UND_NATIJA[body.natija] ? body.natija : 'boshqa';
+  const izoh = String(body.izoh || '').trim().slice(0, 400);
+  let vadaSana = null;
+  if (natija === 'vada') {
+    const t = Date.parse(String(body.vadaSana || '') + 'T12:00:00+05:00');
+    if (!(t > Date.now() - 86400000 && t < Date.now() + 120 * 86400000)) { const e = new Error('Va’da sanasini to‘g‘ri tanlang (bugundan 120 kungacha)'); e.statusCode = 400; throw e; }
+    vadaSana = t;
+  }
+  const yoz = { at: Date.now(), kim: jKim(decoded), tur, natija, izoh };
+  if (vadaSana) yoz.vadaSana = vadaSana;
+  await ref.update({ undiruv: (Array.isArray(data.undiruv) ? data.undiruv : []).concat([yoz]).slice(-60) });
+  await J.yoz(decoded, { bolim: 'credit', amal: 'undiruv', obyektId: id, obyekt: jBelgi(data, id),
+    matn: UND_TUR[tur] + ' · ' + UND_NATIJA[natija] + (vadaSana ? ' · va’da: ' + new Date(vadaSana + 5 * 3600000).toISOString().slice(0, 10) : '') + (izoh ? ' · ' + izoh : '') });
+  return { ok: true, yozuv: yoz };
+}
+
 // Eski (auto-ID) shartnomalarni contractId-ID'ga ko'chirish — bu butun
 // bazaga ta'sir qiladigan bir martalik texnik amal, shu sabab FAQAT bosh
 // admin uchun ochiq.
@@ -787,6 +881,19 @@ exports.handler = async function (event) {
   if (event.httpMethod === 'GET') {
     const PH = require('./lib/pdfHavola');
     const qs = event.queryStringParameters || {};
+    /* V283: kvitansiya (kv) va ogohlantirish xati (og) */
+    const hk = PH.tekshir(qs.t, 'kv') || PH.tekshir(qs.t, 'og');
+    if (hk) {
+      const tur = PH.tekshir(qs.t, 'kv') ? 'kv' : 'og';
+      if (qs.r !== '1' && qs.y !== '1') return PH.pdfOyna(tur === 'kv' ? 'To‘lov kvitansiyasi' : 'Talabnoma');
+      try {
+        const [docId, oy] = String(hk.id).split('|');
+        const { data, id } = await shartnomaOl({ id: docId }, hk.decoded);
+        const HP = require('./lib/hujjatPdf');
+        const r = tur === 'kv' ? await HP.kvitansiya(Object.assign({ contractId: id }, data), Number(oy)) : await HP.ogohXat(Object.assign({ contractId: id }, data), { at: Number(oy) || Date.now() });
+        return PH.pdfJavob(r.buf, r.nom, qs.y === '1');
+      } catch (e) { return PH.xatoSahifa(e.statusCode === 403 ? 'Ruxsat yo‘q' : (e.statusCode === 404 ? e.message : 'PDF tayyorlanmadi')); }
+    }
     const h = PH.tekshir(qs.t, 'sh');
     if (!h) return PH.xatoSahifa('Havola eskirgan yoki noto‘g‘ri');
     if (qs.r !== '1' && qs.y !== '1') return PH.pdfOyna('Shartnoma');   /* V275: logotipli oyna */
@@ -818,6 +925,28 @@ exports.handler = async function (event) {
       case 'updatePayment':  result = await updatePayment(body, decoded); break;
       case 'updateContract': result = await updateContract(body, decoded); break;
       case 'updateStatus':   result = await updateStatus(body, decoded); break;
+      case 'arxiv':          result = await arxivAmal(body, decoded); break;   /* V282 */
+      case 'muammoli':       result = await muammoliAmal(body, decoded); break; /* V282 */
+      case 'undiruvYoz':     result = await undiruvYoz(body, decoded); break;   /* V283 */
+      case 'kvHavola': {     /* V283: to'lov kvitansiyasi */
+        const { data, id } = await shartnomaOl(body, decoded);
+        const oy = Number(body.month);
+        const p = (data.payments || []).find(x => x.month === oy);
+        if (!p || p.status !== 'paid') { const e = new Error('Bu oy to‘lanmagan — kvitansiya yo‘q'); e.statusCode = 404; throw e; }
+        result = { url: '/.netlify/functions/admin-credit?t=' + require('./lib/pdfHavola').yarat('kv', id + '|' + oy, decoded), nom: require('./lib/hujjatPdf').kvRaqam(Object.assign({ contractId: id }, data), oy) + '.pdf' };
+        break;
+      }
+      case 'ogohXat': {      /* V283: rasmiy ogohlantirish xati (undiruv 4-bosqich) */
+        const { ref, data, id } = await shartnomaOl(body, decoded);
+        /* V284: talabnoma raqami, summasi va nazorat kodi shu paytda qayd qilinadi — keyin tekshirish uchun */
+        const at = Date.now(), om = require('./lib/hujjatPdf').ogohMalumot(Object.assign({ contractId: data.contractId || id }, data), at);
+        if (!om.kech.length) { const e = new Error('Mijozda muddati o‘tgan to‘lov yo‘q — talabnoma kerak emas'); e.statusCode = 400; throw e; }
+        const yoz = { at, kim: jKim(decoded), tur: 'xat', natija: 'xat', izoh: 'Talabnoma ' + om.raqam + ' tayyorlandi', raqam: om.raqam, kod: om.kod, summa: Math.round(om.kechSum) };
+        await ref.update({ undiruv: (Array.isArray(data.undiruv) ? data.undiruv : []).concat([yoz]).slice(-60) });
+        await J.yoz(decoded, { bolim: 'credit', amal: 'undiruv', obyektId: id, obyekt: jBelgi(data, id), matn: 'Talabnoma ' + om.raqam + ' tayyorlandi · ' + jPul(om.kechSum, data.currency) });
+        result = { url: '/.netlify/functions/admin-credit?t=' + require('./lib/pdfHavola').yarat('og', id + '|' + at, decoded), raqam: om.raqam };
+        break;
+      }
       case 'botHavola':      result = await botHavolaOl(body, decoded); break;
       case 'eslatmaYubor':   result = await eslatmaYubor(body, decoded); break;
       case 'tgUzish':        result = await tgUzish(body, decoded); break;
@@ -841,6 +970,6 @@ exports.handler = async function (event) {
     return { statusCode: 200, body: JSON.stringify({ ok: true, ...result }) };
   } catch (err) {
     console.error('ADMIN-CREDIT XATOSI:', err);
-    return { statusCode: err.statusCode || 500, body: JSON.stringify({ ok: false, error: err.message }) };
+    return { statusCode: err.statusCode || 500, body: JSON.stringify({ ok: false, error: err.message, muammoli: !!err.muammoli }) };
   }
 };

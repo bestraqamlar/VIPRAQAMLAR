@@ -29,6 +29,7 @@
   function oyQosh(ts, n) { const d = new Date(Number(ts) + TZ); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + n); d.setUTCHours(0, 0, 0, 0); return d.getTime() - TZ; }
   const oyKunlari = (ts) => { const d = new Date(Number(ts) + TZ); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate(); };
 
+  const xatomi = (d) => !!(d && d.arxiv && d.arxiv.sabab && d.arxiv.sabab !== 'yopildi');
   const usdmi = (d) => String((d && d.currency) || '').toUpperCase() === 'USD';
   const summa = (p, d) => Number(p && p.amount) > 0 ? Number(p.amount) : (Number(d && d.monthlyPayment) || 0);
   const vaqt = (v) => { if (!v) return 0; if (typeof v === 'number') return v; if (v.toMillis) return v.toMillis(); if (v._seconds) return v._seconds * 1000; const n = Date.parse(v); return isNaN(n) ? 0 : n; };
@@ -42,7 +43,10 @@
     const jami = pays.reduce((s, p) => s + summa(p, d), 0) || (Number(d.monthlyPayment) || 0) * (Number(d.totalMonths) || 0);
     const birinchi = pays.length ? summa(pays[0], d) : 0;
     const tolangan = pays.filter(p => p.status === 'paid').reduce((s, p) => s + summa(p, d), 0);
-    const bekor = d.contractStatus === 'cancelled', yopilgan = d.contractStatus === 'closed' || d.contractStatus === 'archived';
+    /* V282: "xato" deb Umumiy arxivga o'tkazilgan shartnoma hisobga KIRMAYDI.
+       Bekor qilingan, lekin qarzi qolgan shartnoma — qarzdor (Muammoli),
+       u hisobda qoladi. */
+    const bekor = xatomi(d), yopilgan = d.contractStatus === 'completed' || d.contractStatus === 'closed' || d.contractStatus === 'archived';
     const kech = pays.filter(p => p.status !== 'paid' && Number(p.dueDate) < now);
     return {
       id: d.id, contractId: d.contractId || d.id, ism: d.customerName || '', raqam: d.number || '', tel: d.customerPhone || '',
@@ -61,7 +65,7 @@
     const r = [];
     (contracts || []).forEach(d => {
       (Array.isArray(d.payments) ? d.payments : []).forEach(p => {
-        if (p.status !== 'paid') return;
+        if (p.status !== 'paid' || xatomi(d)) return;
         const t = vaqt(p.paidAt) || vaqt(p.dueDate);
         if (!t) return;
         r.push({ ts: t, summa: summa(p, d), usd: usdmi(d), valyuta: usdmi(d) ? 'USD' : 'UZS', oy: p.month, contractId: d.contractId || d.id, ism: d.customerName || '', raqam: d.number || '' });
@@ -173,7 +177,7 @@
     let kerakSoni = 0, tolandiSoni = 0;
     const chegara = Math.min(gacha, now);
     (contracts || []).forEach(d => {
-      if (d.contractStatus === 'cancelled') return;
+      if (xatomi(d)) return;
       (Array.isArray(d.payments) ? d.payments : []).forEach(p => {
         const due = vaqt(p.dueDate); if (!due || due < dan || due >= gacha) return;
         const v = summa(p, d);
@@ -248,5 +252,103 @@
     return seriya(contracts, r, opts);
   }
 
-  return { yilBoshi, yilQosh, yilKalit, oyHaftalari, oyHaftasi, oldingiOyHaftasi, seriya, yilOylari, yillar, undiruv, mijozIntizom, TZ, KUN, MAQSAD_FOIZ, kunKalit, oyKalit, kunBoshi, oyBoshi, oyQosh, oyKunlari, shartnoma, tushumlar, davr, portfel, oylar, haftalar, ekv, summa, vaqt };
+  /* ==================================================================
+     V283 — PORTFEL SIFATI (PAR), UNDIRUV BOSQICHLARI, ADMIN SIFATI
+     ------------------------------------------------------------------
+     PAR (Portfolio at Risk) — bank ko'rsatkichi: faol qarzning necha
+     foizi N kundan ortiq kechikkan shartnomalarda turibdi.
+       PAR30 = (30+ kun kechikkan shartnomalarning QOLGAN qarzi) / (jami qolgan qarz)
+     Har qanday sana uchun hisoblanadi (o'sha kungi holat) — oylar trendi.
+     ================================================================== */
+  function holatSanada(d, at) {
+    const pays = Array.isArray(d.payments) ? d.payments : [];
+    let qarz = 0, maxDpd = 0;
+    pays.forEach(p => {
+      const s = summa(p, d), pa = vaqt(p.paidAt), due = vaqt(p.dueDate);
+      const tolanganEdi = p.status === 'paid' && (!pa || pa <= at);
+      if (!tolanganEdi) {
+        qarz += s;
+        if (due && due < at) maxDpd = Math.max(maxDpd, Math.floor((at - due) / KUN));
+      }
+    });
+    return { qarz, maxDpd };
+  }
+  function parHisob(contracts, opts) {
+    const at = (opts && opts.at) || (opts && opts.now) || Date.now(), kurs = (opts && opts.kurs) || 0;
+    const r = { jami: 0, par1: 0, par30: 0, par90: 0, soni: 0, soni30: 0, soni90: 0 };
+    (contracts || []).forEach(d => {
+      if (xatomi(d) || d.contractStatus === 'completed') return;
+      const t = vaqt(d.qoshilganAt) || vaqt(d.createdAt);
+      if (t && t > at) return;
+      const h = holatSanada(d, at); if (h.qarz <= 0) return;
+      const e = usdmi(d) ? h.qarz * kurs : h.qarz;
+      r.jami += e; r.soni++;
+      if (h.maxDpd >= 1) r.par1 += e;
+      if (h.maxDpd >= 30) { r.par30 += e; r.soni30++; }
+      if (h.maxDpd >= 90) { r.par90 += e; r.soni90++; }
+    });
+    const f = (x) => r.jami > 0 ? x / r.jami * 100 : 0;
+    return Object.assign(r, { par1F: f(r.par1), par30F: f(r.par30), par90F: f(r.par90) });
+  }
+  /* oxirgi n oy oxiridagi PAR30 (joriy oy — bugungi) */
+  function parTarix(contracts, n, opts) {
+    const now = (opts && opts.now) || Date.now(), r = [];
+    for (let i = n - 1; i >= 0; i--) {
+      const at = i === 0 ? now : oyQosh(now, -i + 1) - 1;
+      r.push(Object.assign({ oy: oyKalit(at), at, joriy: i === 0 }, parHisob(contracts, Object.assign({}, opts, { at }))));
+    }
+    return r;
+  }
+
+  /* UNDIRUV BOSQICHLARI (kechikish kunlari bo'yicha) */
+  const BOSQICHLAR = [
+    { n: 1, k: 'eslatma',  dan: 1,  gacha: 6,   nom: 'Eslatma',               amal: 'Bot avtomatik eslatadi' },
+    { n: 2, k: 'qongiroq', dan: 7,  gacha: 29,  nom: 'Qo‘ng‘iroq',           amal: 'Admin qo‘ng‘iroq qiladi, natijani yozadi' },
+    { n: 3, k: 'muammoli', dan: 30, gacha: 59,  nom: 'Muammoli',              amal: 'Uchrashuv, to‘lov rejasi kelishiladi' },
+    { n: 4, k: 'ogoh',     dan: 60, gacha: 89,  nom: 'Rasmiy ogohlantirish',  amal: 'Rasmiy xat (PDF) topshiriladi' },
+    { n: 5, k: 'sud',      dan: 90, gacha: 1e9, nom: 'Sudga tayyorlov',       amal: 'Hujjatlar yig‘iladi, huquqshunosga' }
+  ];
+  function undiruvBosqich(d, now) {
+    now = now || Date.now();
+    if (xatomi(d) || d.arxiv || d.contractStatus === 'completed' || d.contractStatus === 'cancelled') return null;
+    const h = holatSanada(d, now);
+    if (h.maxDpd < 1 && !d.muammoliQolda) return null;
+    let b = BOSQICHLAR.find(x => h.maxDpd >= x.dan && h.maxDpd <= x.gacha) || BOSQICHLAR[0];
+    if (d.muammoliQolda && b.n < 3) b = BOSQICHLAR[2];
+    const yoz = Array.isArray(d.undiruv) ? d.undiruv.slice().sort((a, c) => (c.at || 0) - (a.at || 0)) : [];
+    const kech = (Array.isArray(d.payments) ? d.payments : []).filter(p => p.status !== 'paid' && vaqt(p.dueDate) < now);
+    return { bosqich: b, dpd: h.maxDpd, qarz: h.qarz, kechSumma: kech.reduce((s, p) => s + summa(p, d), 0), kechSoni: kech.length,
+      oxirgi: yoz[0] || null, yozuvlar: yoz,
+      bugunKerak: b.n >= 2 && (!yoz[0] || now - yoz[0].at > 3 * KUN) && !(yoz[0] && yoz[0].vadaSana && vaqt(yoz[0].vadaSana) + KUN > now) };
+  }
+
+  /* ADMIN SIFATI — kim qancha kredit berdi va qanchasi muammoli bo'ldi */
+  function adminSifat(contracts, opts) {
+    const now = (opts && opts.now) || Date.now(), kurs = (opts && opts.kurs) || 0;
+    const g = {};
+    (contracts || []).forEach(d => {
+      if (xatomi(d)) return;
+      const k = d.addedByUid || '—';
+      const s = shartnoma(d, now), e = (x) => s.usd ? x * kurs : x;
+      const o = g[k] = g[k] || { uid: k, soni: 0, berilgan: 0, tolangan: 0, faolQarz: 0, par30: 0, muammoli: 0, yopilgan: 0, intizomJ: 0, intizomN: 0, kechSoni: 0 };
+      o.soni++; o.berilgan += e(s.jami); o.tolangan += e(s.tolangan);
+      const h = holatSanada(d, now);
+      if (s.faol) {
+        o.faolQarz += e(h.qarz);
+        if (h.maxDpd >= 30) o.par30 += e(h.qarz);
+        if (h.maxDpd >= 30 || d.muammoliQolda) o.muammoli++;
+        if (h.maxDpd >= 1) o.kechSoni++;
+      } else o.yopilgan++;
+      const pays = (d.payments || []).filter(p => vaqt(p.dueDate) <= now);
+      const kerak = pays.reduce((a, p) => a + summa(p, d), 0);
+      if (kerak > 0) { o.intizomJ += Math.min(1, s.tolangan / kerak) * 100; o.intizomN++; }
+    });
+    return Object.values(g).map(o => Object.assign(o, {
+      par30F: o.faolQarz > 0 ? o.par30 / o.faolQarz * 100 : 0,
+      intizom: o.intizomN ? o.intizomJ / o.intizomN : 100,
+      baho: (() => { const p = o.faolQarz > 0 ? o.par30 / o.faolQarz * 100 : 0; return p <= 5 ? 'A' : p <= 10 ? 'B' : p <= 20 ? 'C' : 'D'; })()
+    })).sort((a, b) => b.berilgan - a.berilgan);
+  }
+
+  return { holatSanada, parHisob, parTarix, BOSQICHLAR, undiruvBosqich, adminSifat, xatomi, yilBoshi, yilQosh, yilKalit, oyHaftalari, oyHaftasi, oldingiOyHaftasi, seriya, yilOylari, yillar, undiruv, mijozIntizom, TZ, KUN, MAQSAD_FOIZ, kunKalit, oyKalit, kunBoshi, oyBoshi, oyQosh, oyKunlari, shartnoma, tushumlar, davr, portfel, oylar, haftalar, ekv, summa, vaqt };
 });

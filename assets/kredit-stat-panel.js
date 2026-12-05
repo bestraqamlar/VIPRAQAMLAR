@@ -71,6 +71,7 @@
       '<section class="ks-goal ks-card" id="ksGoal"></section>' +
       '<section class="ks-kpis" id="ksKpi"></section>' +
       '<section class="ks-card ks-und" id="ksUnd"></section>' +
+      '<section class="ks-card ks-par" id="ksPar"></section>' +
       '<section class="ks-card ks-dyn">' +
         '<div class="ks-sec-h"><h3>Dinamika</h3>' +
           '<div class="ks-seg" role="tablist">' +
@@ -80,6 +81,7 @@
         '<div id="ksChart" class="ks-chart"></div>' +
         '<div id="ksJad" class="ks-jad"></div>' +
       '</section>' +
+      '<section class="ks-card ks-adm" id="ksAdmin"></section>' +
       '<section class="ks-card ks-mij">' +
         '<div class="ks-sec-h"><h3>Mijozlar: oyiga to‘lov va intizom</h3>' +
           '<div class="ks-mij-ctl"><input id="ksQidir" type="search" placeholder="Ism, raqam yoki shartnoma…">' +
@@ -177,7 +179,7 @@
     if(m && document.activeElement !== m) m.value = S.maqsad;
     const d = new Date(now + KS.TZ);
     $('#ksVaqt').textContent = S.contracts.length + ' ta shartnoma · ' + p2(d.getUTCHours()) + ':' + p2(d.getUTCMinutes()) + ' holatiga · $1 = ' + son(S.kurs) + ' so‘m';
-    maqsadBlok(o); kpilar(o); undiruvBlok(o); dinamika(); mijozlar();
+    maqsadBlok(o); kpilar(o); undiruvBlok(o); parBlok(o); adminBlok(o); dinamika(); mijozlar();
     if(typeof window.__ksJonlantir === 'function') window.__ksJonlantir();
   }
 
@@ -387,7 +389,7 @@
       } else if(due && due < now){ holat = 'Kechikmoqda · ' + Math.max(1, Math.round((KS.kunBoshi(now) - KS.kunBoshi(due)) / KS.KUN)) + ' kun'; cls = 'r'; }
       else { holat = 'Kutilmoqda'; cls = ''; }
       return '<tr><td><b>' + p.month + '-oy</b>' + (p.month === 1 ? '<small>boshlang‘ich to‘lov</small>' : '') + '</td><td>' + (due ? sanaT(due) : '—') + '</td>' +
-        '<td><span class="ks-chip ks-holat ' + cls + '">' + holat + '</span></td><td>' + (paid && pa ? '<b>' + sanaVaqt(pa) + '</b>' : '<span class="ks-muted">—</span>') + '</td>' +
+        '<td><span class="ks-chip ks-holat ' + cls + '">' + holat + '</span></td><td>' + (paid && pa ? '<b>' + sanaVaqt(pa) + '</b> <button type="button" class="kv-b" data-kv-id="' + esc(d.id) + '" data-kv-oy="' + p.month + '" title="Kvitansiya (PDF)">🧾 Kvitansiya</button>' : '<span class="ks-muted">—</span>') + '</td>' +
         '<td class="r"><b class="' + (paid ? 'ks-plus' : '') + '">' + v(KS.summa(p, d)) + '</b></td></tr>';
     }).join('');
     m.dataset.rejim = 'mijoz';
@@ -474,6 +476,62 @@
       t.querySelectorAll('tbody tr, tfoot tr').forEach(tr => Array.from(tr.children).forEach((td, i) => td.setAttribute('data-l', n[i] || '')));
     });
   }
+
+  /* ---------- V283: PORTFEL SIFATI (PAR) ---------- */
+  function parBlok(o){
+    const el = $('#ksPar'); if(!el) return;
+    const p = KS.parHisob(S.contracts, o), tr = KS.parTarix(S.contracts, 6, o);
+    const rang = (f) => f <= 5 ? 'g' : f <= 10 ? 'a' : 'r';
+    const baho = p.par30F <= 5 ? 'Sog‘lom portfel' : p.par30F <= 10 ? 'E’tibor talab qiladi' : 'Xavfli — undiruvni kuchaytiring';
+    const max = Math.max(10, ...tr.map(x => x.par30F)) * 1.15;
+    const R = 46, L = 2 * Math.PI * R, ulush = Math.min(1, p.par30F / 20);
+    el.innerHTML =
+      '<div class="ks-sec-h"><h3>Portfel sifati — PAR</h3><span class="ks-badge ks-c-' + rang(p.par30F) + '">' + baho + '</span></div>' +
+      '<div class="par-g">' +
+        '<div class="par-asosiy ks-c-' + rang(p.par30F) + '">' +
+          '<div class="par-ring"><svg viewBox="0 0 110 110"><circle cx="55" cy="55" r="' + R + '" class="par-bg"/><circle cx="55" cy="55" r="' + R + '" class="par-fg" style="stroke-dasharray:' + L.toFixed(1) + ';stroke-dashoffset:' + L.toFixed(1) + '" data-off="' + (L * (1 - ulush)).toFixed(1) + '"/></svg>' +
+            '<div><b>' + p.par30F.toFixed(1) + '%</b><span>PAR30</span></div></div>' +
+          '<div class="par-m"><b>Qarzning ' + p.par30F.toFixed(1) + '% i 30 kundan ortiq kechikkan</b>' +
+            '<p>' + qisqa(p.par30) + ' so‘m · ' + p.soni30 + ' ta mijoz · jami faol qarz ' + qisqa(p.jami) + ' so‘m</p>' +
+            '<div class="par-shkala"><i style="--w:' + Math.min(100, p.par30F / 20 * 100).toFixed(1) + '%"></i><span style="left:25%">5%</span><span style="left:50%">10%</span></div>' +
+            '<small>Bank me’yori: 5% gacha — yaxshi, 5–10% — e’tibor, 10% dan yuqori — xavfli.</small></div>' +
+        '</div>' +
+        '<div class="par-k"><span>PAR1</span><b class="ks-' + (p.par1F <= 10 ? 'plus' : 'minus') + '">' + p.par1F.toFixed(1) + '%</b><small>1+ kun kechikkan · ' + qisqa(p.par1) + '</small></div>' +
+        '<div class="par-k"><span>PAR30</span><b class="ks-' + (p.par30F <= 5 ? 'plus' : 'minus') + '">' + p.par30F.toFixed(1) + '%</b><small>30+ kun · ' + qisqa(p.par30) + '</small></div>' +
+        '<div class="par-k"><span>PAR90</span><b class="ks-' + (p.par90F <= 2 ? 'plus' : 'minus') + '">' + p.par90F.toFixed(1) + '%</b><small>90+ kun · ' + qisqa(p.par90) + '</small></div>' +
+      '</div>' +
+      '<div class="par-tr"><div class="par-tr-h">PAR30 oxirgi 6 oyda <i>(oy oxiridagi holat)</i></div><div class="par-tr-b">' +
+        tr.map((x, i) => '<div class="par-tr-c' + (x.joriy ? ' j' : '') + '" style="--i:' + i + '"><em>' + x.par30F.toFixed(1) + '%</em><i class="' + rang(x.par30F) + '" style="--h:' + Math.max(2, x.par30F / max * 100).toFixed(1) + '%"></i><span>' + oyNomi(x.oy, true) + '</span></div>').join('') +
+        '<div class="par-tr-me" style="bottom:calc(' + (5 / max * 100).toFixed(1) + '% + 22px)"><span>5% me’yor</span></div>' +
+      '</div></div>';
+    requestAnimationFrame(() => requestAnimationFrame(() => { const c = el.querySelector('.par-fg'); if(c) c.style.strokeDashoffset = c.dataset.off; el.querySelector('.par-tr-b').classList.add('on'); }));
+  }
+
+  /* ---------- V283: ADMINLAR BO'YICHA SIFAT ---------- */
+  const NOMLAR = {};
+  async function nomlarniOl(uids){
+    const kerak = uids.filter(u => u && u !== '—' && !(u in NOMLAR));
+    if(!kerak.length) return;
+    kerak.forEach(u => { NOMLAR[u] = null; });
+    try{ const r = await khCall('adminNomlar', { uids: kerak }); Object.assign(NOMLAR, r.nomlar || {}); adminBlok({ now: Date.now(), kurs: S.kurs }); }catch(e){}
+  }
+  function adminBlok(o){
+    const el = $('#ksAdmin'); if(!el) return;
+    const r = KS.adminSifat(S.contracts, o);
+    nomlarniOl(r.map(x => x.uid));
+    const mening = window.CURRENT_ADMIN_UID || '';
+    const nom = (u) => u === '—' ? 'Eski (egasiz) shartnomalar' : (NOMLAR[u] || (u === mening ? (window.CURRENT_ADMIN_NAME || 'Siz') : 'Admin ' + u.slice(0, 5)));
+    const BAHO = { A: ['A', 'g', 'A’lo'], B: ['B', 'b', 'Yaxshi'], C: ['C', 'a', 'O‘rtacha'], D: ['D', 'r', 'Xavfli'] };
+    el.innerHTML = '<div class="ks-sec-h"><h3>Adminlar bo‘yicha kredit sifati</h3><span class="ks-muted">Kim yaxshi mijoz olib kelyapti — PAR30 bo‘yicha baho</span></div>' +
+      (!r.length ? '<div class="ks-bosh">Ma’lumot yo‘q</div>' :
+      '<div class="ad-list">' + r.map((a, i) => { const b = BAHO[a.baho];
+        return '<div class="ad-k" style="--i:' + i + '"><div class="ad-h"><span class="ad-av">' + esc(nom(a.uid).slice(0, 1).toUpperCase()) + '</span><div><b>' + esc(nom(a.uid)) + (a.uid === mening ? ' <i class="ad-siz">siz</i>' : '') + '</b><small>' + a.soni + ' ta shartnoma · ' + a.yopilgan + ' ta yopilgan</small></div>' +
+          '<span class="ad-baho ks-c-' + b[1] + '" title="' + b[2] + '">' + b[0] + '</span></div>' +
+          '<div class="ad-g"><span><i>Berilgan</i><b>' + qisqa(a.berilgan) + '</b></span><span><i>Yig‘ilgan</i><b class="ks-plus">' + qisqa(a.tolangan) + '</b></span><span><i>Faol qarz</i><b>' + qisqa(a.faolQarz) + '</b></span>' +
+          '<span><i>PAR30</i><b class="' + (a.par30F <= 5 ? 'ks-plus' : 'ks-minus') + '">' + a.par30F.toFixed(1) + '%</b></span><span><i>Muammoli</i><b class="' + (a.muammoli ? 'ks-minus' : '') + '">' + a.muammoli + ' ta</b></span><span><i>Intizom</i><b>' + Math.round(a.intizom) + '%</b></span></div>' +
+          '<div class="ks-mini ' + (a.intizom >= 90 ? 'g' : a.intizom >= 70 ? 'a' : 'r') + '"><i style="--w:' + Math.min(100, a.intizom).toFixed(0) + '%"></i></div></div>'; }).join('') + '</div>');
+  }
+
   function mijozlar(){
     if(!S.yuklandi) return;
     const now = Date.now();
