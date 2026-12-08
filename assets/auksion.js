@@ -73,7 +73,7 @@
   async function royxatOl(){
     try{
       const j = await fetch(FN + 'auksion?r=royxat').then(x => x.json());
-      if(j && j.ok){ S.farq = j.now - Date.now(); S.lotlar = j.lotlar || []; S.yuklandi = true; chizRoyxat(); }
+      if(j && j.ok){ S.farq = j.now - Date.now(); S.lotlar = j.lotlar || []; S.stat = j.stat || null; S.yuklandi = true; chizRoyxat(); statChiz(); }
     }catch(e){ if(!S.yuklandi) $('#akLotlar').innerHTML = '<div class="ak-bosh">' + T('Ulanib bo‘lmadi. Internetni tekshiring.', 'Нет соединения') + '</div>'; }
   }
   async function lotOl(id){
@@ -101,8 +101,12 @@
           (q.k ? '<i><b>' + q.k + '</b><small>' + T('kun', 'дн') + '</small></i>' : '') +
           '<i><b>' + p2(q.s) + '</b><small>' + T('soat', 'час') + '</small></i><i><b>' + p2(q.d) + '</b><small>' + T('daq', 'мин') + '</small></i><i class="sn"><b>' + p2(q.sn) + '</b><small>' + T('son', 'сек') + '</small></i></div>';
       }else if(el.dataset.lenta){
-        el.querySelector('.ak-ln-l').innerHTML = rej ? T('BOSHLANISHIGA', 'ДО НАЧАЛА') : T('TUGASH<br>MUDDATI', 'ДО<br>КОНЦА');
-        el.querySelector('.ak-ln-v').textContent = q.matn;
+        el.querySelector('.ak-ln-l').textContent = rej ? T('Boshlanishiga', 'До начала') : T('Tugashiga', 'До конца');
+        const v = el.querySelector('.ak-ln-v');
+        if(v.dataset.seg){
+          v.innerHTML = (q.k ? '<i><b>' + q.k + '</b><small>' + T('kun', 'дн') + '</small></i>' : '') + '<i><b>' + p2(q.s) + '</b><small>' + T('soat', 'ч') + '</small></i><i><b>' + p2(q.d) + '</b><small>' + T('daq', 'м') + '</small></i><i><b>' + p2(q.sn) + '</b><small>' + T('son', 'с') + '</small></i>';
+        }else v.textContent = q.matn;
+        const pr = el.querySelector('.ak-pr i'); if(pr) pr.style.width = rej ? '0%' : Math.min(100, Math.max(0, (n - bosh) / (tug - bosh) * 100)).toFixed(2) + '%';
       }else el.innerHTML = '<span>' + (rej ? T('Boshlanadi', 'Начало через') : T('Tugaydi', 'Осталось')) + '</span><b>' + q.matn + '</b>';
       const yaqin = !rej && ms < 120000;
       el.classList.toggle('yaqin', yaqin);
@@ -132,26 +136,51 @@
       '<span class="ak-sim-op' + (logo ? ' logo' : '') + '" title="' + esc(l.operator || '') + '">' + (logo ? '<img src="' + logo + '" alt="' + esc(l.operator || '') + '" decoding="async" onerror="this.parentNode.classList.remove(\'logo\');this.outerHTML=\'' + ZAXIRA_IKON.replace(/"/g, '&quot;') + '\'">' : ZAXIRA_IKON) + '</span>' +
       raqam + '</div>';
   };
+  /* V293: kartochka — "xususiy bank / auksion uyi" uslubi: bitta oltin urg'u,
+     ingichka chiziqlar, jadval ko'rinishidagi qatorlar, katta toza raqam. */
+  /* V294: PREMIUM kartochka — qora "metall" karta, oltin gravyura raqam,
+     soat siferblatidek taymer, metall oltin tugma. Kunduzgi rejimda ham
+     karta qora qoladi (premium karta kabi). */
+  /* V295: jonli statistika — nechta lot, nechta ishtirokchi, kim onlayn */
+  const KOZ = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+  function statChiz(){
+    const b = $('#akStat'), st = S.stat; if(!b || !st) return;
+    const kat = [['jonli', st.jonli, T('Jonli lot', 'В эфире'), 'q'], ['onlayn', st.onlayn, T('Hozir onlayn', 'Онлайн'), 'y'], ['ishtirokchi', st.ishtirokchi, T('Ishtirokchi', 'Участники'), ''], ['stavka', st.stavka, T('Jami taklif', 'Ставок'), ''], ['rejada', st.rejada, T('Tez orada', 'Скоро'), '']];
+    if(!b.firstChild){
+      b.innerHTML = kat.map(k => '<div class="ak-st-k ' + k[3] + '" data-st="' + k[0] + '"><b>' + son(k[1]) + '</b><span>' + (k[3] ? '<i class="ak-nuq"></i>' : '') + k[2] + '</span></div>').join('');
+      return;
+    }
+    kat.forEach(k => { const el = b.querySelector('[data-st="' + k[0] + '"] b'); if(el && el.textContent !== son(k[1])){ el.textContent = son(k[1]); el.parentNode.classList.remove('oz'); void el.offsetWidth; el.parentNode.classList.add('oz'); } });
+  }
+  const kodQisqa = (k) => String(k || '').replace(/^A-0*/, '') || '?';
+  function qatHtml(l){
+    const k = (l.kodlar || []).slice().reverse(), kor = k.slice(0, 5);
+    const men = S.men && S.men.kod;
+    return kor.map(x => '<i class="' + (x === l.yetakchi ? 'yet' : '') + (x === men ? ' men' : '') + '" title="' + esc(x) + '">' + esc(kodQisqa(x)) + '</i>').join('') + (k.length > 5 ? '<i class="ko">+' + (k.length - 5) + '</i>' : '') + (k.length ? '' : '<em>' + T('Hali ishtirokchi yo‘q', 'Пока нет участников') + '</em>');
+  }
   function lotKarta(l, i){
     const h = HOLAT[l.holat] || HOLAT.rejada, menikimi = S.men && l.yetakchi && l.yetakchi === S.men.kod, tug = l.holat === 'yakunlandi';
     const joriy = tug ? (l.natija && l.natija.narx) : (l.stavkaSoni ? l.joriy : 0);
-    return '<article class="ak-lot ak-' + h[0] + (menikimi ? ' meniki' : '') + '" data-ak-lot="' + esc(l.id) + '" style="--i:' + i + '" tabindex="0" role="button">' +
-      '<div class="ak-lot-h"><span class="ak-chip ak-' + h[0] + '">' + (h[0] === 'jonli' ? '<i class="ak-nuq"></i>' : '') + T(h[1], { JONLI: 'LIVE', 'TEZ ORADA': 'СКОРО', YAKUNLANDI: 'ЗАВЕРШЁН' }[h[1]]) + '</span>' +
-        '<span class="ak-lotno">LOT №' + esc(String(l.id).slice(-5).toUpperCase()) + '</span></div>' +
-      simHtml(l) +
-      '<div class="ak-kg">' +
-        '<div><span>' + T('Ishtirokchilar', 'Участники') + '</span><b data-f="ish">' + l.ishtirokchiSoni + ' ' + T('ta', '') + '</b></div>' +
-        '<div class="o"><span>' + T('Hudud', 'Регион') + '</span><b>' + esc(l.hudud || 'Toshkent sh.') + '</b></div>' +
-        '<div><span>' + T('Boshlang‘ich narx', 'Стартовая цена') + '</span><b>' + son(l.boshNarx) + ' <small>so‘m</small></b></div>' +
-        '<div class="o"><span>' + (tug ? T('Yakuniy narx', 'Итоговая цена') : T('Joriy narx', 'Текущая цена')) + '</span><b class="ak-joriy" data-f="joriy">' + (joriy ? son(joriy) + ' <small>so‘m</small>' : '<em>' + T('Narx berilmagan', 'Ставок нет') + '</em>') + '</b></div>' +
+    const d9 = String(l.d9 || String(l.raqam || '').replace(/\D/g, '').slice(-9)), logo = opLogo(l.operator);
+    return '<article class="ak-lot ak-' + h[0] + (menikimi ? ' meniki' : '') + '" data-ak-lot="' + esc(l.id) + '" style="--i:' + i + ';--op:' + opRang(l.operator) + '" tabindex="0" role="button">' +
+      '<span class="ak-bur" aria-hidden="true"><i></i><i></i><i></i><i></i></span>' +
+      '<div class="ak-lot-h"><span class="ak-holat ak-' + h[0] + '">' + (h[0] === 'jonli' ? '<i class="ak-nuq"></i>' : '') + T(h[1], { JONLI: 'LIVE', 'TEZ ORADA': 'СКОРО', YAKUNLANDI: 'ЗАВЕРШЁН' }[h[1]]) + '</span>' +
+        '<span class="ak-lotno"><span class="ak-koz" title="' + T('Hozir kuzatmoqda', 'Смотрят сейчас') + '">' + KOZ + '<b data-f="onl">' + (l.onlayn || 0) + '</b></span>LOT · ' + esc(String(l.id).slice(-5).toUpperCase()) + '</span></div>' +
+      '<div class="ak-nom">' + (logo ? '<span class="ak-coin"><img src="' + logo + '" alt="" decoding="async" onerror="this.remove()"></span>' : '') + '<span class="ak-opn">' + esc(l.operator || '') + '</span><em>' + esc(l.hudud || 'Toshkent sh.') + '</em></div>' +
+      '<div class="ak-son"><small>+998</small>' + (d9.length === 9 ? '<span class="ak-kd">' + d9.slice(0, 2) + '</span><span class="ak-gr">' + d9.slice(2, 5) + '</span><span class="ak-gr">' + d9.slice(5, 7) + '</span><span class="ak-gr">' + d9.slice(7) + '</span>' : '<span>' + esc(d9) + '</span>') + '</div>' +
+      '<div class="ak-narxb">' +
+        '<div class="ak-jor"><span>' + (tug ? T('Yakuniy narx', 'Итоговая цена') : T('Joriy narx', 'Текущая цена')) + '</span><b data-f="joriy">' + (joriy ? son(joriy) + ' <small>so‘m</small>' : '<em>' + T('Taklif kutilmoqda', 'Ждём ставку') + '</em>') + '</b></div>' +
+        '<div class="ak-ikki"><div><span>' + T('Boshlang‘ich', 'Старт') + '</span><b>' + son(l.boshNarx) + '</b></div><div><span>' + T('Ishtirokchi', 'Участники') + '</span><b data-f="ish">' + l.ishtirokchiSoni + '</b></div><div><span>' + T('Stavka', 'Ставки') + '</span><b data-f="stv">' + (l.stavkaSoni || 0) + '</b></div></div>' +
+      '<div class="ak-qat"><span>' + T('Ishtirokchilar', 'Участники') + '</span><div data-f="qat">' + qatHtml(l) + '</div></div>' +
       '</div>' +
-      '<div class="ak-lenta' + (tug ? ' tugadi' : '') + '"' + (tug ? '' : ' data-ak-tm data-lenta="1" data-bosh="' + l.boshlanish + '" data-tug="' + l.tugash + '"') + '>' +
-        '<span class="ak-ln-l">' + T('TUGASH<br>MUDDATI', 'ДО<br>КОНЦА') + '</span><span class="ak-ln-v">' + (tug ? T('Vaqt tugadi', 'Время вышло') : '') + '</span></div>' +
+      (tug
+        ? '<div class="ak-lenta tugadi"><div class="ak-ln"><span class="ak-ln-l">' + T('Savdo', 'Торги') + '</span><span class="ak-ln-v">' + T('yakunlangan', 'завершены') + '</span></div></div>'
+        : '<div class="ak-lenta" data-ak-tm data-lenta="1" data-bosh="' + l.boshlanish + '" data-tug="' + l.tugash + '"><div class="ak-ln"><span class="ak-ln-l"></span><span class="ak-ln-v" data-seg="1"></span></div><div class="ak-pr"><i></i></div></div>') +
       '<div class="ak-lot-f">' +
-        (tug ? '<span class="ak-yakun">' + (l.natija && l.natija.kod ? '🏆 ' + T('G‘olib', 'Победитель') + ': <b>' + esc(l.natija.kod) + '</b>' + (S.men && l.natija.kod === S.men.kod ? ' <em>(' + T('siz', 'вы') + ')</em>' : '') : T('Stavka bo‘lmadi', 'Без ставок')) + '</span>'
-          : menikimi ? '<span class="ak-meniki-b">👑 ' + T('Siz yetakchisiz', 'Вы лидируете') + '</span>'
-          : '<span class="ak-key">' + T('Keyingi taklif', 'Следующая ставка') + ': <b data-f="key">' + son(keyingiNarx(l)) + '</b> <i>+' + (l.foiz || 15) + '%</i></span>') +
-        '<span class="ak-ochish">' + (tug ? T('Natija', 'Итог') : l.holat === 'rejada' ? T('Batafsil', 'Подробнее') : T('Qatnashish', 'Участвовать')) + ' <i>→</i></span></div>' +
+        (tug ? '<span class="ak-key">' + (l.natija && l.natija.kod ? T('G‘olib', 'Победитель') + ' <b>' + esc(l.natija.kod) + '</b>' + (S.men && l.natija.kod === S.men.kod ? ' · ' + T('siz', 'вы') : '') : T('Taklif bo‘lmadi', 'Без ставок')) + '</span>'
+          : menikimi ? '<span class="ak-key ok">' + T('Siz yetakchisiz', 'Вы лидируете') + '</span>'
+          : '<span class="ak-key">' + T('Keyingi taklif', 'Следующая ставка') + '<b data-f="key">' + son(keyingiNarx(l)) + '</b></span>') +
+        '<span class="ak-ochish">' + (tug ? T('Natija', 'Итог') : l.holat === 'rejada' ? T('Batafsil', 'Подробнее') : T('Qatnashish', 'Участвовать')) + '<i>→</i></span></div>' +
     '</article>';
   }
   /* jonli: kartalarni qayta chizmasdan, faqat o'zgargan qiymatni yangilash */
@@ -160,20 +189,23 @@
     const eski = S.oldYetakchi[l.id];
     const j = el.querySelector('[data-f="joriy"]');
     if(j && l.stavkaSoni) j.innerHTML = son(l.joriy) + ' <small>so‘m</small>';
-    const ish = el.querySelector('[data-f="ish"]'); if(ish) ish.textContent = l.ishtirokchiSoni + ' ' + T('ta', '');
+    const ish = el.querySelector('[data-f="ish"]'); if(ish) ish.textContent = l.ishtirokchiSoni;
     const k = el.querySelector('[data-f="key"]'); if(k) k.textContent = son(keyingiNarx(l));
     const tm = el.querySelector('[data-ak-tm]'); if(tm){ tm.dataset.tug = l.tugash; }
+    const onl = el.querySelector('[data-f="onl"]'); if(onl) onl.textContent = l.onlayn || 0;
+    const qat = el.querySelector('[data-f="qat"]'); if(qat){ const h = qatHtml(l); if(qat.innerHTML !== h) qat.innerHTML = h; }
+    const stv = el.querySelector('[data-f="stv"]'); if(stv) stv.textContent = l.stavkaSoni || 0;
     if(eski && eski.n !== l.stavkaSoni){
       el.classList.remove('yangi'); void el.offsetWidth; el.classList.add('yangi');
       if(S.men && eski.y === S.men.kod && l.yetakchi !== S.men.kod){ toast(T('⚡ Stavkangizdan oshirishdi: ', '⚡ Вашу ставку перебили: ') + l.raqam, 'xato'); haptic('xato'); }
     }
   }
   function menHolati(){
-    if(!S.token) return '<button type="button" class="ak-men kirish" data-ak-kir><span>🔐</span><div><b>' + T('Ro‘yxatdan o‘tish / Kirish', 'Регистрация / Вход') + '</b><small>' + T('Telefon raqam + Telegram kodi, 20 soniyada', 'Телефон + код Telegram') + '</small></div></button>';
-    if(!S.men) return '<button type="button" class="ak-men royxat" data-ak-royxat><span>📝</span><div><b>' + T('Ishtirokchi bo‘lish', 'Стать участником') + '</b><small>' + T('Pasport ma’lumotlari bilan ro‘yxatdan o‘ting', 'Регистрация с паспортом') + '</small></div></button>';
-    if(S.men.holat === 'kutish') return '<div class="ak-men kutish"><span>⏳</span><div><b>' + T('Shaxsiy ma’lumotlar tekshirilmoqda', 'Данные на проверке') + '</b><small>№ ' + esc(S.men.kod) + ' · ' + T('stavka qo‘yishingiz mumkin', 'можно делать ставки') + '</small></div><button type="button" class="ak-chiq" data-ak-chiq>' + T('Chiqish', 'Выйти') + '</button></div>';
-    if(S.men.holat === 'rad') return '<button type="button" class="ak-men rad" data-ak-royxat><span>⚠️</span><div><b>' + T('Ariza qaytarildi', 'Заявка отклонена') + '</b><small>' + esc(S.men.sabab || '') + ' · ' + T('tuzatib qayta yuboring', 'исправьте') + '</small></div></button>';
-    return '<div class="ak-men tasdiq"><span>✓</span><div><b>' + T('Tasdiqlangan ishtirokchi', 'Подтверждённый участник') + '</b><small>№ ' + esc(S.men.kod) + ' · ' + esc(S.men.fish || '') + '</small></div><button type="button" class="ak-chiq" data-ak-chiq>' + T('Chiqish', 'Выйти') + '</button></div>';
+    if(!S.token) return '<button type="button" class="ak-men kirish" data-ak-kir><span><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><div><b>' + T('Ro‘yxatdan o‘tish / Kirish', 'Регистрация / Вход') + '</b><small>' + T('Telefon raqam + Telegram kodi, 20 soniyada', 'Телефон + код Telegram') + '</small></div></button>';
+    if(!S.men) return '<button type="button" class="ak-men royxat" data-ak-royxat><span><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></span><div><b>' + T('Ishtirokchi bo‘lish', 'Стать участником') + '</b><small>' + T('Pasport ma’lumotlari bilan ro‘yxatdan o‘ting', 'Регистрация с паспортом') + '</small></div></button>';
+    if(S.men.holat === 'kutish') return '<div class="ak-men kutish"><span><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><div><b>' + T('Shaxsiy ma’lumotlar tekshirilmoqda', 'Данные на проверке') + '</b><small>№ ' + esc(S.men.kod) + ' · ' + T('stavka qo‘yishingiz mumkin', 'можно делать ставки') + '</small></div><button type="button" class="ak-chiq" data-ak-chiq>' + T('Chiqish', 'Выйти') + '</button></div>';
+    if(S.men.holat === 'rad') return '<button type="button" class="ak-men rad" data-ak-royxat><span><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/></svg></span><div><b>' + T('Ariza qaytarildi', 'Заявка отклонена') + '</b><small>' + esc(S.men.sabab || '') + ' · ' + T('tuzatib qayta yuboring', 'исправьте') + '</small></div></button>';
+    return '<div class="ak-men tasdiq"><span><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><div><b>' + T('Tasdiqlangan ishtirokchi', 'Подтверждённый участник') + '</b><small>№ ' + esc(S.men.kod) + ' · ' + esc(S.men.fish || '') + '</small></div><button type="button" class="ak-chiq" data-ak-chiq>' + T('Chiqish', 'Выйти') + '</button></div>';
   }
   function skelet(){
     const ilova = $('#akIlova'); if(!ilova || ilova.dataset.tayyor) return;
@@ -187,6 +219,7 @@
         '<svg class="ak-bolg" viewBox="0 0 120 120" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M38 26 64 52M26 38l26 26M30 30l22 22M58 46l34 34a7 7 0 0 1-10 10L48 56"/><rect x="18" y="98" width="56" height="10" rx="4"/></g></svg>' +
       '</header>' +
       '<div class="ak-sarl"><h2>' + T('Lotlar', 'Лоты') + ' <small id="akLotSon"></small></h2><button type="button" class="ak-qoida-b" data-ak-qoida>' + T('Auksion qoidalari', 'Правила') + '</button></div>' +
+      '<div id="akStat" class="ak-stat"></div>' +
       '<div id="akLotlar" class="ak-lotlar"><div class="ak-sk"></div><div class="ak-sk"></div></div>' +
       '</div>';
   }
@@ -226,7 +259,7 @@
     return m;
   }
   function lotOch(id){
-    S.ochiq = id;
+    S.ochiq = id; setTimeout(pingYubor, 50);
     const l = S.lotlar.find(x => x.id === id);
     const m = oyna();
     m.innerHTML = '<div class="ak-quti"><div class="ak-yuk"><i></i>' + T('Yuklanmoqda…', 'Загрузка…') + '</div></div>';
@@ -268,6 +301,7 @@
       (meniki && l.holat !== 'yakunlandi' ? '<div class="ak-meniki-katta">👑 ' + T('Siz yetakchisiz! Kimdir oshirsa — Telegramga xabar keladi.', 'Вы лидируете!') + '</div>' : '') +
       (l.holat === 'yakunlandi' ? '<div class="ak-natija">' + (l.natija && l.natija.kod ? '<span>🏆</span><div><b>' + T('G‘olib', 'Победитель') + ': ' + esc(l.natija.kod) + (men && l.natija.kod === men.kod ? ' — ' + T('bu siz! Tabriklaymiz 🎉', 'это вы! 🎉') : '') + '</b><small>' + T('Yakunlandi', 'Завершён') + ': ' + sanaVaqt(l.natija.at) + '</small></div>' : '<span>⌛</span><div><b>' + T('Stavka bo‘lmadi', 'Ставок не было') + '</b></div>') + '</div>'
         : stavkaPanel(l, minimal)) +
+      ishtirokchilarBlok(l) +
       '<div class="ak-feed-h"><b>' + T('Stavkalar tarixi', 'История ставок') + '</b><span>' + T('jonli', 'live') + ' <i class="ak-nuq"></i></span></div>' +
       '<div class="ak-feed">' + ((l.stavkalar || []).length ? l.stavkalar.map((s, i) => '<div class="ak-f' + (i === 0 ? ' top' : '') + (yangiStavka && i === 0 ? ' kirdi' : '') + (men && s.kod === men.kod ? ' men' : '') + '"><span class="ak-f-k">' + esc(s.kod) + (men && s.kod === men.kod ? ' · ' + T('siz', 'вы') : '') + '</span><b>' + son(s.narx) + ' so‘m</b><small>' + sanaVaqt(s.at) + '</small></div>').join('') : '<div class="ak-f bosh">' + T('Hali stavka yo‘q — birinchi bo‘ling!', 'Пока нет ставок') + '</div>') + '</div>' +
       '<details class="ak-qoida"><summary>' + T('Auksion qoidalari', 'Правила аукциона') + '</summary>' + qoidalar() + '</details>';
@@ -278,6 +312,15 @@
     if(eski && eski.id === l.id && eski.keyingi && eski.keyingi !== l.keyingi){ const b = $('.ak-taklif', m); if(b){ b.classList.add('yangilandi'); } }
     tik();
     if(yangiStavka) haptic();
+  }
+  function ishtirokchilarBlok(l){
+    const eng = {};
+    (l.stavkalar || []).forEach(x => { if(!eng[x.kod] || x.narx > eng[x.kod].narx) eng[x.kod] = { narx: x.narx, soni: (eng[x.kod] || {}).soni || 0 }; eng[x.kod].soni++; });
+    const ro = (l.kodlar || []).map(k => ({ k, narx: (eng[k] || {}).narx || 0, soni: (eng[k] || {}).soni || 0 })).sort((a, b) => b.narx - a.narx);
+    const men = S.men && S.men.kod;
+    return '<div class="ak-ish-b"><div class="ak-feed-h"><b>' + T('Ishtirokchilar', 'Участники') + ' · ' + ro.length + '</b><span>' + KOZ + ' ' + (l.onlayn || 0) + ' ' + T('kishi kuzatmoqda', 'смотрят') + '</span></div>' +
+      (ro.length ? '<div class="ak-ish-l">' + ro.map((x, i) => '<div class="' + (i === 0 && x.narx ? 'top' : '') + (x.k === men ? ' men' : '') + '"><i>' + (i + 1) + '</i><b>' + esc(x.k) + (x.k === men ? ' · ' + T('siz', 'вы') : '') + '</b><span>' + (x.narx ? son(x.narx) + ' so‘m' : '—') + '</span><small>' + x.soni + ' ' + T('taklif', 'ст.') + '</small></div>').join('') + '</div>'
+        : '<div class="ak-f bosh">' + T('Hali hech kim qatnashmadi — birinchi bo‘ling!', 'Пока никто не участвует') + '</div>') + '</div>';
   }
   function stavkaPanel(l, minimal){
     if(l.holat === 'rejada') return '<div class="ak-panel reja">' + T('Auksion boshlanishini kuting. Shu vaqtgacha ishtirokchi sifatida ro‘yxatdan o‘ting.', 'Ожидайте начала.') + (S.men && S.men.holat === 'tasdiq' ? '' : '<button type="button" class="ak-asosiy" ' + (S.token ? 'data-ak-royxat' : 'data-ak-kir') + '>' + (S.token ? T('Ro‘yxatdan o‘tish', 'Регистрация') : T('Telegram orqali kirish', 'Войти через Telegram')) + '</button>') + '</div>';
@@ -501,7 +544,22 @@
 
   /* ---------------- ochish ---------------- */
   let ULANDI = false;
+  function shriftYukla(){
+    if(document.getElementById('akShrift')) return;
+    const l = document.createElement('link'); l.id = 'akShrift'; l.rel = 'stylesheet';
+    l.href = 'https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&display=swap';
+    document.head.appendChild(l);
+  }
+  function sidOl(){
+    let s = ''; try{ s = localStorage.getItem('ak_sid') || ''; }catch(e){}
+    if(!/^[a-z0-9]{8,32}$/.test(s)){ s = (Date.now().toString(36) + Math.random().toString(36).slice(2, 12)).slice(0, 20); try{ localStorage.setItem('ak_sid', s); }catch(e){} }
+    return s;
+  }
+  function pingYubor(){
+    try{ fetch(FN + 'auksion', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true, body: JSON.stringify({ action: 'ping', sid: sidOl(), lot: S.ochiq || '', token: S.token || '' }) }).catch(() => {}); }catch(e){}
+  }
   async function och(){
+    shriftYukla();
     skelet();
     if(!ULANDI){
       ULANDI = true;
@@ -518,6 +576,7 @@
     }
     await Promise.all([royxatOl(), menniOl()]);
     chizRoyxat();
+    pingYubor(); clearInterval(S.tmPing); S.tmPing = setInterval(() => { if(!document.hidden && location.hash.indexOf('auksion') > -1) pingYubor(); }, 20000);
     clearInterval(S.tmMen); S.tmMen = setInterval(() => { if(!document.hidden && location.hash.indexOf('auksion') > -1) holatniKuzat(); }, 8000);
     clearInterval(S.tmRoy); S.tmRoy = setInterval(() => { if(!document.hidden && !S.ochiq && location.hash.indexOf('auksion') > -1) royxatOl(); }, 2500);
     clearInterval(S.tmTik); S.tmTik = setInterval(() => { if(!document.hidden) tik(); }, 1000);

@@ -14,7 +14,7 @@
   const sv = (ts) => { const d = new Date(Number(ts) + 5 * 3600000); return p2(d.getUTCDate()) + '.' + p2(d.getUTCMonth() + 1) + '.' + d.getUTCFullYear() + ' ' + p2(d.getUTCHours()) + ':' + p2(d.getUTCMinutes()); };
   const raqam = (d9) => { const s = String(d9 || ''); return s.length === 9 ? '+998 ' + s.slice(0, 2) + ' ' + s.slice(2, 5) + '-' + s.slice(5, 7) + '-' + s.slice(7) : s; };
   const toast = (m, t) => { if(typeof panelToast === 'function') panelToast(m, t); else alert(m); };
-  const S = { bolim: 'lotlar', lotlar: [], ish: [], filtr: 'kutish', tm: 0 };
+  const S = { bolim: 'lotlar', lotlar: [], ish: [], filtr: 'kutish', tm: 0, eski: {} };
 
   async function api(action, extra, qayta){
     const u = firebase.auth().currentUser; if(!u) throw new Error('Avval tizimga kiring');
@@ -35,7 +35,7 @@
     const p = $('#paneAuksion'); if(!p || p.dataset.tayyor) return p;
     p.dataset.tayyor = '1';
     p.innerHTML = '<div class="aup">' +
-      '<div class="aup-h"><div><h2>🔨 VIP Auksion</h2><p>Haftalik ochiq auksion: lot yarating, ishtirokchilarni tasdiqlang, savdoni jonli kuzating.</p></div>' +
+      '<div class="aup-h"><div><h2>🔨 VIP Auksion <span class="aup-jonli" id="auJonli"><i></i>JONLI</span></h2><p>Haftalik ochiq auksion: lot yarating, ishtirokchilarni tasdiqlang, savdoni jonli kuzating.</p></div>' +
         '<button type="button" class="aup-btn asosiy" data-au-yangi>+ Yangi lot</button></div>' +
       '<div class="aup-stat" id="auStat"></div>' +
       '<div class="aup-tab"><button type="button" data-au-b="lotlar" class="on">Lotlar</button><button type="button" data-au-b="ish">Ishtirokchilar <span id="auKutSon" class="aup-son" hidden>0</span></button>' +
@@ -49,8 +49,12 @@
     const f = S.lotlar.filter(l => l.holat === 'faol' || l.holat === 'yopilmoqda'), r = S.lotlar.filter(l => l.holat === 'rejada');
     const y = S.lotlar.filter(l => l.holat === 'yakunlandi' && l.natija && l.natija.narx);
     const kut = S.ish.filter(i => i.holat === 'kutish').length;
-    $('#auStat').innerHTML = [['Jonli lotlar', f.length, 'g'], ['Rejada', r.length, 'b'], ['Sotilgan', y.length + ' · ' + son(y.reduce((a, l) => a + l.natija.narx, 0)) + ' so‘m', 'o'], ['Tekshiruvda', kut, kut ? 'a' : 'n'], ['Tasdiqlangan ishtirokchi', S.ish.filter(i => i.holat === 'tasdiq').length, 'n']]
-      .map(x => '<div class="aup-s ' + x[2] + '"><span>' + x[0] + '</span><b>' + x[1] + '</b></div>').join('');
+    const st = S.stat || {};
+    const yangi = [['Jonli lotlar', f.length, 'g'], ['👁 Hozir onlayn', (st.onlayn || 0) + (S.onlIsh ? ' · ' + S.onlIsh + ' ishtirokchi' : ''), 'g'], ['Faol ishtirokchilar', st.ishtirokchi || 0, 'n'], ['Jami taklif (faol)', st.stavka || 0, 'o'], ['Rejada', r.length, 'b'], ['Sotilgan', y.length + ' · ' + son(y.reduce((a, l) => a + l.natija.narx, 0)) + ' so‘m', 'o'], ['Tekshiruvda', kut, kut ? 'a' : 'n'], ['Jami ro‘yxatdan o‘tgan', S.ish.length, 'n']];
+    const box = $('#auStat');
+    if(box.children.length !== yangi.length) box.innerHTML = yangi.map(x => '<div class="aup-s ' + x[2] + '"><span>' + x[0] + '</span><b>' + x[1] + '</b></div>').join('');
+    else yangi.forEach((x, i) => { const el = box.children[i], b = el.querySelector('b'); el.className = 'aup-s ' + x[2]; if(b.textContent !== String(x[1])){ b.textContent = x[1]; el.classList.add('oz'); setTimeout(() => el.classList.remove('oz'), 900); } });
+    const j = $('#auJonli'); if(j) j.title = 'Oxirgi yangilanish: ' + new Date().toLocaleTimeString();
     const b = $('#auKutSon'); if(b){ b.textContent = kut; b.hidden = !kut; }
     const t = $('#auTabSon'); if(t){ t.textContent = kut; t.style.display = kut ? '' : 'none'; }
   }
@@ -59,8 +63,9 @@
     if(!S.lotlar.length) return '<div class="aup-bosh">Hali lot yo‘q. <b>«+ Yangi lot»</b> tugmasi bilan birinchi auksionni e’lon qiling.</div>';
     return '<div class="aup-lotlar">' + S.lotlar.map(l => {
       const h = HOL[l.holat] || HOL.rejada, n = l.natija;
-      return '<div class="aup-lot ' + h[1] + '">' +
-        '<div class="aup-lot-h"><span class="aup-chip ' + h[1] + '">' + (h[1] === 'g' ? '<i></i>' : '') + h[0] + '</span><span class="aup-op">' + esc(l.operator || '') + '</span><span class="aup-id">№' + esc(String(l.id).slice(-5).toUpperCase()) + '</span></div>' +
+      const eski = S.eski[l.id], yangiS = eski !== undefined && eski !== l.stavkaSoni;
+      return '<div class="aup-lot ' + h[1] + (yangiS ? ' yangi' : '') + (l.qatnashchilar && l.qatnashchilar.length ? ' keng' : '') + '">' +
+        '<div class="aup-lot-h"><span class="aup-chip ' + h[1] + '">' + (h[1] === 'g' ? '<i></i>' : '') + h[0] + '</span><span class="aup-op">' + esc(l.operator || '') + '</span><span class="aup-koz" title="Hozir shu lotni ko‘rib turganlar">👁 ' + (l.onlayn || 0) + '</span><span class="aup-id">№' + esc(String(l.id).slice(-5).toUpperCase()) + '</span></div>' +
         '<div class="aup-raqam">' + esc(l.raqam) + '</div>' +
         '<div class="aup-g">' +
           '<div><span>Boshlang‘ich</span><b>' + son(l.boshNarx) + '</b></div>' +
@@ -70,6 +75,11 @@
         '<div class="aup-vaqt">🕐 ' + sv(l.boshlanish) + ' → ' + sv(l.tugash) + (l.uzaytirildi ? ' <em>(+' + l.uzaytirildi + '× uzaytirildi)</em>' : '') +
           (l.holat === 'faol' || l.holat === 'rejada' ? ' · <b data-au-tm data-t="' + (l.holat === 'rejada' ? l.boshlanish : l.tugash) + '"></b>' : '') + '</div>' +
         (l.yetakchi && l.holat !== 'yakunlandi' ? '<div class="aup-yet">👑 Yetakchi: <b>' + esc(l.yetakchi) + '</b> · ' + esc(raqam(l.yetakchiTel)) + '</div>' : '') +
+        (l.qatnashchilar ? '<div class="aup-qat"><div class="aup-qat-h"><b>Ishtirokchilar · ' + l.qatnashchilar.length + '</b><span>jonli <i></i></span></div>' +
+          (l.qatnashchilar.length ? '<table><thead><tr><th>#</th><th>Kod</th><th>F.I.Sh. / telefon</th><th>Eng yuqori</th><th>Taklif</th></tr></thead><tbody>' +
+            l.qatnashchilar.map((q, i) => '<tr class="' + (i === 0 && q.narx ? 'top' : '') + (q.holat === 'kutish' ? ' kut' : '') + '"><td>' + (i + 1) + '</td><td class="mono">' + esc(q.kod) + '</td><td><b>' + esc(q.fish || '—') + '</b>' + (q.holat === 'kutish' ? ' <em>tekshiruvda</em>' : '') + '<br><a href="tel:+998' + esc(q.tel || '') + '">' + esc(raqam(q.tel)) + '</a></td><td class="o">' + (q.narx ? son(q.narx) : '—') + '</td><td>' + (q.soni || 0) + '</td></tr>').join('') + '</tbody></table>'
+          : '<p class="aup-izoh">Hali hech kim taklif bermadi.</p>') +
+          (l.oxirgi && l.oxirgi.length ? '<div class="aup-oxirgi">' + l.oxirgi.slice(0, 5).map(o => '<span><b>' + esc(o.kod) + '</b> ' + son(o.narx) + ' · ' + sv(o.at).slice(-5) + '</span>').join('') + '</div>' : '') + '</div>' : '') +
         (l.holat === 'yakunlandi' ? '<div class="aup-nat">' + (n && n.kod ? '🏆 G‘olib <b>' + esc(n.kod) + '</b>' + (l.yetakchiTel ? ' · ' + esc(raqam(l.yetakchiTel)) : '') + ' · <b>' + son(n.narx) + ' so‘m</b><br><small>G‘olib bilan bog‘laning: 24 soat ichida to‘lov va shartnoma.</small>' : 'Stavkasiz yakunlandi') + '</div>' : '') +
         '<div class="aup-a">' +
           (!l.stavkaSoni && l.holat !== 'yakunlandi' && l.holat !== 'bekor' ? '<button type="button" class="aup-btn" data-au-tahrir="' + esc(l.id) + '">Tahrirlash</button>' : '') +
@@ -126,14 +136,17 @@
     if(!jim && !S.lotlar.length) $('#auTana').innerHTML = '<div class="aup-bosh">Yuklanmoqda…</div>';
     try{
       const [a, b] = await Promise.all([api('adm_royxat'), api('adm_ishtirokchilar')]);
-      S.lotlar = a.lotlar || []; S.ish = b.royxat || [];
+      S.lotlar = a.lotlar || []; S.ish = b.royxat || []; S.stat = a.stat || null; S.onlIsh = a.onlaynIshtirokchi || 0;
+      const t = $('#auTana'); if(t) t.classList.toggle('jim', !!jim);
       chiz();
+      S.eski = {}; S.lotlar.forEach(l => { S.eski[l.id] = l.stavkaSoni; });
     }catch(e){ if(!jim) $('#auTana').innerHTML = '<div class="aup-bosh xato">' + esc(e.message) + '</div>'; }
     clearInterval(S.tm);
     S.tm = setInterval(() => {
       const p = $('#paneAuksion'); if(!p || !p.offsetParent){ clearInterval(S.tm); return; }
       tik();
-      if(Date.now() % 15000 < 1000 && !document.hidden && !$('.aup-oyna')) yukla(true);
+      S.sanoq = (S.sanoq || 0) + 1;
+      if(S.sanoq % 5 === 0 && !document.hidden && !$('.aup-oyna') && !S.yuklanmoqda){ S.yuklanmoqda = true; yukla(true).finally(() => { S.yuklanmoqda = false; }); }
     }, 1000);
   }
 

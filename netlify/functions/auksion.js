@@ -64,6 +64,7 @@ function ommaviy(id, l, now) {
   return { id, raqam: raqamKor(l.d9), d9: l.d9, operator: l.operator || '', tavsif: l.tavsif || '', rasm: l.rasm || '',
     boshNarx: l.boshNarx, qadam: l.qadam, joriy: l.joriy || 0, stavkaSoni: l.stavkaSoni || 0, ishtirokchiSoni: (l.ishtirokchilar || []).length,
     boshlanish: l.boshlanish, tugash: l.tugash, uzaytirildi: l.uzaytirildi || 0, holat: holat(l, now),
+    kodlar: (l.ishtirokchilar || []).slice(-40), onlayn: 0,
     keyingi: keyingi(l), foiz: lotFoiz(l), hudud: l.hudud || 'Toshkent sh.', oxirgiAt: l.oxirgiAt || 0,
     yetakchi: l.yetakchiKod || '', natija: l.natija ? { narx: l.natija.narx, kod: l.natija.kod, at: l.natija.at } : null };
 }
@@ -114,6 +115,38 @@ async function muddatiOtganlarniYop() {
   const kerak = snap.docs.filter(d => holat(d.data(), now) === 'yopilmoqda');
   for (const d of kerak) await yopish(d.id);
   return kerak.length;
+}
+
+/* ---------- V295: JONLI KUZATUVCHILAR (hozir auksionni ko'rib turganlar) ----------
+   Har bir ochiq sahifa 20 soniyada bir "ping" yuboradi (sid — tasodifiy
+   brauzer belgisi, shaxsiy ma'lumot emas). Oxirgi 45 soniyada ping
+   yuborganlar — "onlayn". */
+const ONL = 'auksion_onlayn', ONL_OYNA = 45000;
+let ONL_KESH = { at: 0, v: null };
+async function onlaynOl() {
+  if (ONL_KESH.v && Date.now() - ONL_KESH.at < 3000) return ONL_KESH.v;
+  const chegara = Date.now() - ONL_OYNA;
+  const snap = await db.collection(ONL).where('at', '>=', chegara).limit(2000).get();
+  const lot = {}, tellar = new Set(); let jami = 0;
+  snap.docs.forEach(d => { const x = d.data(); jami++; if (x.lot) lot[x.lot] = (lot[x.lot] || 0) + 1; if (x.tel) tellar.add(x.tel); });
+  ONL_KESH = { at: Date.now(), v: { jami, lot, tellar: [...tellar] } };
+  return ONL_KESH.v;
+}
+async function ping(b, tel) {
+  const sid = String(b.sid || '').toLowerCase();
+  if (!/^[a-z0-9]{8,32}$/.test(sid)) return;
+  const lot = /^[\w-]{1,40}$/.test(String(b.lot || '')) ? String(b.lot) : '';
+  await db.collection(ONL).doc(sid).set({ at: Date.now(), lot, tel: tel || '' });
+  /* eski yozuvlarni vaqti-vaqti bilan tozalash */
+  if (Math.random() < 0.02) {
+    try { const eski = await db.collection(ONL).where('at', '<', Date.now() - 3600000).limit(200).get(); for (const d of eski.docs) await d.ref.delete(); } catch (e) {}
+  }
+}
+function statistika(lotlar, onl) {
+  const kodlar = new Set(); let stavka = 0;
+  lotlar.forEach(l => { if (l.holat !== 'yakunlandi') { (l.kodlar || []).forEach(k => kodlar.add(k)); stavka += l.stavkaSoni || 0; } l.onlayn = onl.lot[l.id] || 0; });
+  return { jonli: lotlar.filter(l => l.holat === 'faol' || l.holat === 'yopilmoqda').length, rejada: lotlar.filter(l => l.holat === 'rejada').length,
+    yakunlangan: lotlar.filter(l => l.holat === 'yakunlandi').length, ishtirokchi: kodlar.size, stavka, onlayn: onl.jami };
 }
 
 /* ---------- ommaviy o'qish (qisqa kesh) ---------- */
@@ -256,8 +289,26 @@ async function adminAmal(event, b) {
   const now = Date.now();
   if (b.action === 'adm_royxat') {
     await muddatiOtganlarniYop();
-    const snap = await db.collection(LOT).orderBy('tugash', 'desc').limit(100).get();
-    return { lotlar: snap.docs.map(d => Object.assign(ommaviy(d.id, d.data(), now), { yetakchiTel: d.data().yetakchiTel || '', natija: d.data().natija || null, kim: d.data().kim || '' })) };
+    const [snap, onl, ishS] = await Promise.all([
+      db.collection(LOT).orderBy('tugash', 'desc').limit(100).get(),
+      onlaynOl().catch(() => ({ jami: 0, lot: {}, tellar: [] })),
+      db.collection(ISH).limit(2000).get()
+    ]);
+    const kimKod = {}; ishS.docs.forEach(d => { const x = d.data(); if (x.kod) kimKod[x.kod] = { kod: x.kod, fish: x.fish || '', tel: x.tel || d.id, holat: x.holat || '' }; });
+    const lotlar = [];
+    for (const d of snap.docs) {
+      const x = d.data(), o = Object.assign(ommaviy(d.id, x, now), { yetakchiTel: x.yetakchiTel || '', natija: x.natija || null, kim: x.kim || '', onlayn: onl.lot[d.id] || 0 });
+      /* faol/rejadagi lotlar: kim qancha taklif bergani */
+      if (o.holat === 'faol' || o.holat === 'rejada' || o.holat === 'yopilmoqda') {
+        const st = await db.collection(LOT).doc(d.id).collection('stavkalar').orderBy('at', 'desc').limit(200).get();
+        const eng = {};
+        st.docs.forEach(s => { const y = s.data(); if (!eng[y.kod] || y.narx > eng[y.kod].narx) eng[y.kod] = { narx: y.narx, at: y.at, soni: 0 }; eng[y.kod].soni++; });
+        o.qatnashchilar = (x.ishtirokchilar || []).map(k => Object.assign({ kod: k }, kimKod[k] || {}, eng[k] || { narx: 0, soni: 0 })).sort((a, b) => b.narx - a.narx);
+        o.oxirgi = st.docs.slice(0, 8).map(s => { const y = s.data(); return { kod: y.kod, narx: y.narx, at: y.at, fish: (kimKod[y.kod] || {}).fish || '' }; });
+      }
+      lotlar.push(o);
+    }
+    return { lotlar, stat: statistika(lotlar.filter(l => l.holat !== 'bekor'), onl), onlaynIshtirokchi: onl.tellar.length, now };
   }
   if (b.action === 'adm_lot_saqla') {
     const d9 = String(b.raqam || '').replace(/\D/g, '').slice(-9);
@@ -319,9 +370,13 @@ exports.handler = async function (event) {
       const kesh = { 'Cache-Control': 'public, max-age=0', 'Netlify-CDN-Cache-Control': 'public, s-maxage=1, stale-while-revalidate=2' };
       if (q.r === 'lot') {
         const v = await lotOl(String(q.id || '').slice(0, 40));
-        return v ? javob(200, { ok: true, now: Date.now(), lot: v }, kesh) : xato(404, 'Lot topilmadi');
+        if (!v) return xato(404, 'Lot topilmadi');
+        const onl = await onlaynOl().catch(() => ({ lot: {} }));
+        return javob(200, { ok: true, now: Date.now(), lot: Object.assign({}, v, { onlayn: onl.lot[v.id] || 0 }) }, kesh);
       }
-      return javob(200, { ok: true, now: Date.now(), lotlar: await royxat() }, kesh);
+      const [lotlar, onl] = await Promise.all([royxat(), onlaynOl().catch(() => ({ jami: 0, lot: {}, tellar: [] }))]);
+      const nusxa = lotlar.map(l => Object.assign({}, l));
+      return javob(200, { ok: true, now: Date.now(), lotlar: nusxa, stat: statistika(nusxa, onl) }, kesh);
     }
     if (event.httpMethod !== 'POST') return xato(405, 'Faqat GET/POST');
     let b = {}; try { b = JSON.parse(event.body || '{}'); } catch (e) {}
@@ -329,6 +384,7 @@ exports.handler = async function (event) {
       try { return javob(200, Object.assign({ ok: true }, await adminAmal(event, b))); }
       catch (e) { return xato(e.statusCode || 500, e.message || 'Xato'); }
     }
+    if (b.action === 'ping') { try { await ping(b, kabinetToken.ochib(b.token) || ''); } catch (e) {} return javob(200, { ok: true }); }
     const tel = kabinetToken.ochib(b.token);
     if (!tel) return javob(200, { ok: false, kirish: true, error: 'Avval Telegram orqali kabinetga kiring' });
     if (b.action === 'men') {
