@@ -92,7 +92,7 @@ function tekshir(p) {
   return null;
 }
 
-exports.handler = async function (event) {
+async function asosiy(event) {
   if (event.httpMethod === 'OPTIONS') return { statusCode: 204, headers: CORS, body: '' };
   if (event.httpMethod !== 'POST') return xato(405, 'Faqat POST');
 
@@ -203,4 +203,35 @@ exports.handler = async function (event) {
     console.error('API-BUYURTMA XATOSI:', err);
     return xato(500, "Buyurtma saqlanmadi. Biroz o'tib qayta urinib ko'ring.");
   }
+}
+
+/* V286: TELEGRAM MINI-ILOVA (tg.html) — App Check yo'q, shuning uchun
+   admin xabarini server o'zi yuboradi (`bildir: true`). Matn faqat
+   tekshirilgan payload maydonlaridan tuziladi; takroriy so'rovda
+   (takror) ikkinchi marta yuborilmaydi. */
+exports.handler = async function (event) {
+  const javob = await asosiy(event);
+  try {
+    if (javob.statusCode !== 200) return javob;
+    const k = JSON.parse(event.body || '{}');
+    if (k.bildir !== true) return javob;
+    const j = JSON.parse(javob.body || '{}');
+    if (!j.ok || !j.orderId || j.takror) return javob;
+    const p = k.payload || {};
+    const token = process.env.TELEGRAM_BOT_TOKEN, chatId = process.env.TELEGRAM_CHAT_ID;
+    if (!token || !chatId) return javob;
+    const tolov = p.paymentType === 'installment'
+      ? "💳 To'lov turi: Bo'lib to'lash — " + p.installmentMonths + ' oyga'
+      : "💵 To'lov turi: Naqt to'lov" + (p.currency === 'USD' ? '\n💲 Summa: ' + p.price + ' $' : '');
+    const text = '🔔 Yangi buyurtma\n\n📱 Buyurtma raqami: ' + p.number + '\n👤 Mijoz ismi: ' + p.name + '\n☎️ Ishlab turgan raqami: ' + p.phone +
+      '\n📍 Manzil: ' + p.region + '\n' + tolov + '\n🕐 Vaqti: ' + sanaVaqtUz(new Date()) + '\n🌐 Qayerdan: Telegram mini-ilova';
+    const r = await Promise.race([fetch('https://api.telegram.org/bot' + token + '/sendMessage', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chat_id: chatId, text, reply_markup: { inline_keyboard: [[{ text: "📞 Bog'lanildi", callback_data: 'st|' + j.orderId + '|B' }], [{ text: '✅ Yakunlandi', callback_data: 'st|' + j.orderId + '|Y' }], [{ text: '❌ Bekor qilindi', callback_data: 'st|' + j.orderId + '|C' }]] } }) }),
+      new Promise((_, rej) => setTimeout(() => rej(new Error('vaqt')), 4000))]);
+    const d = await r.json().catch(() => null);
+    if (d && d.ok && d.result && d.result.message_id && admin.apps.length) {
+      try { await admin.firestore().collection('orders').doc(j.orderId).update({ adminMessageId: d.result.message_id }); } catch (e) {}
+    }
+  } catch (e) { console.error('BILDIR', e && e.message); }
+  return javob;
 };

@@ -222,8 +222,8 @@ try{ if(localStorage.getItem('vip_avto_k') === '0') document.documentElement.cla
      assets/app.js boshidagi izoh). Yo'l ILDIZDAN boshlanadi —
      `/raqam/...` kabi chuqur manzillarda ham to'g'ri topilsin
      (ilgari shriftlarda aynan shu xato bo'lgan edi). -->
-<link rel="prefetch" as="style" href="/assets/sayt.css?v=281">
-<link rel="preload" as="script" href="/assets/app.js?v=281">
+<link rel="prefetch" as="style" href="/assets/sayt.css?v=288">
+<link rel="preload" as="script" href="/assets/app.js?v=288">
 <!-- V145: `preload` -> `prefetch`.
      `preload` brauzerga "bu fayl SHU SAHIFA uchun darhol kerak" deydi
      va uni birinchi chizish bilan RAQOBATLASHTIRADI. Firebase esa
@@ -847,14 +847,14 @@ html.low .screen.on { animation: auto ease 0s 1 normal none running none; }
      yuklanadi — aks holda sahifa avval TELEFON ko'rinishida chizilib, keyin
      kompyuter ko'rinishiga "sakrab" o'tardi. Telefonda bu ikki qator
      bloklamaydi (media mos kelmaydi) — tezlik avvalgidek qoladi. -->
-<link rel="stylesheet" href="/assets/sayt.css?v=281" media="(min-width: 700px)">
-<link rel="stylesheet" href="/assets/sayt-dizayn.css?v=281" media="(min-width: 700px)">
-<link rel="stylesheet" href="/assets/sayt.css?v=281" media="print" onload="this.media='all';this.onload=null">
+<link rel="stylesheet" href="/assets/sayt.css?v=288" media="(min-width: 700px)">
+<link rel="stylesheet" href="/assets/sayt-dizayn.css?v=288" media="(min-width: 700px)">
+<link rel="stylesheet" href="/assets/sayt.css?v=288" media="print" onload="this.media='all';this.onload=null">
 <!-- V156: rang va zichlik qatlami. sayt.css dan KEYIN yuklanadi —
      u faqat tokenlarni va bir nechta o'lchamni qayta belgilaydi. -->
-<link rel="stylesheet" href="/assets/sayt-dizayn.css?v=281" media="print" onload="this.media='all';this.onload=null">
-<noscript><link rel="stylesheet" href="/assets/sayt-dizayn.css?v=281"></noscript>
-<noscript><link rel="stylesheet" href="/assets/sayt.css?v=281"></noscript>
+<link rel="stylesheet" href="/assets/sayt-dizayn.css?v=288" media="print" onload="this.media='all';this.onload=null">
+<noscript><link rel="stylesheet" href="/assets/sayt-dizayn.css?v=288"></noscript>
+<noscript><link rel="stylesheet" href="/assets/sayt.css?v=288"></noscript>
 </head>
 <body>
 <!-- V159: jonli fon. Ikkita yumshoq dog' juda sekin suriladi.
@@ -883,6 +883,7 @@ html.low .screen.on { animation: auto ease 0s 1 normal none running none; }
       <a href="#/katalog" data-nav="catalog" data-t="Katalog">Katalog</a>
       <a href="#/aksiya" data-nav="aksiya" class="dh-ak" data-t="Aksiya">Aksiya</a>
       <a href="#/avto" data-nav="avto" data-t="Avto raqam">Avto raqam</a>
+      <a href="#/auksion" data-nav="auksion" class="dh-auk" data-t="Auksion">Auksion</a>
       <a href="#/ishonch" data-nav="ishonch" data-t="Kafolatlar">Kafolatlar</a>
       <a href="#/profil" data-nav="more" data-t="Profil">Profil</a>
     </nav>
@@ -918,6 +919,13 @@ html.low .screen.on { animation: auto ease 0s 1 normal none running none; }
 
     <div class="heroscroll" id="homeHero"></div>
     <div class="herodots" id="heroDots"></div>
+
+    <!-- V286: VIP AUKSION banneri -->
+    <a class="auk-banner" href="#/auksion" aria-label="VIP Auksion">
+      <span class="auk-b-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4l5 5M5 7l5 5M6 6l4 4M12 9l7 7a1.4 1.4 0 0 1-2 2l-7-7"/><path d="M3 20h9"/></svg></span>
+      <span class="auk-b-m"><b><i class="auk-b-nuq"></i><span data-t="VIP Auksion">VIP Auksion</span></b><small data-t="Noyob raqamlar ochiq savdoda — narxni siz belgilaysiz">Noyob raqamlar ochiq savdoda — narxni siz belgilaysiz</small></span>
+      <span class="auk-b-o" aria-hidden="true">→</span>
+    </a>
 
     <!-- ===== STORIES LENTASI =====
          V84 (mijoz so'rovi): lenta ENG TEPADAN olinib, Premium karusel
@@ -1053,6 +1061,17 @@ html.low .screen.on { animation: auto ease 0s 1 normal none running none; }
 <!-- =====================  AVTO RAQAMGA MOS (V212)  =====================
      Mashina raqamidagi sonlar qatnashgan telefon raqamlarini topadi.
      Mantiq: assets/app.js -> avtoMos() izohida. -->
+<!-- V286: VIP AUKSION -->
+<section class="screen" id="sc-auksion" data-route="auksion">
+  <header class="apbar">
+    <button class="iconbtn" data-go="home" aria-label="Orqaga">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg>
+    </button>
+    <div style="flex:1;min-width:0"><h1 data-t="VIP Auksion">VIP Auksion</h1></div>
+  </header>
+  <div id="akIlova" class="pad wrap" style="padding-top:10px"><div class="ak-sk" style="height:220px;border-radius:24px"></div></div>
+</section>
+
 <section class="screen" id="sc-avto" data-route="avto">
   <header class="apbar">
     <button class="iconbtn" data-go="home" aria-label="Orqaga">
@@ -1314,6 +1333,11 @@ html.low .screen.on { animation: auto ease 0s 1 normal none running none; }
     <div class="eyebrow" style="margin-top:22px" data-t="Bo'limlar">Bo'limlar</div>
     <div class="ptiles" style="margin-top:12px">
 
+      <a class="ptile rise" href="#/auksion">
+        <span class="pi" style="background:linear-gradient(135deg,#1b1406,#4a3510);color:#f5c451"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4l5 5M5 7l5 5M6 6l4 4M12 9l7 7a1.4 1.4 0 0 1-2 2l-7-7"/><path d="M3 20h9"/></svg></span>
+        <b data-t="VIP Auksion">VIP Auksion</b><i data-t="Jonli savdo">Jonli savdo</i>
+      </a>
+
       <!-- V254: Sevimlilar — pastki menyudan Profil ichiga ko'chdi -->
       <a class="ptile rise" href="#/sevimlilar">
         <span class="pi" style="background:var(--red-tint);color:var(--red)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.6-7-9.4A3.9 3.9 0 0 1 12 8a3.9 3.9 0 0 1 7 2.6c0 4.8-7 9.4-7 9.4z"></path></svg></span>
@@ -1566,7 +1590,7 @@ html.low .screen.on { animation: auto ease 0s 1 normal none running none; }
      izoh). Sabab: uch fayl sekin telefonda 793 ms asosiy oqimni band
      qilardi, holbuki katalog ular bilan emas, `api-index` funksiyasi
      bilan keladi. -->
-<script defer id="appJs" src="/assets/app.js?v=281" onerror="window.__APP_XATO=1"></script>
+<script defer id="appJs" src="/assets/app.js?v=288" onerror="window.__APP_XATO=1"></script>
 <!-- ==================================================================
      "JONSIZ SAYT" QALQONI (V138)
      ------------------------------------------------------------------
@@ -1596,7 +1620,7 @@ html.low .screen.on { animation: auto ease 0s 1 normal none running none; }
     qayta++;
     window.__APP_XATO = 0;
     var s = document.createElement('script');
-    s.src = '/assets/app.js?v=281&r=' + Date.now();
+    s.src = '/assets/app.js?v=288&r=' + Date.now();
     s.onerror = function(){ window.__APP_XATO = 1; };
     document.body.appendChild(s);
   }
@@ -1628,7 +1652,7 @@ html.low .screen.on { animation: auto ease 0s 1 normal none running none; }
     else if(window.__APP_XATO && qayta >= 2){
       /* ikki marta ham bo'lmadi — fayl bormi? */
       try{
-        fetch('/assets/app.js?v=281', { method:'HEAD', cache:'no-store' }).then(function(r){ if(r.status === 404) katta(); else kichikChiziq(); }, kichikChiziq);
+        fetch('/assets/app.js?v=288', { method:'HEAD', cache:'no-store' }).then(function(r){ if(r.status === 404) katta(); else kichikChiziq(); }, kichikChiziq);
       }catch(e){ kichikChiziq(); }
       return;
     }

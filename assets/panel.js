@@ -3595,7 +3595,9 @@ const TAB_PERM_MAP = {
   /* V282: Umumiy arxiv (hozircha kredit arxivi) */
   arxiv: 'credit',
   /* V283: Undiruv markazi */
-  undiruv: 'credit'
+  undiruv: 'credit',
+  /* V286: VIP Auksion */
+  auksion: 'numbers'
 };
 
 // Joriy adminning ruxsatlari — boshqa joylarda (masalan login paytida
@@ -4511,7 +4513,7 @@ setTimeout(()=>{
   groups.forEach(group => setTabGroupOpen(group, true, false));
 })();
 
-const TAB_PANE_MAP = { dashboard:'Dashboard', bazaraqam:'Bazaraqam', management:'Management', numbers:'Numbers', aksiya:'Aksiya', avto:'Avto', kuntavsiyasi:'Kuntavsiyasi', xabarlar:'Xabarlar', tolov:'Tolov', ai:'Ai', instagram:'Instagram', telegramai:'Telegramai', videos:'Videos', orders:'Orders', zakaz:'Zakaz', credit:'Credit', kreditstat:'Kreditstat', undiruv:'Undiruv', arxiv:'Arxiv', personalbase:'Personalbase', vazifalar:'Vazifalar', finance:'Finance', sessions:'Sessions', jurnal:'Jurnal', stats:'Stats', sellers:'Sellers', styles:'Styles', operators:'Operators', watch:'Watch', uzex:'Uzex', vakansiya:'Vakansiya', settings:'Settings', stories:'Stories', kanalpost:'Kanalpost' };
+const TAB_PANE_MAP = { dashboard:'Dashboard', bazaraqam:'Bazaraqam', management:'Management', numbers:'Numbers', aksiya:'Aksiya', avto:'Avto', kuntavsiyasi:'Kuntavsiyasi', xabarlar:'Xabarlar', tolov:'Tolov', ai:'Ai', instagram:'Instagram', telegramai:'Telegramai', videos:'Videos', orders:'Orders', zakaz:'Zakaz', credit:'Credit', kreditstat:'Kreditstat', undiruv:'Undiruv', arxiv:'Arxiv', auksion:'Auksion', personalbase:'Personalbase', vazifalar:'Vazifalar', finance:'Finance', sessions:'Sessions', jurnal:'Jurnal', stats:'Stats', sellers:'Sellers', styles:'Styles', operators:'Operators', watch:'Watch', uzex:'Uzex', vakansiya:'Vakansiya', settings:'Settings', stories:'Stories', kanalpost:'Kanalpost' };
 /* ==================================================================
    YUQORIDAGI YO'L KO'RSATKICHI
    Avval tepada doim "Boshqaruv paneli" deb turardi — ya'ni qayerda
@@ -4586,6 +4588,7 @@ document.querySelectorAll('.tab').forEach(tab=>{
     if(tab.dataset.tab === 'kreditstat'){ if(window.KSPanel) window.KSPanel.yukla(); }
     if(tab.dataset.tab === 'arxiv'){ if(window.ArxivPanel) window.ArxivPanel.yukla(); }
     if(tab.dataset.tab === 'undiruv'){ if(window.UndiruvPanel) window.UndiruvPanel.yukla(); }
+    if(tab.dataset.tab === 'auksion'){ if(window.AuksionPanel) window.AuksionPanel.yukla(); }
     if(tab.dataset.tab === 'finance'){ loadFinanceSummary(); }
     if(tab.dataset.tab === 'personalbase'){ loadPersonalBaseStats(); loadPersonalNumbersCount(); }
     if(tab.dataset.tab === 'vazifalar'){

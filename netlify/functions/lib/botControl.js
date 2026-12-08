@@ -16,7 +16,15 @@
 //                       bu holatdan qat'iy nazar autoReplyEnabled asosida
 //                       javob berilaveradi.
 
+/* V286: 30 soniyalik xotira keshi — har xabarda bazaga borilmaydi (bot tezroq javob beradi) */
+let BC_KESH = { at: 0, v: null };
 async function getBotControl(db){
+  if(BC_KESH.v && Date.now() - BC_KESH.at < 30000) return BC_KESH.v;
+  const v = await getBotControlXom(db);
+  BC_KESH = { at: Date.now(), v };
+  return v;
+}
+async function getBotControlXom(db){
   try{
     const doc = await db.collection('site_settings').doc('bot_control').get();
     const data = doc.exists ? doc.data() : {};

@@ -1640,6 +1640,8 @@ function kabEslab(tel, token){
   if(!TOKEN_SHAKLI.test(String(token||''))) return;
   try{ localStorage.setItem(KAB_KALIT, JSON.stringify({ tel, token, at: Date.now() })); }catch(e){}
   kukiYoz(KAB_COOKIE, token, 365);
+  /* V286: auksiondan kirishga kelgan bo'lsa — kirgach auksionga qaytaradi */
+  try{ if(!/^B/.test(token) && sessionStorage.getItem('ak_qayt')){ sessionStorage.removeItem('ak_qayt'); setTimeout(function(){ location.hash = '#/auksion'; }, 600); } }catch(e){}
 }
 function kabUnut(){
   kukiOchir(KAB_COOKIE);

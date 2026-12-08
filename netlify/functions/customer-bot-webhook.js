@@ -216,10 +216,17 @@ async function saveSession(chatId, session){
 /* Mijozning Telegram profil ismi va username'ini saqlaydi — admin panelidagi
    "mijozlar ro'yxati"da ko'rsatish uchun. Sessiya bilan bir hujjatda,
    merge:true bilan (bir-birini ustidan yozib yubormasligi uchun). */
+/* V286: profil faqat o'zgarganda yoki 6 soatda bir marta yoziladi
+   (ilgari HAR xabarda bazaga yozilardi — bu javobni sekinlashtirardi) */
+const PROFIL_KESH = new Map();
 async function saveCustomerProfile(chatId, from){
   if(!from) return;
   const name = [from.first_name, from.last_name].filter(Boolean).join(' ') || null;
   const username = from.username || null;
+  const kalit = String(chatId), imzo = (name || '') + '|' + (username || ''), eski = PROFIL_KESH.get(kalit);
+  if(eski && eski.imzo === imzo && Date.now() - eski.at < 6 * 3600000) return;
+  PROFIL_KESH.set(kalit, { imzo, at: Date.now() });
+  if(PROFIL_KESH.size > 5000) PROFIL_KESH.clear();
   try{
     await withRetry(() => db.collection('bot_sessions').doc(String(chatId)).set({ name, username, lastSeenAt: Date.now() }, { merge: true }));
   }catch(e){ /* muhim emas */ }
@@ -337,7 +344,9 @@ async function tg(method, payload){
   return res.json();
 }
 async function send(chatId, text, keyboard, opts){
-  await tg('sendChatAction', { chat_id: chatId, action: 'typing' });
+  /* V286: ilgari har xabardan OLDIN "yozmoqda..." alohida so'rov bilan
+     kutilardi — har javob ~0.3 s sekinlashardi. Xabar baribir darhol
+     ketadi, shuning uchun bu qadam olib tashlandi. */
   const payload = { chat_id: chatId, text };
   if(keyboard) payload.reply_markup = keyboard;
   if(opts && opts.html) payload.parse_mode = 'HTML';
@@ -391,8 +400,16 @@ function ilovaTugmasi(item){
   return { text: '📱 Ilovada ochish', web_app: { url: sayt + '/?r=' + encodeURIComponent(id) } };
 }
 
+/* V286: tezkor mini-ilova (tg.html) — katalog, qidiruv, buyurtma va
+   auksion Telegram ICHIDA, bot orqali xabar almashmasdan (oddiy
+   telefonda ham bir zumda). */
+function miniIlovaTugmalari(){
+  const sayt = (process.env.SITE_URL || 'https://vipraqamlar.uz').replace(/\/+$/, '');
+  return [{ text: '⚡ Tezkor katalog', web_app: { url: sayt + '/tg' } }, { text: '🔨 VIP Auksion', web_app: { url: sayt + '/tg?v=auk' } }];
+}
 function mainMenuKeyboard(){
   return replyKb([
+    miniIlovaTugmalari(),
     [BTN.CHOOSE],
     [BTN.PREMIUM, BTN.SALE],
     [BTN.ZAKAZ, BTN.MYORDERS],
@@ -1066,6 +1083,13 @@ const KB = require('./lib/kreditBot').yaratish({
 });
 
 exports.handler = async function (event) {
+  /* V286: "ISITISH" — bot-isitish jadvali har 4 daqiqada chaqiradi, shunda
+     funksiya "sovib" qolmaydi (birinchi xabarga 2–4 s kechikish yo'qoladi).
+     Hech qanday amal bajarilmaydi, faqat ulanish va keshlar tayyor turadi. */
+  if (event.headers && (event.headers['x-isitish'] || event.headers['X-Isitish'])) {
+    try { await getBotControl(db); } catch (e) {}
+    return { statusCode: 200, body: 'warm' };
+  }
   if (event.httpMethod !== 'POST') return { statusCode: 405, body: 'Method Not Allowed' };
 
   /* XAVFSIZLIK (V73): so'rov HAQIQATAN Telegram'dan kelganini
@@ -1094,12 +1118,15 @@ exports.handler = async function (event) {
     const cq = update.callback_query;
     const chatId = cq.message.chat.id;
     const data = cq.data;
-    await saveCustomerProfile(chatId, cq.from);
-    let session = await getSession(chatId);
-
-    // Har qanday tugma bosilganda — o'sha xabardagi tugmalarni darhol olib tashlaymiz,
-    // shunda mijoz eski tugmalarga chalg'imaydi, faqat oxirgi (joriy) tugmalar ko'rinadi.
-    await clearInlineButtons(chatId, cq.message.message_id);
+    /* V286: uchta mustaqil ish PARALLEL (ilgari ketma-ket ~0.8 s ketardi) */
+    const [, sess0] = await Promise.all([
+      saveCustomerProfile(chatId, cq.from),
+      getSession(chatId),
+      // Har qanday tugma bosilganda — o'sha xabardagi tugmalarni darhol olib tashlaymiz,
+      // shunda mijoz eski tugmalarga chalg'imaydi, faqat oxirgi (joriy) tugmalar ko'rinadi.
+      clearInlineButtons(chatId, cq.message.message_id)
+    ]);
+    let session = sess0;
 
     /* V215: kredit shartnomasi tugmalari (to'lov jadvali) */
     if(await KB.callback(chatId, data)){
@@ -1421,7 +1448,8 @@ exports.handler = async function (event) {
   if(!message) return { statusCode: 200, body: 'ok' };
   const chatId = message.chat.id;
   if(!tezlikOk(chatId)) return { statusCode: 200, body: 'ok' };   // flood — e'tiborsiz
-  await saveCustomerProfile(chatId, message.from);
+  /* V286: profil va seans PARALLEL o'qiladi/yoziladi */
+  const [, seansOldin] = await Promise.all([saveCustomerProfile(chatId, message.from), getSession(chatId)]);
 
   // --- Ovozli/audio xabar: bot o'qimaydi, mijozga javob yozmaydi — faqat
   //     adminga (siz) ismini raqamlangan ro'yxat qilib yuboradi ---
@@ -1433,7 +1461,7 @@ exports.handler = async function (event) {
   }
 
   const text = (message.text || '').trim();
-  let session = await getSession(chatId);
+  let session = seansOldin;
 
   /* ============ KABINETGA KIRISH: KOD YUBORISH (V131) ============
      Mijoz saytda telefon raqamini yozib «Kodni olish» ni bosadi.

@@ -3568,3 +3568,19 @@ html.low #nav{ background:linear-gradient(180deg, rgba(190,220,255,.08) 0%, rgba
 #avPlate #avH1::after{ display:none; }
 #avPlate #avH2::before{ left:.02em; }
 #avPlate #avH2::after{ right:.02em; }
+
+/* ===== V286: VIP AUKSION banneri (bosh sahifa) ===== */
+.auk-banner{display:flex;align-items:center;gap:12px;margin:14px 0 4px;padding:13px 14px;border-radius:18px;text-decoration:none;color:#fbe7b0;
+  background:radial-gradient(120% 140% at 0% 0%,#3a2a0c 0%,#14100a 55%,#0b0906 100%);border:1px solid rgba(245,196,81,.28);position:relative;overflow:hidden;box-shadow:0 8px 24px -14px rgba(120,80,10,.6)}
+.auk-banner::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,rgba(255,220,140,.16) 45%,transparent 60%);transform:translateX(-100%);animation:aukNur 4.5s ease-in-out infinite}
+@keyframes aukNur{0%,55%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
+.auk-b-ic{flex:0 0 42px;height:42px;border-radius:13px;display:grid;place-items:center;background:linear-gradient(145deg,#f7d57a,#c8901f);color:#1a1205;box-shadow:inset 0 1px 0 rgba(255,255,255,.5)}
+.auk-b-m{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.auk-b-m b{font-size:15px;letter-spacing:.02em;display:flex;align-items:center;gap:7px;color:#fff3cf}
+.auk-b-m small{font-size:12px;color:rgba(251,231,176,.72);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.auk-b-nuq{width:8px;height:8px;border-radius:50%;background:#ff4d4f;box-shadow:0 0 0 0 rgba(255,77,79,.6);animation:aukPuls 1.6s infinite}
+@keyframes aukPuls{70%{box-shadow:0 0 0 8px rgba(255,77,79,0)}100%{box-shadow:0 0 0 0 rgba(255,77,79,0)}}
+.auk-b-o{font-size:18px;color:#f5c451}
+.dh-nav .dh-auk{color:#b8860b}
+html[data-theme="dark"] .dh-nav .dh-auk{color:#f5c451}
+@media (prefers-reduced-motion:reduce){.auk-banner::after,.auk-b-nuq{animation:none}}
