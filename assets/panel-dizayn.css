@@ -4240,3 +4240,57 @@ td .ks-usd-n, b .ks-usd-n{ display:inline; margin-left:4px; }
 .aup-lot.keng{grid-column:1/-1}
 .aup-lot.keng .aup-qat table td:nth-child(2){white-space:nowrap}
 .aup-lot.keng .aup-qat td a{white-space:nowrap}
+
+/* ===================== V296: VIP Auksion — korporativ boshqaruv ===================== */
+.aup-tab{gap:4px;padding:4px;border-radius:14px;background:var(--panel);border:1px solid var(--line);flex-wrap:nowrap;overflow-x:auto}
+.aup-tab button{border:0;border-radius:10px;background:none;white-space:nowrap}
+.aup-tab button.on{background:var(--text);color:var(--bg,#fff)}
+.aup-son.q{background:#ef4444;color:#fff}
+.aup-ochiq{white-space:nowrap;padding:0 8px}
+.aup-asb{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.aup-asb .aup-f{margin:0}
+.aup-asb-o{display:flex;gap:8px;align-items:center;margin-left:auto}
+.aup-asb-o input{height:38px;min-width:240px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--text);font:500 13.5px inherit}
+.aup-btn.kichik{padding:6px 10px;font-size:12px}
+.aup-kpilar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:14px}
+@media (max-width:1100px){.aup-kpilar{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.aup-kpi{position:relative;overflow:hidden;padding:16px 18px;border-radius:16px;background:var(--panel);border:1px solid var(--line);display:grid;gap:6px;animation:pnKel .35s both}
+.aup-kpi::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--line)}
+.aup-kpi.oltin::before{background:linear-gradient(#f6e3a8,#c99a3b)}.aup-kpi.yashil::before{background:var(--green)}.aup-kpi.qizil::before{background:var(--red)}.aup-kpi.sariq::before{background:#F5A524}
+.aup-kpi span{font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.aup-kpi b{font-size:24px;font-weight:800;color:var(--text);letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.aup-kpi b i{font-style:normal;font-size:13px;font-weight:600;color:var(--muted)}
+.aup-kpi small{font-size:12px;color:var(--muted)}
+.aup-kpi.qizil b{color:var(--red)}
+.aup-ikki{display:grid;grid-template-columns:1.6fr 1fr;gap:12px;margin-bottom:14px}
+@media (max-width:1000px){.aup-ikki{grid-template-columns:1fr}}
+.aup-blok{padding:16px 18px;border-radius:16px;background:var(--panel);border:1px solid var(--line);display:grid;gap:12px;margin-bottom:14px}
+.aup-ikki .aup-blok{margin:0}
+.aup-blok.p0{padding:0;overflow:auto}
+.aup-blok-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.aup-blok-h b{font-size:15px;color:var(--text)}
+.aup-blok-h span{font-size:12px;color:var(--muted)}
+.aup-bar{display:grid;grid-template-columns:repeat(30,1fr);gap:3px;height:170px;align-items:end}
+.aup-bar div{height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px}
+.aup-bar i{display:block;width:100%;border-radius:4px 4px 1px 1px;background:linear-gradient(180deg,#f0cf86,#c99a3b);min-height:2px;transition:height .4s}
+.aup-bar div:hover i{filter:brightness(1.15)}
+.aup-bar small{font-size:10px;color:var(--muted);height:12px}
+.aup-opq{display:grid;grid-template-columns:110px 1fr auto;gap:10px;align-items:center;font-size:13px;color:var(--text)}
+.aup-opq small{color:var(--muted)}
+.aup-opq div{height:8px;border-radius:8px;background:var(--panel-2);overflow:hidden}
+.aup-opq div i{display:block;height:100%;background:linear-gradient(90deg,#c99a3b,#f0cf86);border-radius:8px}
+.aup-opq b{font-variant-numeric:tabular-nums}
+.aup-jad{width:100%;border-collapse:collapse;font-size:13px}
+.aup-jad th{position:sticky;top:0;background:var(--panel-2);text-align:left;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);padding:10px 12px;white-space:nowrap}
+.aup-jad td{padding:10px 12px;border-top:1px solid var(--line);color:var(--text);vertical-align:top}
+.aup-jad td small{color:var(--muted);font-size:11.5px}
+.aup-jad td a{color:var(--blue);text-decoration:none;white-space:nowrap}
+.aup-jad td.o{color:#c99a3b;font-weight:700;white-space:nowrap}
+.aup-jad td.g{color:var(--green);font-weight:700}
+.aup-jad td.amal{white-space:nowrap;text-align:right}
+.aup-jad td.amal .aup-btn+.aup-btn{margin-left:6px}
+.aup-jad tr:hover td{background:color-mix(in srgb,var(--panel-2) 60%,transparent)}
+.aup-jad tr.qizil td{background:color-mix(in srgb,var(--red) 6%,transparent)}
+.aup-chip.o{background:rgba(245,196,81,.15);color:#c99a3b}
+.aup-chip.n{background:var(--panel-2);color:var(--muted)}
+.aup-form small{font-weight:400;color:var(--muted)}

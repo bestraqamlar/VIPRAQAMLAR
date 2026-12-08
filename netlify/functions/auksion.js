@@ -47,6 +47,21 @@ const son = (n) => Math.round(Number(n) || 0).toString().replace(/\B(?=(\d{3})+(
 const sanaVaqt = (ts) => { const d = new Date(Number(ts) + 5 * 3600000); return p2(d.getUTCDate()) + '.' + p2(d.getUTCMonth() + 1) + '.' + d.getUTCFullYear() + ' ' + p2(d.getUTCHours()) + ':' + p2(d.getUTCMinutes()); };
 const raqamKor = (d9) => { const s = String(d9 || ''); return s.length === 9 ? '+998 ' + s.slice(0, 2) + ' ' + s.slice(2, 5) + '-' + s.slice(5, 7) + '-' + s.slice(7) : s; };
 
+/* ---------- V296: SOZLAMALAR (admin o'zgartiradi) ---------- */
+const ARIZA = 'auksion_ariza', JURNAL = 'auksion_jurnal';
+const SOZ_STD = { foiz: 15, zakalatFoiz: 0, uzaytirDaq: 2, tolovKun: 3, ishtirokTuri: 'Jismoniy va yuridik shaxslar', tolovMatn: '', komissiya: 0 };
+let SOZ_KESH = { at: 0, v: null };
+async function sozlama() {
+  if (SOZ_KESH.v && Date.now() - SOZ_KESH.at < 30000) return SOZ_KESH.v;
+  let v = {}; try { const s = await db.collection('auksion_meta').doc('sozlama').get(); v = s.exists ? s.data() : {}; } catch (e) {}
+  SOZ_KESH = { at: Date.now(), v: Object.assign({}, SOZ_STD, v) };
+  return SOZ_KESH.v;
+}
+async function jurnal(kim, amal, tafsil) {
+  try { await db.collection(JURNAL).add({ at: Date.now(), kim: String(kim || ''), amal, tafsil: String(tafsil || '').slice(0, 400) }); } catch (e) {}
+}
+const zakalatSumma = (l) => (Number(l.zakalatFoiz) > 0 ? Math.ceil(l.boshNarx * Number(l.zakalatFoiz) / 100 / 1000) * 1000 : 0);
+
 /* holat vaqtdan hisoblanadi (yozuvsiz) */
 function holat(l, now) {
   if (l.holat === 'bekor' || l.holat === 'yakunlandi') return l.holat;
@@ -66,7 +81,9 @@ function ommaviy(id, l, now) {
     boshlanish: l.boshlanish, tugash: l.tugash, uzaytirildi: l.uzaytirildi || 0, holat: holat(l, now),
     kodlar: (l.ishtirokchilar || []).slice(-40), onlayn: 0,
     keyingi: keyingi(l), foiz: lotFoiz(l), hudud: l.hudud || 'Toshkent sh.', oxirgiAt: l.oxirgiAt || 0,
-    yetakchi: l.yetakchiKod || '', natija: l.natija ? { narx: l.natija.narx, kod: l.natija.kod, at: l.natija.at } : null };
+    lotRaqam: l.lotRaqam || '', zakalatFoiz: Number(l.zakalatFoiz) || 0, zakalat: zakalatSumma(l), tezkorNarx: Number(l.tezkorNarx) || 0,
+    ishtirokTuri: l.ishtirokTuri || SOZ_STD.ishtirokTuri, yaratildi: l.yaratildi || 0,
+    yetakchi: l.yetakchiKod || '', natija: l.natija ? { narx: l.natija.narx, kod: l.natija.kod, at: l.natija.at, tezkor: !!l.natija.tezkor, tolov: l.natija.tolov || '' } : null };
 }
 
 /* ---------- Telegram ---------- */
@@ -97,17 +114,27 @@ async function yopish(id) {
     const s = await t.get(ref); if (!s.exists) return;
     const l = s.data(), now = Date.now();
     if (holat(l, now) !== 'yopilmoqda') return;
-    const n = l.yetakchiTel ? { narx: l.joriy, kod: l.yetakchiKod, tel: l.yetakchiTel, at: now } : { narx: 0, kod: '', at: now, sotilmadi: true };
+    const tk = (SOZ_KESH.v || SOZ_STD).tolovKun;
+    const n = l.yetakchiTel ? { narx: l.joriy, kod: l.yetakchiKod, tel: l.yetakchiTel, at: now, tolov: 'kutilmoqda', tolovMuddat: now + tk * 86400000 } : { narx: 0, kod: '', at: now, sotilmadi: true };
     t.update(ref, { holat: 'yakunlandi', natija: n });
     natija = Object.assign({ d9: l.d9 }, n);
   });
   if (natija) {
+    try { await zakalatlarniBelgila(id, natija.tel); } catch (e) {}
     await Promise.allSettled([
       adminga('🔨 <b>Auksion yakunlandi</b>\n\n📱 ' + raqamKor(natija.d9) + '\n' + (natija.sotilmadi ? '❌ Stavka bo‘lmadi — sotilmadi' : '🏆 G‘olib: <b>' + natija.kod + '</b> · +998' + natija.tel + '\n💰 Narx: <b>' + son(natija.narx) + ' so‘m</b>\n\n24 soat ichida g‘olib bilan bog‘laning.')),
       natija.tel ? mijozga(natija.tel, '🏆 <b>Tabriklaymiz! Siz auksion g‘olibisiz.</b>\n\n📱 ' + raqamKor(natija.d9) + '\n💰 Yakuniy narx: <b>' + son(natija.narx) + ' so‘m</b>\n\nOperatorimiz siz bilan bog‘lanadi. Qoidaga ko‘ra to‘lov 24 soat ichida amalga oshiriladi.') : null
     ]);
   }
   return natija;
+}
+/* yutqazganlar zakalati — «qaytarish kerak», g'olibniki — «ushlab turiladi» (to'lovgacha) */
+async function zakalatlarniBelgila(lotId, golibTel) {
+  const a = await db.collection(ARIZA).where('lotId', '==', lotId).limit(500).get();
+  for (const d of a.docs) {
+    const x = d.data(); if (x.holat !== 'tasdiq') continue;
+    await d.ref.update({ holat: x.tel === golibTel ? 'golib' : 'qaytarish', yangilandi: Date.now() });
+  }
 }
 async function muddatiOtganlarniYop() {
   const now = Date.now();
@@ -154,7 +181,7 @@ let KESH = { r: null, at: 0 }; const LOT_KESH = new Map();
 async function royxat() {
   if (KESH.r && Date.now() - KESH.at < 800) return KESH.r;
   const now = Date.now();
-  const snap = await db.collection(LOT).where('tugash', '>', now - 7 * 86400000).limit(60).get();
+  const snap = await db.collection(LOT).where('tugash', '>', now - 30 * 86400000).limit(150).get();
   let yop = false;
   const l = snap.docs.map(d => { const x = d.data(); if (holat(x, now) === 'yopilmoqda') yop = true; return ommaviy(d.id, x, now); })
     .filter(x => x.holat !== 'bekor')
@@ -197,6 +224,7 @@ async function royxatdan(tel, b) {
   const ref = db.collection(ISH).doc(tel);
   const eski = await ref.get();
   if (eski.exists && eski.data().holat === 'tasdiq') return 'Siz allaqachon tasdiqlangan ishtirokchisiz';
+  if (eski.exists && eski.data().holat === 'blok') return 'Siz auksionda qatnashishdan chetlatilgansiz: ' + (eski.data().sabab || '');
   /* bitta pasport — bitta ishtirokchi */
   const bir = await db.collection(ISH).where('pasport', '==', pasport).limit(2).get();
   if (bir.docs.some(d => d.id !== tel)) return 'Bu pasport bilan boshqa telefon raqamidan ro‘yxatdan o‘tilgan';
@@ -226,6 +254,15 @@ async function stavka(tel, b) {
   if (ish.data().holat !== 'tasdiq' && ish.data().holat !== 'kutish') return { e: 'Stavka qo‘yib bo‘lmaydi' };
   const kod = ish.data().kod;
   const ref = db.collection(LOT).doc(id);
+  const soz = await sozlama();
+  const UZ = Math.max(1, Number(soz.uzaytirDaq) || 2) * 60000;
+  {
+    const ls = await ref.get();
+    if (ls.exists && Number(ls.data().zakalatFoiz) > 0) {
+      const a = await db.collection(ARIZA).doc(id + '_' + tel).get();
+      if (!a.exists || a.data().holat !== 'tasdiq') return { e: a.exists && a.data().holat === 'kutish' ? 'Zakalatingiz hali tasdiqlanmadi — tasdiqlangach stavka qo‘ya olasiz' : 'Bu lotda qatnashish uchun avval zakalat to‘lab ariza bering' };
+    }
+  }
   let oldingi = null, lot = null;
   try {
     await db.runTransaction(async (t) => {
@@ -242,7 +279,7 @@ async function stavka(tel, b) {
       const patch = { joriy: narx, stavkaSoni: (l.stavkaSoni || 0) + 1, yetakchiTel: tel, yetakchiKod: kod, oxirgiAt: now };
       const ishtirok = Array.isArray(l.ishtirokchilar) ? l.ishtirokchilar : [];
       if (!ishtirok.includes(kod)) patch.ishtirokchilar = ishtirok.concat([kod]);
-      if (l.tugash - now < UZAYTIR) { patch.tugash = now + UZAYTIR; patch.uzaytirildi = (l.uzaytirildi || 0) + 1; }
+      if (l.tugash - now < UZ) { patch.tugash = now + UZ; patch.uzaytirildi = (l.uzaytirildi || 0) + 1; }
       t.update(ref, patch);
       t.set(ref.collection('stavkalar').doc(), { narx, kod, tel, at: now });
       oldingi = l.yetakchiTel && l.yetakchiTel !== tel ? { tel: l.yetakchiTel } : null;
@@ -252,6 +289,73 @@ async function stavka(tel, b) {
   LOT_KESH.delete(id); KESH = { r: null, at: 0 };
   if (oldingi) await mijozga(oldingi.tel, '⚡ <b>Stavkangizdan oshirildi!</b>\n\n📱 ' + raqamKor(lot.d9) + '\n💰 Yangi narx: <b>' + son(narx) + ' so‘m</b>\n⏱ Tugashi: ' + sanaVaqt(lot.tugash) + '\n\nYetakchilikni qaytarish uchun auksionni oching.');
   return { lot: await lotOl(id) };
+}
+
+/* ---------- V296: lotga ariza (zakalat) ---------- */
+async function ariza(tel, b) {
+  const id = String(b.id || '').slice(0, 40);
+  const [ish, ls] = await Promise.all([db.collection(ISH).doc(tel).get(), db.collection(LOT).doc(id).get()]);
+  if (!ish.exists) return { e: 'Avval ishtirokchi sifatida ro‘yxatdan o‘ting' };
+  if (!['kutish', 'tasdiq'].includes(ish.data().holat)) return { e: 'Ishtirokchi maqomingiz faol emas' };
+  if (!ls.exists) return { e: 'Lot topilmadi' };
+  const l = ls.data(), h = holat(l, Date.now());
+  if (h !== 'faol' && h !== 'rejada') return { e: 'Bu lot bo‘yicha arizalar qabul qilinmaydi' };
+  const ref = db.collection(ARIZA).doc(id + '_' + tel);
+  const e = await ref.get();
+  if (e.exists && ['kutish', 'tasdiq'].includes(e.data().holat)) return { ariza: e.data() };
+  const z = zakalatSumma(l);
+  const v = { lotId: id, tel, kod: ish.data().kod, fish: ish.data().fish || '', d9: l.d9, lotRaqam: l.lotRaqam || '', zakalat: z, holat: z ? 'kutish' : 'tasdiq', at: Date.now() };
+  await ref.set(v);
+  if (z) await adminga('💳 <b>Zakalat arizasi</b>\n\n📱 Lot: ' + raqamKor(l.d9) + (l.lotRaqam ? ' (' + l.lotRaqam + ')' : '') + '\n👤 ' + String(v.fish).replace(/[<>&]/g, '') + ' · ' + v.kod + '\n📞 +998' + tel + '\n💰 Zakalat: <b>' + son(z) + ' so‘m</b>\n\nTo‘lovni tekshirib, admin panel → VIP Auksion → Zakalatlar bo‘limida tasdiqlang.');
+  return { ariza: v };
+}
+/* ---------- V296: tezkor bitim (belgilangan narxda darhol sotib olish) ---------- */
+async function tezkor(tel, b) {
+  const id = String(b.id || '').slice(0, 40);
+  const ish = await db.collection(ISH).doc(tel).get();
+  if (!ish.exists || !['kutish', 'tasdiq'].includes(ish.data().holat)) return { e: 'Avval ishtirokchi sifatida ro‘yxatdan o‘ting' };
+  const ref = db.collection(LOT).doc(id);
+  const ls = await ref.get(); if (!ls.exists) return { e: 'Lot topilmadi' };
+  if (Number(ls.data().zakalatFoiz) > 0) { const a = await db.collection(ARIZA).doc(id + '_' + tel).get(); if (!a.exists || a.data().holat !== 'tasdiq') return { e: 'Avval zakalat to‘lab ariza bering' }; }
+  const kod = ish.data().kod, soz = await sozlama();
+  let l = null, now = Date.now(), oldingi = null;
+  try {
+    await db.runTransaction(async (t) => {
+      const s = await t.get(ref); l = s.data();
+      if (holat(l, now) !== 'faol') throw new Error('Tezkor bitim faqat jonli lotda mumkin');
+      const tn = Number(l.tezkorNarx) || 0;
+      if (!tn) throw new Error('Bu lotda tezkor bitim yo‘q');
+      if ((l.joriy || 0) >= tn) throw new Error('Joriy narx tezkor narxga yetgan — auksion davom etadi');
+      if (Number(b.narx) !== tn) throw new Error('Narx o‘zgardi — qayta urinib ko‘ring');
+      const ishtirok = Array.isArray(l.ishtirokchilar) ? l.ishtirokchilar : [];
+      oldingi = l.yetakchiTel && l.yetakchiTel !== tel ? l.yetakchiTel : null;
+      t.update(ref, { joriy: tn, stavkaSoni: (l.stavkaSoni || 0) + 1, yetakchiTel: tel, yetakchiKod: kod, oxirgiAt: now, tugash: now,
+        ishtirokchilar: ishtirok.includes(kod) ? ishtirok : ishtirok.concat([kod]), holat: 'yakunlandi',
+        natija: { narx: tn, kod, tel, at: now, tezkor: true, tolov: 'kutilmoqda', tolovMuddat: now + soz.tolovKun * 86400000 } });
+      t.set(ref.collection('stavkalar').doc(), { narx: tn, kod, tel, at: now, tezkor: true });
+    });
+  } catch (e) { return { e: e.message }; }
+  LOT_KESH.delete(id); KESH = { r: null, at: 0 };
+  try { await zakalatlarniBelgila(id, tel); } catch (e) {}
+  await Promise.allSettled([
+    adminga('⚡ <b>Tezkor bitim!</b>\n\n📱 ' + raqamKor(l.d9) + '\n🏆 ' + kod + ' · +998' + tel + '\n💰 <b>' + son(l.tezkorNarx) + ' so‘m</b>\n\nG‘olib bilan bog‘laning.'),
+    mijozga(tel, '🏆 <b>Tezkor bitim amalga oshdi!</b>\n\n📱 ' + raqamKor(l.d9) + '\n💰 ' + son(l.tezkorNarx) + ' so‘m\n\nTo‘lov muddati: ' + soz.tolovKun + ' kun. Operatorimiz bog‘lanadi.'),
+    oldingi ? mijozga(oldingi, '⚡ <b>Lot tezkor bitim orqali sotildi</b>\n\n📱 ' + raqamKor(l.d9)) : null
+  ]);
+  return { lot: await lotOl(id) };
+}
+/* ---------- V296: mening savdolarim ---------- */
+async function mening(tel) {
+  const ish = await db.collection(ISH).doc(tel).get();
+  const kod = ish.exists ? ish.data().kod : '';
+  const [ar, ls] = await Promise.all([
+    db.collection(ARIZA).where('tel', '==', tel).limit(100).get(),
+    kod ? db.collection(LOT).where('ishtirokchilar', 'array-contains', kod).limit(60).get() : Promise.resolve({ docs: [] })
+  ]);
+  const now = Date.now();
+  const lotlar = ls.docs.map(d => { const o = ommaviy(d.id, d.data(), now); o.menYetakchi = d.data().yetakchiKod === kod; o.menGolib = !!(d.data().natija && d.data().natija.kod === kod); return o; })
+    .filter(o => o.holat !== 'bekor').sort((a, b) => b.tugash - a.tugash);
+  return { kod, arizalar: ar.docs.map(d => d.data()), lotlar };
 }
 
 /* V290: rad etilgan ishtirokchining FAOL lotlardagi stavkalari bekor qilinadi:
@@ -320,24 +424,36 @@ async function adminAmal(event, b) {
     if (!(foiz >= 1 && foiz <= 100)) throw Object.assign(new Error('Oshish foizi 1–100% oralig‘ida bo‘lsin'), { statusCode: 400 });
     if (!(tugash - boshlanish >= MIN_DAVOM && tugash - boshlanish <= MAX_DAVOM)) throw Object.assign(new Error('Davomiyligi 10 daqiqadan 14 kungacha'), { statusCode: 400 });
     if (!(tugash > now)) throw Object.assign(new Error('Tugash vaqti kelajakda bo‘lsin'), { statusCode: 400 });
-    const data = { d9, operator: String(b.operator || '').slice(0, 20), tavsif: String(b.tavsif || '').trim().slice(0, 300), hudud: String(b.hudud || 'Toshkent sh.').trim().slice(0, 40), boshNarx, qadam, foiz, boshlanish, tugash, numberId: String(b.numberId || '').slice(0, 80) };
+    const soz = await sozlama();
+    const zakalatFoiz = b.zakalatFoiz == null || b.zakalatFoiz === '' ? Number(soz.zakalatFoiz) || 0 : Math.max(0, Math.min(50, Number(b.zakalatFoiz) || 0));
+    const tezkorNarx = Math.round(Number(b.tezkorNarx) || 0);
+    if (tezkorNarx && tezkorNarx <= boshNarx) throw Object.assign(new Error('Tezkor bitim narxi boshlang‘ich narxdan katta bo‘lsin'), { statusCode: 400 });
+    const data = { d9, operator: String(b.operator || '').slice(0, 20), tavsif: String(b.tavsif || '').trim().slice(0, 300), hudud: String(b.hudud || 'Toshkent sh.').trim().slice(0, 40), boshNarx, qadam, foiz, boshlanish, tugash, numberId: String(b.numberId || '').slice(0, 80),
+      zakalatFoiz, tezkorNarx, ishtirokTuri: String(b.ishtirokTuri || soz.ishtirokTuri).slice(0, 60) };
     if (b.id) {
       const ref = db.collection(LOT).doc(String(b.id));
       const s = await ref.get(); if (!s.exists) throw Object.assign(new Error('Lot topilmadi'), { statusCode: 404 });
       if (s.data().stavkaSoni) throw Object.assign(new Error('Stavka qo‘yilgan lotni o‘zgartirib bo‘lmaydi (faqat bekor qilish)'), { statusCode: 409 });
       await ref.update(Object.assign(data, { ozgardi: now, ozgartirdi: kim }));
       KESH = { r: null, at: 0 }; LOT_KESH.delete(String(b.id));
+      await jurnal(kim, 'Lot tahrirlandi', (s.data().lotRaqam || b.id) + ' · ' + raqamKor(d9));
       return { id: b.id };
     }
-    const ref = await db.collection(LOT).add(Object.assign(data, { joriy: 0, stavkaSoni: 0, ishtirokchilar: [], holat: 'reja', yaratildi: now, kim }));
+    let lotRaqam = '';
+    const sref = db.collection('auksion_meta').doc('lotSanoq');
+    await db.runTransaction(async (tx) => { const x = await tx.get(sref); const n = ((x.exists && x.data().n) || 0) + 1; tx.set(sref, { n }, { merge: true }); lotRaqam = 'VR-' + String(n).padStart(5, '0'); });
+    const ref = await db.collection(LOT).add(Object.assign(data, { lotRaqam, joriy: 0, stavkaSoni: 0, ishtirokchilar: [], holat: 'reja', yaratildi: now, kim }));
     KESH = { r: null, at: 0 };
+    await jurnal(kim, 'Lot yaratildi', lotRaqam + ' · ' + raqamKor(d9) + ' · ' + son(boshNarx) + ' so‘m');
     await adminga('🔨 <b>Yangi auksion lot</b>\n\n📱 ' + raqamKor(d9) + '\n💰 Boshlang‘ich: ' + son(boshNarx) + ' so‘m · har stavka +' + foiz + '%' + '\n🕐 ' + sanaVaqt(boshlanish) + ' — ' + sanaVaqt(tugash));
     return { id: ref.id };
   }
   if (b.action === 'adm_lot_bekor') {
     const ref = db.collection(LOT).doc(String(b.id || ''));
+    const bs = await ref.get();
     await ref.update({ holat: 'bekor', bekorAt: now, bekorKim: kim, bekorSabab: String(b.sabab || '').slice(0, 200) });
     KESH = { r: null, at: 0 }; LOT_KESH.delete(String(b.id));
+    await jurnal(kim, 'Lot bekor qilindi', ((bs.exists && bs.data().lotRaqam) || b.id) + (b.sabab ? ' · ' + b.sabab : ''));
     return {};
   }
   if (b.action === 'adm_ishtirokchilar') {
@@ -351,10 +467,115 @@ async function adminAmal(event, b) {
     const s = await ref.get(); if (!s.exists) throw Object.assign(new Error('Ishtirokchi topilmadi'), { statusCode: 404 });
     await ref.update({ holat: h, sabab: h === 'rad' ? String(b.sabab || 'Ma’lumotlar tasdiqlanmadi').slice(0, 200) : admin.firestore.FieldValue.delete(), tasdiqAt: now, tasdiqKim: kim });
     const bekorLot = h === 'rad' && s.data().kod ? await stavkalariniBekor(s.data().kod) : [];
+    await jurnal(kim, h === 'tasdiq' ? 'Ishtirokchi tasdiqlandi' : 'Ishtirokchi rad etildi', s.data().kod + ' · ' + (s.data().fish || '') + (h === 'rad' ? ' · ' + (b.sabab || '') : ''));
     await mijozga(tel, h === 'tasdiq'
       ? '✅ <b>Auksion ishtirokchisi sifatida tasdiqlandingiz!</b>\n\nSizning raqamingiz: <b>' + s.data().kod + '</b>\nEndi VIP raqamlar auksionida stavka qo‘yishingiz mumkin.'
       : '❌ <b>Auksionga arizangiz tasdiqlanmadi.</b>\nSabab: ' + String(b.sabab || 'ma’lumotlar tasdiqlanmadi').replace(/[<>&]/g, '') + (bekorLot.length ? '\nFaol auksionlardagi stavkalaringiz bekor qilindi.' : '') + '\n\nMa’lumotlarni tuzatib qayta yuborishingiz mumkin.');
     return { bekorLot: bekorLot.length };
+  }
+  /* ======== V296: korporativ boshqaruv ======== */
+  const xatoA = (m, k) => Object.assign(new Error(m), { statusCode: k || 400 });
+  if (b.action === 'adm_arizalar') {
+    const snap = await db.collection(ARIZA).orderBy('at', 'desc').limit(500).get();
+    return { royxat: snap.docs.map(d => Object.assign({ id: d.id }, d.data())) };
+  }
+  if (b.action === 'adm_ariza_holat') {
+    const ref = db.collection(ARIZA).doc(String(b.id || ''));
+    const a = await ref.get(); if (!a.exists) throw xatoA('Ariza topilmadi', 404);
+    const h = String(b.holat || '');
+    if (!['tasdiq', 'rad', 'qaytarildi', 'ushlandi'].includes(h)) throw xatoA('Holat noto‘g‘ri');
+    await ref.update({ holat: h, sabab: String(b.sabab || '').slice(0, 200), yangilandi: now, kim });
+    const x = a.data();
+    await jurnal(kim, { tasdiq: 'Zakalat tasdiqlandi', rad: 'Zakalat rad etildi', qaytarildi: 'Zakalat qaytarildi', ushlandi: 'Zakalat ushlab qolindi' }[h], (x.lotRaqam || x.lotId) + ' · ' + x.kod + ' · ' + son(x.zakalat) + ' so‘m');
+    if (h === 'tasdiq') await mijozga(x.tel, '✅ <b>Zakalatingiz tasdiqlandi!</b>\n\n📱 Lot: ' + raqamKor(x.d9) + '\nEndi shu lotda stavka qo‘yishingiz mumkin.');
+    if (h === 'rad') await mijozga(x.tel, '❌ <b>Zakalat tasdiqlanmadi</b>\n\n📱 Lot: ' + raqamKor(x.d9) + (b.sabab ? '\nSabab: ' + String(b.sabab).replace(/[<>&]/g, '') : ''));
+    if (h === 'qaytarildi') await mijozga(x.tel, '💸 <b>Zakalatingiz qaytarildi</b>\n\n📱 Lot: ' + raqamKor(x.d9) + '\n💰 ' + son(x.zakalat) + ' so‘m');
+    return {};
+  }
+  if (b.action === 'adm_tolov') {
+    const ref = db.collection(LOT).doc(String(b.id || ''));
+    const ls = await ref.get(); if (!ls.exists || !ls.data().natija || !ls.data().natija.kod) throw xatoA('G‘olib yo‘q', 404);
+    const n = Object.assign({}, ls.data().natija, { tolov: 'tolandi', tolanganAt: now, tolovKim: kim });
+    await ref.update({ natija: n }); LOT_KESH.delete(ls.id); KESH = { r: null, at: 0 };
+    await jurnal(kim, 'To‘lov qabul qilindi', (ls.data().lotRaqam || ls.id) + ' · ' + n.kod + ' · ' + son(n.narx) + ' so‘m');
+    await mijozga(n.tel, '✅ <b>To‘lovingiz qabul qilindi!</b>\n\n📱 ' + raqamKor(ls.data().d9) + '\nRaqam sizning nomingizga rasmiylashtiriladi.');
+    return {};
+  }
+  if (b.action === 'adm_golib_bekor') {
+    /* g'olib to'lamadi: zakalati ushlanadi, ishtirokchi bloklanadi, raqam keyingi eng yuqori taklif egasiga o'tadi */
+    const ref = db.collection(LOT).doc(String(b.id || ''));
+    const ls = await ref.get(); const l = ls.exists ? ls.data() : null;
+    if (!l || !l.natija || !l.natija.kod) throw xatoA('G‘olib yo‘q', 404);
+    const eski = l.natija, bekorlar = (eski.bekorlar || []).concat([eski.kod]);
+    const st = await ref.collection('stavkalar').get();
+    const eng = {};
+    st.docs.forEach(d => { const y = d.data(); if (bekorlar.includes(y.kod)) return; if (!eng[y.kod] || y.narx > eng[y.kod].narx) eng[y.kod] = y; });
+    const keyingiG = Object.values(eng).sort((a, c) => c.narx - a.narx)[0];
+    const soz = await sozlama();
+    const yangi = keyingiG ? { narx: keyingiG.narx, kod: keyingiG.kod, tel: keyingiG.tel, at: now, tolov: 'kutilmoqda', tolovMuddat: now + soz.tolovKun * 86400000, bekorlar, oldingi: eski.kod }
+                           : { narx: 0, kod: '', at: now, sotilmadi: true, bekorlar, oldingi: eski.kod };
+    await ref.update({ natija: yangi, joriy: yangi.narx || l.joriy, yetakchiKod: yangi.kod || admin.firestore.FieldValue.delete(), yetakchiTel: yangi.tel || admin.firestore.FieldValue.delete() });
+    LOT_KESH.delete(ls.id); KESH = { r: null, at: 0 };
+    try { await db.collection(ARIZA).doc(ls.id + '_' + eski.tel).set({ holat: 'ushlandi', yangilandi: now }, { merge: true }); } catch (e) {}
+    try { await db.collection(ISH).doc(eski.tel).set({ holat: 'blok', sabab: 'G‘olib bo‘lib to‘lov qilmadi (' + (l.lotRaqam || ls.id) + ')' }, { merge: true }); } catch (e) {}
+    await jurnal(kim, 'G‘olib bekor qilindi', (l.lotRaqam || ls.id) + ' · ' + eski.kod + ' → ' + (yangi.kod || 'sotilmadi') + (b.sabab ? ' · ' + b.sabab : ''));
+    await Promise.allSettled([
+      mijozga(eski.tel, '❌ <b>G‘oliblik bekor qilindi</b>\n\n📱 ' + raqamKor(l.d9) + '\nTo‘lov belgilangan muddatda amalga oshirilmadi. Qoidaga ko‘ra zakalat qaytarilmaydi.'),
+      yangi.tel ? mijozga(yangi.tel, '🏆 <b>Siz endi g‘olibsiz!</b>\n\n📱 ' + raqamKor(l.d9) + '\n💰 Sizning taklifingiz: <b>' + son(yangi.narx) + ' so‘m</b>\nOldingi g‘olib to‘lov qilmadi. To‘lov muddati: ' + soz.tolovKun + ' kun.') : null
+    ]);
+    return { yangi };
+  }
+  if (b.action === 'adm_sozlama') return { sozlama: await sozlama() };
+  if (b.action === 'adm_sozlama_saqla') {
+    const v = {
+      foiz: Math.max(1, Math.min(100, Math.round(Number(b.foiz) || 15))),
+      zakalatFoiz: Math.max(0, Math.min(50, Number(b.zakalatFoiz) || 0)),
+      uzaytirDaq: Math.max(1, Math.min(30, Math.round(Number(b.uzaytirDaq) || 2))),
+      tolovKun: Math.max(1, Math.min(30, Math.round(Number(b.tolovKun) || 3))),
+      komissiya: Math.max(0, Math.min(30, Number(b.komissiya) || 0)),
+      ishtirokTuri: String(b.ishtirokTuri || SOZ_STD.ishtirokTuri).slice(0, 60),
+      tolovMatn: String(b.tolovMatn || '').slice(0, 600)
+    };
+    await db.collection('auksion_meta').doc('sozlama').set(v, { merge: true });
+    SOZ_KESH = { at: 0, v: null };
+    await jurnal(kim, 'Sozlamalar o‘zgartirildi', 'oshish ' + v.foiz + '% · zakalat ' + v.zakalatFoiz + '% · uzaytirish ' + v.uzaytirDaq + ' daq · to‘lov ' + v.tolovKun + ' kun');
+    return { sozlama: await sozlama() };
+  }
+  if (b.action === 'adm_jurnal') {
+    const snap = await db.collection(JURNAL).orderBy('at', 'desc').limit(300).get();
+    return { royxat: snap.docs.map(d => d.data()) };
+  }
+  if (b.action === 'adm_dashboard') {
+    const [ls, ar, ish] = await Promise.all([db.collection(LOT).orderBy('tugash', 'desc').limit(300).get(), db.collection(ARIZA).limit(1000).get(), db.collection(ISH).limit(3000).get()]);
+    const L = ls.docs.map(d => Object.assign({ id: d.id }, d.data())).filter(l => l.holat !== 'bekor');
+    const yak = L.filter(l => l.holat === 'yakunlandi');
+    const sotilgan = yak.filter(l => l.natija && l.natija.kod);
+    const tolangan = sotilgan.filter(l => l.natija.tolov === 'tolandi');
+    const kutilmoqda = sotilgan.filter(l => l.natija.tolov !== 'tolandi');
+    const muddatiOtgan = kutilmoqda.filter(l => l.natija.tolovMuddat && l.natija.tolovMuddat < now);
+    const osish = sotilgan.map(l => l.natija.narx / Math.max(1, l.boshNarx) - 1);
+    const kun = {}; for (let i = 29; i >= 0; i--) { const d = new Date(now + 5 * 3600000 - i * 86400000); kun[d.toISOString().slice(0, 10)] = { summa: 0, soni: 0 }; }
+    sotilgan.forEach(l => { const k = new Date(l.natija.at + 5 * 3600000).toISOString().slice(0, 10); if (kun[k]) { kun[k].summa += l.natija.narx; kun[k].soni++; } });
+    const op = {}; sotilgan.forEach(l => { const o = l.operator || '—'; op[o] = op[o] || { soni: 0, summa: 0 }; op[o].soni++; op[o].summa += l.natija.narx; });
+    const arz = ar.docs.map(d => d.data());
+    const ishD = ish.docs.map(d => d.data());
+    return {
+      kpi: {
+        jamiLot: L.length, faol: L.filter(l => holat(l, now) === 'faol').length, rejada: L.filter(l => holat(l, now) === 'rejada').length,
+        yakunlangan: yak.length, sotilgan: sotilgan.length, sotilmadi: yak.length - sotilgan.length,
+        sotuvSumma: sotilgan.reduce((a, l) => a + l.natija.narx, 0), tolanganSumma: tolangan.reduce((a, l) => a + l.natija.narx, 0),
+        kutilayotganSumma: kutilmoqda.reduce((a, l) => a + l.natija.narx, 0), muddatiOtgan: muddatiOtgan.length,
+        boshSumma: sotilgan.reduce((a, l) => a + l.boshNarx, 0), ortachaOsish: osish.length ? osish.reduce((a, x) => a + x, 0) / osish.length : 0,
+        jamiStavka: L.reduce((a, l) => a + (l.stavkaSoni || 0), 0), tezkor: sotilgan.filter(l => l.natija.tezkor).length,
+        ishtirokchi: ishD.length, tasdiqlangan: ishD.filter(x => x.holat === 'tasdiq').length, tekshiruvda: ishD.filter(x => x.holat === 'kutish').length, blok: ishD.filter(x => x.holat === 'blok').length,
+        zakalatKutish: arz.filter(x => x.holat === 'kutish').length, zakalatUshlab: arz.filter(x => ['tasdiq', 'golib'].includes(x.holat)).reduce((a, x) => a + (x.zakalat || 0), 0),
+        zakalatQaytarish: arz.filter(x => x.holat === 'qaytarish').length
+      },
+      kunlik: Object.entries(kun).map(([k, v]) => ({ kun: k, summa: v.summa, soni: v.soni })),
+      operatorlar: Object.entries(op).map(([k, v]) => ({ operator: k, soni: v.soni, summa: v.summa })).sort((a, c) => c.summa - a.summa),
+      top: sotilgan.map(l => ({ id: l.id, lotRaqam: l.lotRaqam || '', raqam: raqamKor(l.d9), operator: l.operator, bosh: l.boshNarx, narx: l.natija.narx, osish: l.natija.narx / Math.max(1, l.boshNarx) - 1, stavka: l.stavkaSoni || 0 })).sort((a, c) => c.osish - a.osish).slice(0, 8),
+      golib: sotilgan.map(l => ({ id: l.id, lotRaqam: l.lotRaqam || '', raqam: raqamKor(l.d9), operator: l.operator || '', kod: l.natija.kod, tel: l.natija.tel, narx: l.natija.narx, at: l.natija.at, tolov: l.natija.tolov || 'kutilmoqda', tolovMuddat: l.natija.tolovMuddat || 0, tezkor: !!l.natija.tezkor, oldingi: l.natija.oldingi || '' })).sort((a, c) => c.at - a.at)
+    };
   }
   throw Object.assign(new Error('Noma’lum amal'), { statusCode: 400 });
 }
@@ -376,7 +597,9 @@ exports.handler = async function (event) {
       }
       const [lotlar, onl] = await Promise.all([royxat(), onlaynOl().catch(() => ({ jami: 0, lot: {}, tellar: [] }))]);
       const nusxa = lotlar.map(l => Object.assign({}, l));
-      return javob(200, { ok: true, now: Date.now(), lotlar: nusxa, stat: statistika(nusxa, onl) }, kesh);
+      const soz = await sozlama();
+      return javob(200, { ok: true, now: Date.now(), lotlar: nusxa, stat: statistika(nusxa, onl),
+        qoida: { foiz: soz.foiz, uzaytirDaq: soz.uzaytirDaq, tolovKun: soz.tolovKun, ishtirokTuri: soz.ishtirokTuri, zakalatFoiz: soz.zakalatFoiz } }, kesh);
     }
     if (event.httpMethod !== 'POST') return xato(405, 'Faqat GET/POST');
     let b = {}; try { b = JSON.parse(event.body || '{}'); } catch (e) {}
@@ -388,8 +611,9 @@ exports.handler = async function (event) {
     const tel = kabinetToken.ochib(b.token);
     if (!tel) return javob(200, { ok: false, kirish: true, error: 'Avval Telegram orqali kabinetga kiring' });
     if (b.action === 'men') {
-      const s = await db.collection(ISH).doc(tel).get();
-      return javob(200, { ok: true, tel, ishtirokchi: s.exists ? ishOmma(s.data()) : null });
+      const [s, ar, soz] = await Promise.all([db.collection(ISH).doc(tel).get(), db.collection(ARIZA).where('tel', '==', tel).limit(100).get(), sozlama()]);
+      const arizalar = {}; ar.docs.forEach(d => { arizalar[d.data().lotId] = d.data().holat; });
+      return javob(200, { ok: true, tel, ishtirokchi: s.exists ? ishOmma(s.data()) : null, arizalar, tolovMatn: soz.tolovMatn || '' });
     }
     if (b.action === 'royxatdan') {
       const x = await royxatdan(tel, b);
@@ -397,6 +621,9 @@ exports.handler = async function (event) {
       const s = await db.collection(ISH).doc(tel).get();
       return javob(200, { ok: true, ishtirokchi: ishOmma(s.data()) });
     }
+    if (b.action === 'ariza') { const r = await ariza(tel, b); return r.e ? xato(409, r.e) : javob(200, { ok: true, ariza: r.ariza }); }
+    if (b.action === 'tezkor') { const r = await tezkor(tel, b); return r.e ? xato(409, r.e) : javob(200, { ok: true, now: Date.now(), lot: r.lot }); }
+    if (b.action === 'mening') return javob(200, Object.assign({ ok: true }, await mening(tel)));
     if (b.action === 'stavka') {
       const r = await stavka(tel, b);
       return r.e ? javob(409, { ok: false, error: r.e, yangilandi: r.yangilandi, lot: r.lot, now: Date.now() }) : javob(200, { ok: true, now: Date.now(), lot: r.lot });
