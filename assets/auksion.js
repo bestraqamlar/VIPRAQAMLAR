@@ -158,11 +158,11 @@
     }
   }
   function menHolati(){
-    if(!S.token) return '<button type="button" class="ak-men kirish" data-ak-kir><span>🔐</span><div><b>' + T('Qatnashish uchun kiring', 'Войдите для участия') + '</b><small>' + T('Telegram orqali, 10 soniyada', 'Через Telegram') + '</small></div></button>';
+    if(!S.token) return '<button type="button" class="ak-men kirish" data-ak-kir><span>🔐</span><div><b>' + T('Ro‘yxatdan o‘tish / Kirish', 'Регистрация / Вход') + '</b><small>' + T('Telefon raqam + Telegram kodi, 20 soniyada', 'Телефон + код Telegram') + '</small></div></button>';
     if(!S.men) return '<button type="button" class="ak-men royxat" data-ak-royxat><span>📝</span><div><b>' + T('Ishtirokchi bo‘lish', 'Стать участником') + '</b><small>' + T('Pasport ma’lumotlari bilan ro‘yxatdan o‘ting', 'Регистрация с паспортом') + '</small></div></button>';
     if(S.men.holat === 'kutish') return '<div class="ak-men kutish"><span>⏳</span><div><b>' + T('Arizangiz tekshirilmoqda', 'Заявка на проверке') + '</b><small>№ ' + esc(S.men.kod) + ' · ' + T('odatda 1 soat ichida', 'обычно в течение часа') + '</small></div></div>';
     if(S.men.holat === 'rad') return '<button type="button" class="ak-men rad" data-ak-royxat><span>⚠️</span><div><b>' + T('Ariza qaytarildi', 'Заявка отклонена') + '</b><small>' + esc(S.men.sabab || '') + ' · ' + T('tuzatib qayta yuboring', 'исправьте') + '</small></div></button>';
-    return '<div class="ak-men tasdiq"><span>✓</span><div><b>' + T('Tasdiqlangan ishtirokchi', 'Подтверждённый участник') + '</b><small>№ ' + esc(S.men.kod) + ' · ' + esc(S.men.fish || '') + '</small></div></div>';
+    return '<div class="ak-men tasdiq"><span>✓</span><div><b>' + T('Tasdiqlangan ishtirokchi', 'Подтверждённый участник') + '</b><small>№ ' + esc(S.men.kod) + ' · ' + esc(S.men.fish || '') + '</small></div><button type="button" class="ak-chiq" data-ak-chiq>' + T('Chiqish', 'Выйти') + '</button></div>';
   }
   function skelet(){
     const ilova = $('#akIlova'); if(!ilova || ilova.dataset.tayyor) return;
@@ -315,12 +315,123 @@
   }
 
   /* ---------------- kirish ---------------- */
+  /* V289: KIRISH OYNASI — telefon → Telegram orqali 4 xonali kod.
+     Kodni Telegramning o'zi (rasmiy «Verification Codes» chati) yuboradi;
+     bu imkon bo'lmasa — botimiz orqali. Bir marta ro'yxatdan o'tgan
+     mijoz keyingi safar faqat shu kod bilan kiradi (ma'lumotlar saqlangan). */
   async function kirish(){
-    if(await tgKirish()){ await menniOl(); chizRoyxat(); if(S.lot) lotniYangila(S.lot); toast(T('✓ Kirdingiz', '✓ Вы вошли')); return; }
-    try{ sessionStorage.setItem('ak_qayt', '1'); }catch(e){}
-    lotYop();
-    location.hash = '#/kirish';
-    toast(T('Telegram orqali kodni oling — keyin auksionga qaytasiz', 'Получите код в Telegram'));
+    if(await tgKirish()){ await kirdi(); return; }
+    kirishOyna();
+  }
+  async function kirdi(){
+    await menniOl(); S.imzo = ''; chizRoyxat(); if(S.lot) lotniYangila(S.lot, true);
+    if(S.men){ toast(T('✓ Xush kelibsiz! Siz ', '✓ Добро пожаловать! Вы ') + S.men.kod); }
+    else{ toast(T('✓ Kirdingiz. Endi bir marta ro‘yxatdan o‘ting', '✓ Вы вошли. Пройдите регистрацию')); setTimeout(royxatOyna, 450); }
+  }
+  const telFmt = (d) => (d.length > 0 ? d.slice(0, 2) : '') + (d.length > 2 ? ' ' + d.slice(2, 5) : '') + (d.length > 5 ? ' ' + d.slice(5, 7) : '') + (d.length > 7 ? ' ' + d.slice(7, 9) : '');
+  function kirishOyna(){
+    const TG_IKON = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M21.5 4.2 18.4 19c-.2 1-.9 1.3-1.8.8l-4.7-3.5-2.3 2.2c-.3.3-.5.5-1 .5l.3-4.8 8.8-7.9c.4-.3-.1-.5-.6-.2L6.2 13 1.5 11.6c-1-.3-1-1 .2-1.5L20.1 3c.9-.3 1.6.2 1.4 1.2z"/></svg>';
+    const m = document.createElement('div'); m.className = 'ak-oyna on ak-kir'; m.setAttribute('role', 'dialog');
+    let tel = '', taymer = 0, havola = '';
+    m.innerHTML = '<div class="ak-quti">' +
+      '<button type="button" class="ak-x" data-y aria-label="Yopish">✕</button>' +
+      '<div class="ak-kq" data-q="1">' +
+        '<div class="ak-kir-ic">' + TG_IKON + '</div>' +
+        '<b class="ak-kir-s">' + T('Auksionga kirish', 'Вход в аукцион') + '</b>' +
+        '<p class="ak-kir-p">' + T('Telefon raqamingizni yozing — Telegram orqali 4 xonali kod yuboramiz. Ro‘yxatdan bir marta o‘tasiz, keyin faqat kod bilan kirasiz.', 'Введите номер — пришлём код в Telegram.') + '</p>' +
+        '<label class="ak-tel"><span>+998</span><input id="kTel" type="tel" inputmode="numeric" autocomplete="tel-national" placeholder="90 123 45 67" maxlength="12"></label>' +
+        '<button type="button" class="ak-asosiy katta ak-tgb" data-kod>' + TG_IKON + ' ' + T('Telegram orqali kod olish', 'Получить код в Telegram') + '</button>' +
+        '<small class="ak-kir-i">' + T('Kod shu raqamga ochilgan Telegram akkauntingizga keladi', 'Код придёт в ваш Telegram') + '</small>' +
+      '</div>' +
+      '<div class="ak-kq" data-q="2" hidden>' +
+        '<div class="ak-kir-ic ok">✈️</div>' +
+        '<b class="ak-kir-s">' + T('Kodni kiriting', 'Введите код') + '</b>' +
+        '<p class="ak-kir-p" id="kXabar"></p>' +
+        '<a class="ak-asosiy ak-botb" id="kBot" target="_blank" rel="noopener" hidden>' + TG_IKON + ' ' + T('Botni ochib kodni olish', 'Открыть бота') + '</a>' +
+        '<div class="ak-otp" id="kOtp">' + [0, 1, 2, 3].map(i => '<input inputmode="numeric" maxlength="1" autocomplete="' + (i ? 'off' : 'one-time-code') + '" aria-label="' + (i + 1) + '-raqam">').join('') + '</div>' +
+        '<button type="button" class="ak-asosiy katta" data-tekshir>' + T('Kirish', 'Войти') + '</button>' +
+        '<div class="ak-kir-a"><button type="button" data-orqa>← ' + T('Raqamni o‘zgartirish', 'Изменить номер') + '</button><button type="button" data-qayta disabled id="kQayta"></button></div>' +
+      '</div></div>';
+    document.body.appendChild(m);
+    const $m = (q) => m.querySelector(q);
+    const yop = () => { clearInterval(taymer); m.classList.remove('on'); setTimeout(() => m.remove(), 300); };
+    const bosqich = (n) => { m.querySelectorAll('.ak-kq').forEach(x => x.hidden = x.dataset.q !== String(n)); };
+    const ti = $m('#kTel');
+    try{ const o = JSON.parse(localStorage.getItem('vip_kabinet') || 'null'); if(o && /^\d{9}$/.test(o.tel || '')) ti.value = telFmt(o.tel); }catch(e){}
+    ti.addEventListener('input', () => { let d = ti.value.replace(/\D/g, ''); if(d.length > 9 && d.indexOf('998') === 0) d = d.slice(3); ti.value = telFmt(d.slice(0, 9)); });
+    setTimeout(() => ti.focus(), 350);
+    const otp = [...m.querySelectorAll('#kOtp input')];
+    const kodOl = () => otp.map(i => i.value).join('');
+    otp.forEach((inp, i) => {
+      inp.addEventListener('input', () => {
+        const v = inp.value.replace(/\D/g, '');
+        if(v.length > 1){ v.slice(0, 4).split('').forEach((c, k) => { if(otp[k]) otp[k].value = c; }); (otp[Math.min(v.length, 4) - 1] || inp).focus(); }
+        else{ inp.value = v; if(v && otp[i + 1]) otp[i + 1].focus(); }
+        otp.forEach(x => x.classList.toggle('t', !!x.value));
+        if(kodOl().length === 4) tekshir();
+      });
+      inp.addEventListener('keydown', (e) => { if(e.key === 'Backspace' && !inp.value && otp[i - 1]){ otp[i - 1].focus(); otp[i - 1].value = ''; otp[i - 1].classList.remove('t'); } });
+      inp.addEventListener('paste', (e) => { const t = (e.clipboardData && e.clipboardData.getData('text') || '').replace(/\D/g, ''); if(t.length >= 4){ e.preventDefault(); t.slice(0, 4).split('').forEach((c, k) => { otp[k].value = c; otp[k].classList.add('t'); }); otp[3].focus(); tekshir(); } });
+    });
+    const qaytaTaymer = (sek) => {
+      const b = $m('#kQayta'); let q = sek || 60; clearInterval(taymer);
+      const yoz = () => { b.disabled = q > 0; b.textContent = q > 0 ? T('Qayta yuborish', 'Повторно') + ' · 0:' + p2(q) : T('Kodni qayta yuborish', 'Отправить снова'); };
+      yoz(); taymer = setInterval(() => { q--; yoz(); if(q <= 0) clearInterval(taymer); }, 1000);
+    };
+    async function kodSo(btn){
+      tel = ti.value.replace(/\D/g, '');
+      if(tel.length !== 9){ ti.parentNode.classList.add('xato'); toast(T('Telefon raqamini to‘liq yozing', 'Введите номер полностью'), 'xato'); haptic('xato'); setTimeout(() => ti.parentNode.classList.remove('xato'), 1600); return; }
+      btn.disabled = true; btn.classList.add('band');
+      try{
+        const r = await fetch(FN + 'api-kabinet-kod', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'tg_kod', phone: tel }) });
+        const j = await r.json().catch(() => ({}));
+        if(!j.ok) throw new Error(j.error || T('Kod yuborilmadi — qayta urining', 'Не удалось отправить код'));
+        const raqam = '<b>+998 ' + esc(telFmt(tel)) + '</b>';
+        if(j.usul === 'bot'){
+          havola = j.havola || '';
+          $m('#kXabar').innerHTML = T('Kodni botimiz yuboradi: pastdagi tugmani bosing, Telegramda «Start» va «Raqamimni yuborish» ni bosing — 4 xonali kod keladi. Raqam: ', 'Код пришлёт наш бот. Номер: ') + raqam;
+          const a = $m('#kBot'); a.href = havola; a.hidden = false;
+          try{ window.open(havola, '_blank'); }catch(e){}
+        }else{
+          $m('#kXabar').innerHTML = '✅ ' + T('Kod Telegramga yuborildi! Telegram ilovangizdagi <b>«Verification Codes»</b> chatini oching, 4 xonali kodni nusxalab shu yerga yozing. Raqam: ', 'Код отправлен в Telegram (чат «Verification Codes»). Номер: ') + raqam;
+          $m('#kBot').hidden = true;
+        }
+        bosqich(2); haptic('ok'); qaytaTaymer(j.kutish || 60);
+        otp.forEach(x => { x.value = ''; x.classList.remove('t'); }); setTimeout(() => otp[0].focus(), 300);
+      }catch(err){ toast(err.message, 'xato'); haptic('xato'); }
+      btn.disabled = false; btn.classList.remove('band');
+    }
+    let tekshirilmoqda = false;
+    async function tekshir(){
+      const kod = kodOl(); if(kod.length !== 4 || tekshirilmoqda) return;
+      tekshirilmoqda = true; const b = $m('[data-tekshir]'); b.classList.add('band');
+      try{
+        const r = await fetch(FN + 'api-kabinet-kod', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'tekshir', phone: tel, code: kod }) });
+        const j = await r.json().catch(() => ({}));
+        if(!j.ok || !j.token) throw new Error(j.error || T('Kod noto‘g‘ri', 'Неверный код'));
+        tokenSaqla(j.token, tel); S.token = j.token;
+        m.querySelector('#kOtp').classList.add('ok'); haptic('ok');
+        setTimeout(() => { yop(); kirdi(); }, 500);
+      }catch(err){
+        const o = $m('#kOtp'); o.classList.remove('sil'); void o.offsetWidth; o.classList.add('sil');
+        toast(err.message, 'xato'); haptic('xato');
+        otp.forEach(x => { x.value = ''; x.classList.remove('t'); }); otp[0].focus();
+      }
+      tekshirilmoqda = false; b.classList.remove('band');
+    }
+    ti.addEventListener('keydown', (e) => { if(e.key === 'Enter') kodSo($m('[data-kod]')); });
+    m.addEventListener('click', (e) => {
+      if(e.target === m || e.target.closest('[data-y]')) return yop();
+      const k = e.target.closest('[data-kod]'); if(k) return kodSo(k);
+      if(e.target.closest('[data-tekshir]')) return tekshir();
+      if(e.target.closest('[data-orqa]')){ clearInterval(taymer); bosqich(1); return ti.focus(); }
+      const q = e.target.closest('[data-qayta]'); if(q && !q.disabled) return kodSo(q);
+    });
+  }
+  function chiqish(){
+    try{ localStorage.removeItem('vip_kabinet'); }catch(e){}
+    try{ document.cookie = 'vipkab=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/'; }catch(e){}
+    S.token = ''; S.men = null; S.imzo = ''; chizRoyxat(); toast(T('Chiqdingiz', 'Вы вышли'));
   }
 
   /* ---------------- RO'YXATDAN O'TISH ---------------- */
@@ -388,6 +499,7 @@
       ilova.addEventListener('click', (e) => {
         const l = e.target.closest('[data-ak-lot]'); if(l) return lotOch(l.dataset.akLot);
         if(e.target.closest('[data-ak-kir]')) return kirish();
+        if(e.target.closest('[data-ak-chiq]')) return chiqish();
         if(e.target.closest('[data-ak-royxat]')) return royxatOyna();
         if(e.target.closest('[data-ak-qoida]')){ const m = document.createElement('div'); m.className = 'ak-oyna on'; m.innerHTML = '<div class="ak-quti"><button type="button" class="ak-x" data-y>✕</button><h2 class="ak-q-sarl">' + T('Auksion qoidalari', 'Правила аукциона') + '</h2>' + qoidalar() + '</div>'; document.body.appendChild(m); m.addEventListener('click', (ev) => { if(ev.target === m || ev.target.closest('[data-y]')){ m.classList.remove('on'); setTimeout(() => m.remove(), 300); } }); }
       });

@@ -327,3 +327,33 @@ html[data-theme="dark"] .ak-joriy{color:#f5c451!important}
 .ak-sim:not(.katta) .ak-sim-r{font-size:clamp(21px,6.2vw,27px)}
 .ak-sim.katta .ak-sim-r{font-size:clamp(25px,8vw,36px)}
 .ak-lot:hover .ak-sim-op{transform:scale(1.04);transition:transform .25s}
+
+/* ===================== V289: Telegram kodi bilan kirish ===================== */
+.ak-kir .ak-quti{max-width:430px}
+.ak-kq{display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;padding:6px 2px 4px;animation:akKir .35s both}
+.ak-kir-ic{width:64px;height:64px;border-radius:20px;display:grid;place-items:center;color:#fff;background:linear-gradient(145deg,#37aee2,#1e88d0);box-shadow:0 12px 28px -10px rgba(42,171,238,.75);font-size:28px}
+.ak-kir-ic svg{width:32px;height:32px}
+.ak-kir-ic.ok{background:linear-gradient(145deg,#2fd67b,#16a34a);box-shadow:0 12px 28px -10px rgba(47,214,123,.7);animation:akPop .6s cubic-bezier(.2,1.6,.4,1)}
+.ak-kir-s{font-size:20px;font-weight:800}
+.ak-kir-p{margin:0;font-size:13.5px;line-height:1.55;color:var(--ak-s)}
+.ak-kir-p b{color:#fff}
+.ak-kir-i{font-size:11.5px;color:rgba(255,240,200,.45)}
+.ak-tel{display:flex;align-items:center;gap:10px;width:100%;padding:0 16px;border-radius:16px;background:#0a0805;border:1.5px solid rgba(255,255,255,.12);transition:border-color .2s,box-shadow .2s}
+.ak-tel:focus-within{border-color:#37aee2;box-shadow:0 0 0 4px rgba(55,174,226,.18)}
+.ak-tel.xato{border-color:#ff4d4f;animation:akSil .4s}
+.ak-tel span{font-size:19px;font-weight:700;color:var(--ak-s)}
+.ak-tel input{flex:1;min-width:0;border:0;outline:0;background:none;color:#fff;font:800 22px/1 inherit;padding:15px 0;letter-spacing:.04em;font-variant-numeric:tabular-nums}
+.ak-tgb,.ak-botb{width:100%;display:flex!important;align-items:center;justify-content:center;gap:10px;color:#fff!important;background:linear-gradient(135deg,#3cb6ea,#1e88d0)!important;box-shadow:0 12px 26px -12px rgba(42,171,238,.85)!important;text-decoration:none}
+.ak-otp{display:grid;grid-template-columns:repeat(4,58px);gap:10px;justify-content:center;margin:4px 0}
+.ak-otp input{width:58px;height:66px;border-radius:16px;border:1.5px solid rgba(255,255,255,.14);background:#0a0805;color:#fff;text-align:center;font:900 30px/1 inherit;outline:0;caret-color:#f5c451;transition:border-color .2s,transform .15s,box-shadow .2s;font-variant-numeric:tabular-nums}
+.ak-otp input:focus{border-color:#f5c451;box-shadow:0 0 0 4px rgba(245,196,81,.18);transform:translateY(-2px)}
+.ak-otp input.t{border-color:rgba(245,196,81,.6);background:rgba(245,196,81,.06)}
+.ak-otp.ok input{border-color:#2fd67b;background:rgba(47,214,123,.12);animation:akPop .5s cubic-bezier(.2,1.6,.4,1)}
+.ak-otp.sil{animation:akSil .4s}
+.ak-otp.sil input{border-color:#ff4d4f}
+.ak-kir-a{display:flex;justify-content:space-between;width:100%;gap:10px}
+.ak-kir-a button{all:unset;cursor:pointer;font-size:13px;color:#37aee2;font-weight:600}
+.ak-kir-a button:disabled{color:var(--ak-s);cursor:default}
+.ak-kq .ak-asosiy{width:100%}
+.ak-men .ak-chiq{all:unset;cursor:pointer;margin-left:auto;font-size:12px;color:var(--ak-s);padding:6px 10px;border-radius:10px;border:1px solid rgba(255,255,255,.12);flex:none}
+.ak-kq[hidden],.ak-botb[hidden],.ak-ro-q[hidden]{display:none!important}

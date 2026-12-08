@@ -109,7 +109,63 @@ exports.handler = async function (event) {
      Kod BU YERDA YUBORILMAYDI: uni bot, raqamni tasdiqlagandan
      keyin yuboradi. Shu sabab bu so'rov "telefon bazada bormi"
      degan ma'lumotni ham ochmaydi. */
-  if (amal === 'boshla') {
+  /* ============ 0) V289: KODNI TELEGRAMNING O'ZI YUBORADI ============
+     Telegram Gateway API (gateway.telegram.org) — kod shu telefon raqamiga
+     ochilgan Telegram akkauntga Telegramning rasmiy «Verification Codes»
+     chatida keladi. Mijoz botni ochishi shart emas. Raqam egasi bo'lmagan
+     odam kodni ola olmaydi — raqam egaligi Telegramning o'zi tomonidan
+     tasdiqlanadi.
+     TELEGRAM_GATEWAY_TOKEN o'rnatilmagan bo'lsa yoki raqamda Telegram
+     bo'lmasa — avtomatik ravishda eski yo'l (bot havolasi) qaytariladi. */
+  let gatewayXato = '';
+  if (amal === 'tg_kod') {
+    const tel9 = String(kirish.phone || '').replace(/\D/g, '').slice(-9);
+    if (!/^\d{9}$/.test(tel9)) return javob(200, { ok: false, error: "Telefon raqamini to'liq kiriting" });
+    const GW = process.env.TELEGRAM_GATEWAY_TOKEN;
+    if (GW) {
+      if (!(await tezlikOk(db, event, 'kabinet_code_rate_limits', 20))) {
+        return javob(429, { ok: false, error: "Juda ko'p urinish. Bir soatdan so'ng qayta urining." });
+      }
+      const ref = db.collection(KODLAR).doc(tel9);
+      /* 60 soniya ichida qayta bosilsa — yangi kod yuborilmaydi (har bir xabar pullik) */
+      try {
+        const e = await ref.get();
+        const d = e.exists ? (e.data() || {}) : {};
+        if (d.usul === 'telegram' && Date.now() - (Number(d.sentAt) || 0) < 60000 && Date.now() < (Number(d.expiresAt) || 0)) {
+          return javob(200, { ok: true, usul: 'telegram', kutish: Math.ceil((60000 - (Date.now() - d.sentAt)) / 1000) });
+        }
+      } catch (e) {}
+      const kun = new Date().toISOString().slice(0, 10);
+      try {
+        const hs = await db.collection(HISOB).doc(tel9).get();
+        const hd = hs.exists ? (hs.data() || {}) : {};
+        if (hd.dayKey === kun && (Number(hd.codes) || 0) >= KUNLIK_KOD) {
+          return javob(429, { ok: false, error: "Bugun uchun chegara tugadi. Ertaga urinib ko'ring." });
+        }
+        await db.collection(HISOB).doc(tel9).set(hd.dayKey === kun ? { codes: (Number(hd.codes) || 0) + 1 } : { dayKey: kun, codes: 1 }, { merge: true });
+      } catch (e) {}
+      const kod = String(crypto.randomInt(0, 10000)).padStart(4, '0');
+      try {
+        const r = await Promise.race([
+          fetch('https://gatewayapi.telegram.org/sendVerificationMessage', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + GW },
+            body: JSON.stringify({ phone_number: '+998' + tel9, code: kod, ttl: 300 })
+          }).then(x => x.json()),
+          new Promise((_, rad) => setTimeout(() => rad(new Error('vaqt tugadi')), 8000))
+        ]);
+        if (r && r.ok && r.result) {
+          await ref.set({ hash: kodXesh(tel9, kod), expiresAt: Date.now() + 5 * 60 * 1000, sentAt: Date.now(), attempts: 0, usul: 'telegram', requestId: String(r.result.request_id || '') });
+          return javob(200, { ok: true, usul: 'telegram', muddat: 300 });
+        }
+        gatewayXato = String((r && r.error) || 'nomalum');
+      } catch (e) { gatewayXato = (e && e.message) || 'xato'; }
+      console.warn('TELEGRAM GATEWAY:', gatewayXato);
+    }
+    /* zaxira: bot havolasi (pastdagi 'boshla' bilan bir xil) */
+  }
+
+  if (amal === 'boshla' || amal === 'tg_kod') {
     const tel9 = String(kirish.phone || '').replace(/\D/g, '').slice(-9);
     if (!/^\d{9}$/.test(tel9)) return javob(200, { ok: false, error: "Telefon raqamini to'liq kiriting" });
 
@@ -142,6 +198,7 @@ exports.handler = async function (event) {
       /* `k_<nonce>` — Telegram deep link. Havola ochilishi bilan
          Telegram «Start» ni O'ZI bosadi va shu matnni botga yuboradi. */
       havola: 'https://t.me/' + BOT_NOMI + '?start=k_' + nonce,
+      usul: 'bot',
       muddat: Math.round(NONCE_MUDDAT_MS / 1000)
     });
   }

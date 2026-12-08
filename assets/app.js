@@ -1496,8 +1496,8 @@ let AUKSION_YUK = null;
 function auksionOch(){
   if(window.Auksion){ window.Auksion.och(); return; }
   if(AUKSION_YUK) return;
-  const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = '/assets/auksion.css?v=288'; document.head.appendChild(css);
-  AUKSION_YUK = new Promise(function(ok, xato){ const s = document.createElement('script'); s.src = '/assets/auksion.js?v=288'; s.defer = true; s.onload = ok; s.onerror = xato; document.head.appendChild(s); })
+  const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = '/assets/auksion.css?v=289'; document.head.appendChild(css);
+  AUKSION_YUK = new Promise(function(ok, xato){ const s = document.createElement('script'); s.src = '/assets/auksion.js?v=289'; s.defer = true; s.onload = ok; s.onerror = xato; document.head.appendChild(s); })
     .then(function(){ window.Auksion && window.Auksion.och(); })
     .catch(function(){ AUKSION_YUK = null; const b = document.getElementById('akIlova'); if(b) b.innerHTML = '<div class="pad" style="padding:40px 16px;text-align:center">Yuklab bo\u2018lmadi. Internetni tekshirib, sahifani yangilang.</div>'; });
 }
@@ -5261,7 +5261,7 @@ function ikkinchiQism(){
   if(IKKINCHI_QISM) return IKKINCHI_QISM;
   IKKINCHI_QISM = new Promise((bajarildi, xato)=>{
     const s = document.createElement('script');
-    s.src = '/assets/app2.js?v=288';   /* V202: sw.js dagi V bilan BIR XIL bo'lishi SHART — aks holda oflayn rejimda bu fayl umuman yuklanmaydi */
+    s.src = '/assets/app2.js?v=289';   /* V202: sw.js dagi V bilan BIR XIL bo'lishi SHART — aks holda oflayn rejimda bu fayl umuman yuklanmaydi */
     s.async = true;
     s.onload = ()=> bajarildi(true);
     s.onerror = ()=>{ IKKINCHI_QISM = null; xato(new Error('app2 yuklanmadi')); };
