@@ -188,7 +188,7 @@
   }
   function radOyna(tel){
     const i = S.ish.find(x => (x.tel || x.id) === tel) || {};
-    oyna('<button type="button" class="ark-x" data-yop>✕</button><h3>Arizani rad etish</h3><p class="aup-izoh"><b>' + esc(i.fish) + '</b> (' + esc(i.kod) + ') — sabab mijozga Telegram orqali yuboriladi.</p>' +
+    oyna('<button type="button" class="ark-x" data-yop>✕</button><h3>Arizani rad etish</h3><p class="aup-izoh"><b>' + esc(i.fish) + '</b> (' + esc(i.kod) + ') — sabab mijozga Telegram orqali yuboriladi. <b>Faol auksionlardagi barcha stavkalari bekor qilinadi</b>, narx va yetakchi qolgan stavkalardan qayta hisoblanadi.</p>' +
       '<div class="aup-sabablar">' + ['Pasport ma’lumotlari noto‘g‘ri', 'JSHSHIR pasportga mos emas', 'F.I.Sh. to‘liq emas', 'Manzil to‘liq emas', 'Telefon egasi boshqa shaxs'].map(s => '<button type="button" data-s>' + s + '</button>').join('') + '</div>' +
       '<textarea id="auSab" rows="2" maxlength="200" placeholder="Sabab"></textarea>' +
       '<div class="ark-amal"><button type="button" class="aup-btn" data-yop>Bekor</button><button type="button" class="aup-btn xavf" data-ok>Rad etish</button></div>',
@@ -198,7 +198,7 @@
         const ok = e.target.closest('[data-ok]'); if(!ok) return;
         const sabab = $('#auSab', m).value.trim(); if(!sabab){ toast('Sababni yozing', 'error'); return; }
         ok.disabled = true;
-        try{ await api('adm_tasdiq', { tel, holat: 'rad', sabab }); yop(); toast('Ariza rad etildi', 'success'); yukla(); }
+        try{ const j = await api('adm_tasdiq', { tel, holat: 'rad', sabab }); yop(); toast('Ariza rad etildi' + (j.bekorLot ? ' · ' + j.bekorLot + ' ta lotdagi stavkalari bekor qilindi' : ''), 'success'); yukla(); }
         catch(err){ ok.disabled = false; toast(err.message, 'error'); }
       });
     });

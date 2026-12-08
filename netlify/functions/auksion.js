@@ -173,7 +173,7 @@ async function royxatdan(tel, b) {
     await db.runTransaction(async (tx) => { const s = await tx.get(sref); const n = ((s.exists && s.data().n) || 0) + 1; tx.set(sref, { n }, { merge: true }); kod = 'A-' + String(n).padStart(4, '0'); });
   }
   await ref.set({ kod, fish, pasport, jshshir, tugilgan, manzil, tel, holat: 'kutish', sabab: admin.firestore.FieldValue.delete(), at: Date.now(), ofertaAt: Date.now() }, { merge: true });
-  await adminga('🧾 <b>Auksionga yangi ariza</b>\n\n👤 ' + fish.replace(/[<>&]/g, '') + '\n📞 +998' + tel + '\n🆔 ' + kod + '\n\nAdmin panel → VIP Auksion → Ishtirokchilar bo‘limida tasdiqlang.');
+  await adminga('🧾 <b>Auksionga yangi ariza</b> (stavka qo‘yishi mumkin — tekshiring)\n\n👤 ' + fish.replace(/[<>&]/g, '') + '\n📞 +998' + tel + '\n🆔 ' + kod + '\n\nAdmin panel → VIP Auksion → Ishtirokchilar bo‘limida tasdiqlang.');
   return null;
 }
 function ishOmma(d) { return d ? { kod: d.kod, holat: d.holat, sabab: d.sabab || '', fish: d.fish, tel: d.tel } : null; }
@@ -186,7 +186,11 @@ async function stavka(tel, b) {
   const o = OXIRGI_STAVKA.get(tel); if (o && Date.now() - o < 1500) return { e: 'Juda tez — bir soniya kuting' };
   OXIRGI_STAVKA.set(tel, Date.now()); if (OXIRGI_STAVKA.size > 5000) OXIRGI_STAVKA.clear();
   const ish = await db.collection(ISH).doc(tel).get();
-  if (!ish.exists || ish.data().holat !== 'tasdiq') return { e: 'Stavka qo‘yish uchun ishtirokchi sifatida tasdiqlangan bo‘lishingiz kerak' };
+  /* V290: ro'yxatdan o'tgan zahoti (tekshiruv davomida ham) stavka qo'yish mumkin;
+     admin rad etsa — stavkalari bekor qilinadi (pastda: stavkalariniBekor) */
+  if (!ish.exists) return { e: 'Stavka qo‘yish uchun avval ishtirokchi sifatida ro‘yxatdan o‘ting' };
+  if (ish.data().holat === 'rad') return { e: 'Ma’lumotlaringiz tasdiqlanmadi — tuzatib qayta yuboring' };
+  if (ish.data().holat !== 'tasdiq' && ish.data().holat !== 'kutish') return { e: 'Stavka qo‘yib bo‘lmaydi' };
   const kod = ish.data().kod;
   const ref = db.collection(LOT).doc(id);
   let oldingi = null, lot = null;
@@ -215,6 +219,33 @@ async function stavka(tel, b) {
   LOT_KESH.delete(id); KESH = { r: null, at: 0 };
   if (oldingi) await mijozga(oldingi.tel, '⚡ <b>Stavkangizdan oshirildi!</b>\n\n📱 ' + raqamKor(lot.d9) + '\n💰 Yangi narx: <b>' + son(narx) + ' so‘m</b>\n⏱ Tugashi: ' + sanaVaqt(lot.tugash) + '\n\nYetakchilikni qaytarish uchun auksionni oching.');
   return { lot: await lotOl(id) };
+}
+
+/* V290: rad etilgan ishtirokchining FAOL lotlardagi stavkalari bekor qilinadi:
+   narx va yetakchi qolgan stavkalardan qayta hisoblanadi. */
+async function stavkalariniBekor(kod) {
+  const now = Date.now(), natija = [];
+  const snap = await db.collection(LOT).where('tugash', '>', now).limit(60).get();
+  for (const d of snap.docs) {
+    const l = d.data();
+    if (!['faol', 'rejada'].includes(holat(l, now)) || !(l.ishtirokchilar || []).includes(kod)) continue;
+    const ref = db.collection(LOT).doc(d.id);
+    const st = await ref.collection('stavkalar').get();
+    const qolgan = st.docs.map(x => Object.assign({ ref: x.ref }, x.data())).filter(x => x.kod !== kod).sort((a, b) => a.at - b.at);
+    for (const x of st.docs) if (x.data().kod === kod) await x.ref.delete();
+    const oxirgi = qolgan[qolgan.length - 1];
+    const eskiYetakchi = l.yetakchiKod;
+    await ref.update({
+      joriy: oxirgi ? oxirgi.narx : 0, stavkaSoni: qolgan.length,
+      yetakchiTel: oxirgi ? oxirgi.tel : admin.firestore.FieldValue.delete(), yetakchiKod: oxirgi ? oxirgi.kod : admin.firestore.FieldValue.delete(),
+      ishtirokchilar: (l.ishtirokchilar || []).filter(k => k !== kod)
+    });
+    LOT_KESH.delete(d.id);
+    natija.push(d.id);
+    if (oxirgi && eskiYetakchi === kod && oxirgi.tel) await mijozga(oxirgi.tel, '👑 <b>Siz yana yetakchisiz!</b>\n\n📱 ' + raqamKor(l.d9) + '\n💰 Narx: <b>' + son(oxirgi.narx) + ' so‘m</b>\n\nSizdan oshirgan ishtirokchining stavkasi bekor qilindi.');
+  }
+  KESH = { r: null, at: 0 };
+  return natija;
 }
 
 /* ---------- admin ---------- */
@@ -268,10 +299,11 @@ async function adminAmal(event, b) {
     const ref = db.collection(ISH).doc(tel);
     const s = await ref.get(); if (!s.exists) throw Object.assign(new Error('Ishtirokchi topilmadi'), { statusCode: 404 });
     await ref.update({ holat: h, sabab: h === 'rad' ? String(b.sabab || 'Ma’lumotlar tasdiqlanmadi').slice(0, 200) : admin.firestore.FieldValue.delete(), tasdiqAt: now, tasdiqKim: kim });
+    const bekorLot = h === 'rad' && s.data().kod ? await stavkalariniBekor(s.data().kod) : [];
     await mijozga(tel, h === 'tasdiq'
       ? '✅ <b>Auksion ishtirokchisi sifatida tasdiqlandingiz!</b>\n\nSizning raqamingiz: <b>' + s.data().kod + '</b>\nEndi VIP raqamlar auksionida stavka qo‘yishingiz mumkin.'
-      : '❌ <b>Auksionga arizangiz tasdiqlanmadi.</b>\nSabab: ' + String(b.sabab || 'ma’lumotlar tasdiqlanmadi').replace(/[<>&]/g, '') + '\n\nMa’lumotlarni tuzatib qayta yuborishingiz mumkin.');
-    return {};
+      : '❌ <b>Auksionga arizangiz tasdiqlanmadi.</b>\nSabab: ' + String(b.sabab || 'ma’lumotlar tasdiqlanmadi').replace(/[<>&]/g, '') + (bekorLot.length ? '\nFaol auksionlardagi stavkalaringiz bekor qilindi.' : '') + '\n\nMa’lumotlarni tuzatib qayta yuborishingiz mumkin.');
+    return { bekorLot: bekorLot.length };
   }
   throw Object.assign(new Error('Noma’lum amal'), { statusCode: 400 });
 }

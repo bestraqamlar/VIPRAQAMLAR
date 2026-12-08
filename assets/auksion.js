@@ -50,6 +50,17 @@
     if(!r.ok || !j.ok){ const e = new Error(j.error || T('Xatolik — qayta urinib ko‘ring', 'Ошибка')); e.kirish = j.kirish; e.lot = j.lot; e.yangilandi = j.yangilandi; if(j.now) S.farq = j.now - Date.now(); throw e; }
     return j;
   }
+  /* V290: tekshiruv natijasini kuzatish — tasdiqlansa yoki rad etilsa darhol ko'rinadi */
+  async function holatniKuzat(){
+    if(!S.token || !S.men || S.men.holat !== 'kutish') return;
+    const eski = S.men.holat;
+    try{ const j = await post('men'); S.men = j.ishtirokchi; }catch(e){ return; }
+    if(!S.men || S.men.holat === eski) return;
+    S.imzo = '';
+    if(S.men.holat === 'tasdiq'){ toast(T('✓ Shaxsiy ma’lumotlaringiz tasdiqlandi!', '✓ Ваши данные подтверждены!')); haptic('ok'); }
+    if(S.men.holat === 'rad'){ toast(T('✕ Ma’lumotlaringiz tasdiqlanmadi: ', '✕ Данные не подтверждены: ') + (S.men.sabab || ''), 'xato'); haptic('xato'); }
+    chizRoyxat(); royxatOl(); if(S.lot && S.ochiq){ lotOl(S.ochiq); lotniYangila(S.lot, true); }
+  }
   async function menniOl(){
     S.token = tokenOl();
     if(!S.token && await tgKirish()) S.token = tokenOl();
@@ -140,7 +151,7 @@
         (tug ? '<span class="ak-yakun">' + (l.natija && l.natija.kod ? '🏆 ' + T('G‘olib', 'Победитель') + ': <b>' + esc(l.natija.kod) + '</b>' + (S.men && l.natija.kod === S.men.kod ? ' <em>(' + T('siz', 'вы') + ')</em>' : '') : T('Stavka bo‘lmadi', 'Без ставок')) + '</span>'
           : menikimi ? '<span class="ak-meniki-b">👑 ' + T('Siz yetakchisiz', 'Вы лидируете') + '</span>'
           : '<span class="ak-key">' + T('Keyingi taklif', 'Следующая ставка') + ': <b data-f="key">' + son(keyingiNarx(l)) + '</b> <i>+' + (l.foiz || 15) + '%</i></span>') +
-        '<span class="ak-ochish">' + T('Batafsil', 'Подробнее') + ' »</span></div>' +
+        '<span class="ak-ochish">' + (tug ? T('Natija', 'Итог') : l.holat === 'rejada' ? T('Batafsil', 'Подробнее') : T('Qatnashish', 'Участвовать')) + ' <i>→</i></span></div>' +
     '</article>';
   }
   /* jonli: kartalarni qayta chizmasdan, faqat o'zgargan qiymatni yangilash */
@@ -160,7 +171,7 @@
   function menHolati(){
     if(!S.token) return '<button type="button" class="ak-men kirish" data-ak-kir><span>🔐</span><div><b>' + T('Ro‘yxatdan o‘tish / Kirish', 'Регистрация / Вход') + '</b><small>' + T('Telefon raqam + Telegram kodi, 20 soniyada', 'Телефон + код Telegram') + '</small></div></button>';
     if(!S.men) return '<button type="button" class="ak-men royxat" data-ak-royxat><span>📝</span><div><b>' + T('Ishtirokchi bo‘lish', 'Стать участником') + '</b><small>' + T('Pasport ma’lumotlari bilan ro‘yxatdan o‘ting', 'Регистрация с паспортом') + '</small></div></button>';
-    if(S.men.holat === 'kutish') return '<div class="ak-men kutish"><span>⏳</span><div><b>' + T('Arizangiz tekshirilmoqda', 'Заявка на проверке') + '</b><small>№ ' + esc(S.men.kod) + ' · ' + T('odatda 1 soat ichida', 'обычно в течение часа') + '</small></div></div>';
+    if(S.men.holat === 'kutish') return '<div class="ak-men kutish"><span>⏳</span><div><b>' + T('Shaxsiy ma’lumotlar tekshirilmoqda', 'Данные на проверке') + '</b><small>№ ' + esc(S.men.kod) + ' · ' + T('stavka qo‘yishingiz mumkin', 'можно делать ставки') + '</small></div><button type="button" class="ak-chiq" data-ak-chiq>' + T('Chiqish', 'Выйти') + '</button></div>';
     if(S.men.holat === 'rad') return '<button type="button" class="ak-men rad" data-ak-royxat><span>⚠️</span><div><b>' + T('Ariza qaytarildi', 'Заявка отклонена') + '</b><small>' + esc(S.men.sabab || '') + ' · ' + T('tuzatib qayta yuboring', 'исправьте') + '</small></div></button>';
     return '<div class="ak-men tasdiq"><span>✓</span><div><b>' + T('Tasdiqlangan ishtirokchi', 'Подтверждённый участник') + '</b><small>№ ' + esc(S.men.kod) + ' · ' + esc(S.men.fish || '') + '</small></div><button type="button" class="ak-chiq" data-ak-chiq>' + T('Chiqish', 'Выйти') + '</button></div>';
   }
@@ -175,9 +186,7 @@
         '<div id="akMen"></div></div>' +
         '<svg class="ak-bolg" viewBox="0 0 120 120" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M38 26 64 52M26 38l26 26M30 30l22 22M58 46l34 34a7 7 0 0 1-10 10L48 56"/><rect x="18" y="98" width="56" height="10" rx="4"/></g></svg>' +
       '</header>' +
-      '<div class="ak-qadamlar">' + [['🔐', T('Kirish', 'Вход'), T('Telegram orqali', 'через Telegram')], ['🪪', T('Ro‘yxatdan o‘tish', 'Регистрация'), T('pasport ma’lumotlari', 'паспортные данные')], ['✅', T('Tasdiq', 'Проверка'), T('admin tekshiradi', 'модератор')], ['🔨', T('Stavka', 'Ставка'), T('eng yuqorisi yutadi', 'выигрывает высшая')]]
-        .map((q, i) => '<div style="--i:' + i + '"><span>' + q[0] + '</span><b>' + (i + 1) + '. ' + q[1] + '</b><small>' + q[2] + '</small></div>').join('') + '</div>' +
-      '<div class="ak-sarl"><h2>' + T('Lotlar', 'Лоты') + '</h2><button type="button" class="ak-qoida-b" data-ak-qoida>' + T('Auksion qoidalari', 'Правила') + '</button></div>' +
+      '<div class="ak-sarl"><h2>' + T('Lotlar', 'Лоты') + ' <small id="akLotSon"></small></h2><button type="button" class="ak-qoida-b" data-ak-qoida>' + T('Auksion qoidalari', 'Правила') + '</button></div>' +
       '<div id="akLotlar" class="ak-lotlar"><div class="ak-sk"></div><div class="ak-sk"></div></div>' +
       '</div>';
   }
@@ -185,6 +194,7 @@
     skelet();
     const m = $('#akMen'); if(m) m.innerHTML = menHolati();
     const box = $('#akLotlar'); if(!box) return;
+    const ls = $('#akLotSon'); if(ls){ const n = S.lotlar.filter(l => l.holat === 'faol' || l.holat === 'yopilmoqda').length; ls.textContent = n ? n + ' ' + T('ta jonli', 'в эфире') : ''; }
     const faol = S.lotlar.filter(l => l.holat !== 'yakunlandi'), tugagan = S.lotlar.filter(l => l.holat === 'yakunlandi');
     const imzo = S.lotlar.map(l => l.id + ':' + l.holat + ':' + (S.men && l.yetakchi === S.men.kod ? 1 : 0)).join('|') + '#' + (S.men ? S.men.holat : S.token ? 't' : '');
     if(imzo === S.imzo && box.querySelector('[data-ak-lot]')){
@@ -273,19 +283,19 @@
     if(l.holat === 'rejada') return '<div class="ak-panel reja">' + T('Auksion boshlanishini kuting. Shu vaqtgacha ishtirokchi sifatida ro‘yxatdan o‘ting.', 'Ожидайте начала.') + (S.men && S.men.holat === 'tasdiq' ? '' : '<button type="button" class="ak-asosiy" ' + (S.token ? 'data-ak-royxat' : 'data-ak-kir') + '>' + (S.token ? T('Ro‘yxatdan o‘tish', 'Регистрация') : T('Telegram orqali kirish', 'Войти через Telegram')) + '</button>') + '</div>';
     if(!S.token) return '<div class="ak-panel"><b>' + T('Stavka qo‘yish uchun kiring', 'Войдите, чтобы сделать ставку') + '</b><p>' + T('Telefon raqamingiz Telegram orqali tasdiqlanadi.', 'Номер подтверждается через Telegram.') + '</p><button type="button" class="ak-asosiy" data-ak-kir>🔐 ' + T('Telegram orqali kirish', 'Войти через Telegram') + '</button></div>';
     if(!S.men || S.men.holat === 'rad') return '<div class="ak-panel"><b>' + T('Ishtirokchi sifatida ro‘yxatdan o‘ting', 'Зарегистрируйтесь как участник') + '</b><p>' + T('Davlat auksionlaridagi kabi: F.I.Sh., pasport, JSHSHIR. Ma’lumotlar faqat shartnoma uchun.', 'Как на гос. аукционах: ФИО, паспорт, ПИНФЛ.') + '</p><button type="button" class="ak-asosiy" data-ak-royxat>📝 ' + T('Ro‘yxatdan o‘tish', 'Регистрация') + '</button></div>';
-    if(S.men.holat === 'kutish') return '<div class="ak-panel kutish"><b>⏳ ' + T('Arizangiz tekshirilmoqda', 'Заявка на проверке') + '</b><p>' + T('Tasdiqlangach Telegramga xabar keladi va stavka qo‘ya olasiz.', 'После проверки придёт уведомление.') + '</p></div>';
     if(S.men.kod === l.yetakchi) return '<div class="ak-panel"><b>' + T('Siz yetakchisiz', 'Вы лидируете') + '</b><p>' + T('O‘z stavkangizni oshira olmaysiz — boshqa ishtirokchi oshirsa, qayta stavka qo‘yasiz.', 'Ждите ставок других участников.') + '</p></div>';
     const asos = l.stavkaSoni ? l.joriy : 0;
     return '<div class="ak-panel stavka"><div class="ak-taklif"><span>' + T('Sizning taklifingiz', 'Ваша ставка') + '</span>' +
         '<b>' + son(minimal) + ' <small>so‘m</small></b>' +
         '<em>' + (asos ? son(asos) + ' + ' + (l.foiz || 15) + '% ' + T('(avtomatik hisoblandi)', '(рассчитано автоматически)') : T('Birinchi taklif — boshlang‘ich narx', 'Первая ставка — стартовая цена')) + '</em></div>' +
       '<button type="button" class="ak-asosiy katta" id="akStavkaB">🔨 ' + son(minimal) + ' ' + T('so‘m taklif qilish', 'сум — сделать ставку') + '</button>' +
+      (S.men && S.men.holat === 'kutish' ? '<p class="ak-tekshir">⏳ ' + T('Shaxsiy ma’lumotlaringiz tekshirilmoqda — stavka qo‘yaverishingiz mumkin. Ma’lumotlar tasdiqlanmasa, stavkalaringiz bekor qilinadi.', 'Данные на проверке — ставки принимаются.') + '</p>' : '') +
       '<p class="ak-ogoh">' + T('Narxni tizim o‘zi hisoblaydi. Boshqa ishtirokchi oldinroq taklif bersa, yangi narx shu yerda darhol chiqadi.', 'Цена считается автоматически.') + '</p></div>';
   }
   function qoidalar(){
     return '<ol class="ak-ol">' + [
       T('Auksion ochiq, ko‘tariluvchi narx usulida o‘tkaziladi. G‘olib — muddat tugagandagi eng yuqori stavka egasi.', 'Открытый аукцион на повышение.'),
-      T('Qatnashish uchun telefon raqami Telegram orqali tasdiqlangan va pasport ma’lumotlari bilan ro‘yxatdan o‘tgan, admin tomonidan tasdiqlangan 18 yoshdan katta shaxs bo‘lish kerak. Bitta pasport — bitta ishtirokchi.', 'Участник: 18+, паспорт, подтверждение.'),
+      T('Qatnashish uchun telefon raqami Telegram orqali tasdiqlangan va pasport ma’lumotlari bilan ro‘yxatdan o‘tgan 18 yoshdan katta shaxs bo‘lish kerak. Ro‘yxatdan o‘tgan zahoti stavka qo‘yish mumkin; ma’lumotlar tekshiruvdan o‘tmasa, ishtirokchining stavkalari bekor qilinadi. Bitta pasport — bitta ishtirokchi.', 'Участник: 18+, паспорт, подтверждение.'),
       T('Har bir keyingi taklif joriy narxdan avtomatik 15% yuqori bo‘ladi — narxni tizim hisoblaydi, ishtirokchi faqat tasdiqlaydi. Qo‘yilgan stavka qaytarib olinmaydi.', 'Каждая ставка автоматически +15%. Ставку нельзя отменить.'),
       T('Oxirgi 2 daqiqada stavka qo‘yilsa, auksion muddati avtomatik 2 daqiqaga uzayadi — hamma teng imkoniyatga ega bo‘ladi.', 'Последние 2 минуты — продление.'),
       T('G‘olib 24 soat ichida to‘liq to‘lovni amalga oshiradi. To‘lanmasa, g‘oliblik bekor qilinadi, raqam oldingi eng yuqori stavka egasiga taklif etiladi va g‘olib keyingi auksionlarda qatnasha olmaydi.', 'Оплата в течение 24 часов.'),
@@ -406,7 +416,7 @@
       const kod = kodOl(); if(kod.length !== 4 || tekshirilmoqda) return;
       tekshirilmoqda = true; const b = $m('[data-tekshir]'); b.classList.add('band');
       try{
-        const r = await fetch(FN + 'api-kabinet-kod', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'tekshir', phone: tel, code: kod }) });
+        const r = await fetch(FN + 'api-kabinet-kod', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'tekshir', phone: tel, code: kod, manba: 'auksion' }) });
         const j = await r.json().catch(() => ({}));
         if(!j.ok || !j.token) throw new Error(j.error || T('Kod noto‘g‘ri', 'Неверный код'));
         tokenSaqla(j.token, tel); S.token = j.token;
@@ -456,7 +466,7 @@
         '<label class="ak-cb"><input type="checkbox" id="arYosh"><span>' + T('18 yoshdan kattaman, ma’lumotlarim to‘g‘ri', 'Мне 18+, данные верны') + '</span></label>' +
         '<label class="ak-cb"><input type="checkbox" id="arShax"><span>' + T('Shaxsiy ma’lumotlarim auksion va shartnoma uchun ishlatilishiga roziman', 'Согласен на обработку данных') + '</span></label>' +
         '<div class="ak-t-a"><button type="button" data-orqaga>← ' + T('Orqaga', 'Назад') + '</button><button type="button" class="ak-asosiy" data-yubor>' + T('Arizani yuborish', 'Отправить') + '</button></div></div>' +
-      '<div class="ak-ro-q" data-q="3" hidden><div class="ak-ok"><span>✓</span><b>' + T('Ariza yuborildi!', 'Заявка отправлена!') + '</b><p>' + T('Administrator ma’lumotlaringizni tekshiradi (odatda 1 soat ichida). Tasdiqlangach Telegramga xabar keladi.', 'После проверки придёт уведомление в Telegram.') + '</p><div class="ak-kod" id="arKod"></div><button type="button" class="ak-asosiy" data-y>' + T('Auksionga qaytish', 'Вернуться') + '</button></div></div>' +
+      '<div class="ak-ro-q" data-q="3" hidden><div class="ak-ok"><span>✓</span><b>' + T('Ariza yuborildi!', 'Заявка отправлена!') + '</b><p>' + T('Endi darhol stavka qo‘yishingiz mumkin! Shaxsiy ma’lumotlaringiz fonda tekshiriladi — natija shu yerda va Telegramda ko‘rinadi.', 'После проверки придёт уведомление в Telegram.') + '</p><div class="ak-kod" id="arKod"></div><button type="button" class="ak-asosiy" data-y>🔨 ' + T('Auksionga o‘tish', 'К аукциону') + '</button></div></div>' +
       '</div>';
     document.body.appendChild(m);
     const q = (n) => { m.querySelectorAll('.ak-ro-q').forEach(x => x.hidden = x.dataset.q !== String(n)); m.querySelectorAll('.ak-steps i').forEach((x, i) => x.classList.toggle('on', i < n)); };
@@ -508,6 +518,7 @@
     }
     await Promise.all([royxatOl(), menniOl()]);
     chizRoyxat();
+    clearInterval(S.tmMen); S.tmMen = setInterval(() => { if(!document.hidden && location.hash.indexOf('auksion') > -1) holatniKuzat(); }, 8000);
     clearInterval(S.tmRoy); S.tmRoy = setInterval(() => { if(!document.hidden && !S.ochiq && location.hash.indexOf('auksion') > -1) royxatOl(); }, 2500);
     clearInterval(S.tmTik); S.tmTik = setInterval(() => { if(!document.hidden) tik(); }, 1000);
     const lid = new URLSearchParams(location.search).get('lot'); if(lid) lotOch(lid);

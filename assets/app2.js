@@ -1372,7 +1372,7 @@ async function kodTekshir(){
     const res = await withClientTimeout(fetch(FN + 'api-kabinet-kod', {
       method:'POST',
       headers:{ 'Content-Type':'application/json', ...(await getAppCheckHeaders()) },
-      body: JSON.stringify({ action:'tekshir', phone, code: kod })
+      body: JSON.stringify({ action:'tekshir', phone, code: kod, manba:'kabinet' })
     }), kutishVaqti(14000));
     const data = await res.json();
     if(data && data.ok && data.token){

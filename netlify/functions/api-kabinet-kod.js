@@ -87,6 +87,40 @@ async function appCheckOk(event) {
   catch (e) { return false; }
 }
 
+/* V291: YANGI FOYDALANUVCHI HAQIDA ADMINGA XABAR.
+   Telegram Gateway orqali kirgan mijoz botga umuman yozmaydi — shu sabab
+   u botning «Yangi mijozlar» ro'yxatiga tushmasdi va admin uni ko'rmasdi.
+   Endi raqam birinchi marta kirganda adminga alohida xabar ketadi
+   (qayta kirishlarda — yo'q). Ro'yxat: kabinet_foydalanuvchilar (faqat server). */
+const MANBA = { auksion: 'VIP Auksion', kabinet: 'Kabinet', tg: 'Telegram mini-ilova' };
+async function yangiFoydalanuvchi(tel9, usul, manba) {
+  const ref = db.collection('kabinet_foydalanuvchilar').doc(tel9);
+  const s = await ref.get();
+  const now = Date.now();
+  if (s.exists) { await ref.set({ oxirgiKirish: now, kirishSoni: (Number(s.data().kirishSoni) || 1) + 1 }, { merge: true }); return false; }
+  const botda = await db.collection('kabinet_chatids').doc(tel9).get().then(x => x.exists).catch(() => false);
+  const m = MANBA[String(manba || '')] || 'Sayt';
+  await ref.set({ birinchi: now, oxirgiKirish: now, kirishSoni: 1, usul, manba: m, botda });
+  const token = process.env.TELEGRAM_BOT_TOKEN, chat = process.env.TELEGRAM_CHAT_ID;
+  if (!token || !chat) return true;
+  const p2 = (n) => String(n).padStart(2, '0'), d = new Date(now + 5 * 3600000);
+  const vaqt = p2(d.getUTCDate()) + '.' + p2(d.getUTCMonth() + 1) + '.' + d.getUTCFullYear() + ' ' + p2(d.getUTCHours()) + ':' + p2(d.getUTCMinutes());
+  const raqam = '+998 ' + tel9.slice(0, 2) + ' ' + tel9.slice(2, 5) + '-' + tel9.slice(5, 7) + '-' + tel9.slice(7);
+  const matn = '🆕 <b>Yangi foydalanuvchi</b>\n\n'
+    + '📞 <a href="tel:+998' + tel9 + '">' + raqam + '</a>\n'
+    + (usul === 'telegram' ? '✅ Telegram tasdiqlash kodi orqali kirdi (Verification Codes)\n' : '🤖 Bot orqali kod olib kirdi\n')
+    + '🌐 Qayerdan: ' + m + '\n'
+    + '🕐 ' + vaqt
+    + (botda ? '' : '\n\n<i>Botga hali yozmagan — o‘zingiz bog‘lanishingiz mumkin.</i>');
+  await Promise.race([
+    fetch('https://api.telegram.org/bot' + token + '/sendMessage', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chat_id: chat, text: matn, parse_mode: 'HTML', disable_web_page_preview: true,
+        reply_markup: { inline_keyboard: [[{ text: '💬 Telegramda yozish', url: 'https://t.me/+998' + tel9 }]] } }) }),
+    new Promise((_, rad) => setTimeout(() => rad(new Error('vaqt')), 4000))
+  ]);
+  return true;
+}
+
 function kodXesh(tel9, kod) {
   return crypto.createHash('sha256').update(tel9 + ':' + kod + ':kabinet').digest('hex');
 }
@@ -259,6 +293,7 @@ exports.handler = async function (event) {
 
     try { await ref.delete(); } catch (e) {}
     try { await hisobRef.set({ hourKey: soatKey, fails: 0 }, { merge: true }); } catch (e) {}
+    try { await yangiFoydalanuvchi(tel9, d.usul === 'telegram' ? 'telegram' : 'bot', kirish.manba); } catch (e) { console.warn('YANGI FOYDALANUVCHI:', e && e.message); }
     return javob(200, { ok: true, token: kabinetToken.yarat(tel9) });
   }
 
