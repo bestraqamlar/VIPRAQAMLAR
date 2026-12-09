@@ -43,6 +43,8 @@
     return false;
   };
   const bajarilganmi = (x, kun) => x.takror && x.takror !== 'yoq' ? (x.bajarilganKunlar || []).includes(kun) : !!x.bajarildi;
+  /* o'tgan kunlarda bajarilmay qolgan bir martalik ishlar */
+  const kechikkan = () => S.yoz.filter(x => x.tur === 'ish' && (!x.takror || x.takror === 'yoq') && !x.bajarildi && x.sana && x.sana < bugun()).sort((a, b) => a.sana.localeCompare(b.sana));
   const ishlar = (kun) => S.yoz.filter(x => x.tur === 'ish' && bugunmi(x, kun)).sort((a, b) => (bajarilganmi(a, kun) - bajarilganmi(b, kun)) || (b.muhim - a.muhim) || String(a.vaqt || '99').localeCompare(String(b.vaqt || '99')));
   const maqsadFoiz = (m) => { const q = m.qadamlar || []; if(m.bajarildi) return 100; if(m.maqsadSumma > 0) return Math.min(100, Math.round((m.jamgarildi || 0) / m.maqsadSumma * 100)); return q.length ? Math.round(q.filter(t => t.ok).length / q.length * 100) : 0; };
   function qarzJami(){
@@ -54,16 +56,76 @@
   const pulKor = (o) => [o.UZS ? son(o.UZS) + ' so‘m' : '', o.USD ? son(o.USD) + ' $' : ''].filter(Boolean).join(' + ') || '0 so‘m';
   const halqa = (foiz, rang, o) => { const r = 26, c = 2 * Math.PI * r; return '<svg class="rj-halqa" viewBox="0 0 64 64" width="' + (o || 64) + '" height="' + (o || 64) + '"><circle cx="32" cy="32" r="' + r + '" stroke="var(--line)" stroke-width="6" fill="none"/><circle cx="32" cy="32" r="' + r + '" stroke="' + (rang || 'var(--blue)') + '" stroke-width="6" fill="none" stroke-linecap="round" stroke-dasharray="' + c + '" stroke-dashoffset="' + (c * (1 - foiz / 100)) + '" transform="rotate(-90 32 32)"/><text x="32" y="37" text-anchor="middle" font-size="15" font-weight="800" fill="currentColor">' + foiz + '%</text></svg>'; };
 
+  /* ---------- AQLLI TEZ QO'SHISH (V303) ----------
+     «ertaga 15:00 Beeline bilan uchrashuv», «har kuni 7:00 sport»,
+     «juma hisobot !» — sana, vaqt, takror va muhimlik matndan olinadi. */
+  const HAF_NOM = { yakshanba: 0, dushanba: 1, seshanba: 2, chorshanba: 3, payshanba: 4, juma: 5, shanba: 6 };
+  function tahlil(matn){
+    let t = ' ' + String(matn || '').replace(/\s+/g, ' ').trim() + ' ', sana = bugun(), vaqt = '', takror = 'yoq', muhim = false, sanaBor = false;
+    const ol = (re) => { const m = t.match(re); if(m){ t = t.replace(m[0], ' '); } return m; };
+    if(ol(/\s!+\s|\smuhim\s/i)) muhim = true;
+    if(ol(/\shar\s+kuni\s/i)) takror = 'kun';
+    else if(ol(/\shar\s+hafta\s/i)) takror = 'hafta';
+    else if(ol(/\shar\s+oy\s/i)) takror = 'oy';
+    let m = ol(/\s(?:soat\s*)?([01]?\d|2[0-3])[:.]([0-5]\d)\s/); if(m) vaqt = p2(m[1]) + ':' + m[2];
+    else { m = ol(/\ssoat\s+([01]?\d|2[0-3])\s/i); if(m) vaqt = p2(m[1]) + ':00'; }
+    if(ol(/\sindinga\s/i)){ sana = sanaQosh(bugun(), 2); sanaBor = true; }
+    else if(ol(/\settaga\s|\sertaga\s/i)){ sana = sanaQosh(bugun(), 1); sanaBor = true; }
+    else if(ol(/\sbugun\s/i)){ sanaBor = true; }
+    if(!sanaBor){
+      m = ol(/\s(yakshanba|dushanba|seshanba|chorshanba|payshanba|juma|shanba)(?:\s+kuni)?\s/i);
+      if(m){ const bu = new Date(bugun() + 'T00:00:00Z').getUTCDay(); let f = (HAF_NOM[m[1].toLowerCase()] - bu + 7) % 7; if(f === 0) f = 7; sana = sanaQosh(bugun(), f); sanaBor = true; }
+    }
+    if(!sanaBor){ m = ol(/\s(\d{1,2})[./-](\d{1,2})(?:[./-](\d{2,4}))?\s/); if(m){ const y = m[3] ? (m[3].length === 2 ? '20' + m[3] : m[3]) : bugun().slice(0, 4); const s2 = y + '-' + p2(m[2]) + '-' + p2(m[1]); if(!isNaN(Date.parse(s2))){ sana = s2 < bugun() && !m[3] ? (Number(y) + 1) + s2.slice(4) : s2; sanaBor = true; } } }
+    const nom = t.replace(/\s+/g, ' ').trim();
+    return { nom: nom ? nom[0].toUpperCase() + nom.slice(1) : '', sana, vaqt, takror, muhim };
+  }
+  const sanaNomi = (k) => { const f = kunlarFarq(k); return f === 0 ? 'bugun' : f === 1 ? 'ertaga' : f === 2 ? 'indinga' : f === -1 ? 'kecha' : HAFTA[new Date(k + 'T00:00:00Z').getUTCDay()].toLowerCase() + ', ' + sanaUz(k); };
+  function tezKorinish(){
+    const i = $('#rjTezI'), b = $('#rjTezK'); if(!i || !b) return;
+    const v = i.value.trim(); if(!v){ b.innerHTML = '<span>Masalan: <i>ertaga 15:00 Beeline bilan uchrashuv</i> · <i>har kuni 7:00 sport</i> · <i>juma hisobot !</i></span>'; return; }
+    const x = tahlil(v);
+    b.innerHTML = '<b>' + esc(x.nom || '…') + '</b>' + '<em>📅 ' + sanaNomi(x.sana) + '</em>' + (x.vaqt ? '<em>🕐 ' + x.vaqt + '</em>' : '') + (x.takror !== 'yoq' ? '<em>🔁 ' + TAK[x.takror] + '</em>' : '') + (x.muhim ? '<em class="q">❗ muhim</em>' : '') + (x.vaqt ? '<em class="t">🔔 15 daq oldin eslatiladi</em>' : '') + '<small>Enter — qo‘shish</small>';
+  }
+  async function tezQosh(){
+    const i = $('#rjTezI'); const v = i.value.trim(); if(!v) return;
+    const x = tahlil(v); if(!x.nom){ toast('Nima qilish kerakligini yozing', 'error'); return; }
+    const d = Object.assign({ tur: 'ish', izoh: '', rasmlar: [] }, x);
+    if(x.vaqt){ const e = eslatmaHisob('15', x.sana, x.vaqt); d.eslatmaSana = e.s; d.eslatmaVaqt = e.v; }
+    i.disabled = true;
+    try{ const j = await api('saqla', d); yangila(j.yozuv); i.value = ''; tezKorinish(); S.kun = x.sana; chiz(); toast('✓ Qo‘shildi: ' + x.nom + ' · ' + sanaNomi(x.sana), 'success'); }
+    catch(err){ toast(err.message, 'error'); }
+    i.disabled = false; i.focus();
+  }
+  /* eslatma variantlari → sana/vaqt */
+  function eslatmaHisob(tur, sana, vaqt){
+    if(!sana || tur === 'yoq') return { s: '', v: '' };
+    const t = Date.parse(sana + 'T' + (vaqt || '09:00') + ':00+05:00');
+    const daq = { vaqtida: 0, '15': 15, '60': 60, kecha: 0 }[tur];
+    if(tur === 'ertalab') return { s: sana, v: '09:00' };
+    if(tur === 'kecha'){ return { s: sanaQosh(sana, -1), v: '20:00' }; }
+    const d = new Date(t - (daq || 0) * 60000 + 5 * 3600000);
+    return { s: d.toISOString().slice(0, 10), v: p2(d.getUTCHours()) + ':' + p2(d.getUTCMinutes()) };
+  }
+
   /* ---------- skelet ---------- */
   function skelet(){
     const p = $('#paneReja'); if(!p || p.dataset.tayyor) return p;
     p.dataset.tayyor = '1';
     p.innerHTML = '<div class="rj">' +
-      '<div class="rj-h"><div><h2>Maqsad va ishlar</h2><p id="rjSalom"></p></div>' +
-        '<div class="rj-tez"><button type="button" class="rj-btn asosiy" data-rj-yangi="ish">＋ Ish</button><button type="button" class="rj-btn" data-rj-yangi="maqsad">＋ Maqsad</button><button type="button" class="rj-btn" data-rj-yangi="qarz">＋ Qarz yozuvi</button></div></div>' +
-      '<div class="rj-tab">' + [['bugun', 'Bugun'], ['ishlar', 'Ishlar'], ['maqsad', 'Maqsadlar'], ['qarz', 'Qarz daftari'], ['sozlama', 'Sozlamalar']].map((t, i) => '<button type="button" data-rj-b="' + t[0] + '"' + (i ? '' : ' class="on"') + '>' + t[1] + '</button>').join('') + '</div>' +
-      '<div id="rjTana"></div></div>';
+      '<div class="rj-h"><div class="rj-h-y"><div><h2>Maqsad va ishlar</h2><p id="rjSalom"></p></div>' +
+        '<div class="rj-tez"><button type="button" class="rj-btn" data-rj-yangi="maqsad">🎯 Maqsad</button><button type="button" class="rj-btn" data-rj-yangi="qarz">💵 Qarz</button></div></div>' +
+        '<div class="rj-tq"><span class="rj-tq-ic">＋</span><input id="rjTezI" autocomplete="off" placeholder="Nima qilish kerak? Yozing va Enter bosing…"><button type="button" class="rj-tq-b" data-rj-tez>Qo‘shish</button></div>' +
+        '<div class="rj-tq-k" id="rjTezK"></div></div>' +
+      '<div class="rj-tab">' + [['bugun', '☀️ Bugun'], ['ishlar', '📋 Ishlar'], ['maqsad', '🎯 Maqsadlar'], ['qarz', '💵 Qarzlar']].map((t, i) => '<button type="button" data-rj-b="' + t[0] + '"' + (i ? '' : ' class="on"') + '>' + t[1] + '<small data-rj-son="' + t[0] + '"></small></button>').join('') +
+        '<button type="button" class="rj-tab-soz" data-rj-b="sozlama" title="Sozlamalar">⚙</button></div>' +
+      '<div id="rjTana"></div>' +
+      '<button type="button" class="rj-fab" data-rj-fab aria-label="Qo‘shish">＋</button></div>';
     p.addEventListener('click', bosish);
+    const ti = $('#rjTezI', p);
+    ti.addEventListener('input', tezKorinish);
+    ti.addEventListener('keydown', (e) => { if(e.key === 'Enter'){ e.preventDefault(); tezQosh(); } });
+    tezKorinish();
     return p;
   }
   function chiz(){
@@ -71,6 +133,11 @@
     const d = new Date(Date.now() + 5 * 3600000), s = d.getUTCHours();
     const sal = $('#rjSalom'); if(sal) sal.textContent = (s < 5 ? 'Xayrli tun' : s < 12 ? 'Xayrli tong' : s < 18 ? 'Xayrli kun' : 'Xayrli kech') + ' · ' + HAFTA[d.getUTCDay()] + ', ' + sanaUz(bugun()) + ' ' + d.getUTCFullYear();
     document.querySelectorAll('[data-rj-b]').forEach(b => b.classList.toggle('on', b.dataset.rjB === S.bolim));
+    if(S.yuklandi){
+      const kun = bugun(), qol = ishlar(kun).filter(x => !bajarilganmi(x, kun)).length + kechikkan().length;
+      const sn = { bugun: qol, ishlar: 0, maqsad: S.yoz.filter(x => x.tur === 'maqsad' && !x.bajarildi).length, qarz: S.yoz.filter(x => x.tur === 'qarz' && !x.yopildi).length };
+      document.querySelectorAll('[data-rj-son]').forEach(e => { const n = sn[e.dataset.rjSon]; e.textContent = n || ''; });
+    }
     const t = $('#rjTana'); if(!t) return;
     t.innerHTML = !S.yuklandi ? '<div class="rj-bosh">Yuklanmoqda…</div>' : ({ bugun: bugunChiz, ishlar: ishlarChiz, maqsad: maqsadChiz, qarz: qarzChiz, sozlama: sozlamaChiz }[S.bolim])();
     rasmlarniYukla(t);
@@ -82,12 +149,12 @@
   const TAK = { kun: 'har kuni', hafta: 'har hafta', oy: 'har oy' };
   function ishQator(x, kun){
     const ok = bajarilganmi(x, kun), m = x.maqsadId && S.yoz.find(y => y.id === x.maqsadId);
-    return '<div class="rj-ish' + (ok ? ' ok' : '') + (x.muhim ? ' muhim' : '') + '">' +
+    return '<div class="rj-ish' + (ok ? ' ok' : '') + (x.muhim ? ' muhim' : '') + '" data-rj-tahrir="' + esc(x.id) + '">' +
       '<button type="button" class="rj-cb" data-rj-ok="' + esc(x.id) + '" data-kun="' + kun + '" aria-label="Bajarildi"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>' +
       '<div class="rj-ish-m"><b>' + esc(x.nom) + '</b>' +
         '<small>' + [x.vaqt ? '🕐 ' + x.vaqt : '', TAK[x.takror] ? '🔁 ' + TAK[x.takror] : '', m ? '🎯 ' + esc(m.nom) : '', x.muhim ? '<em>muhim</em>' : ''].filter(Boolean).join(' · ') + '</small>' +
         (x.izoh ? '<p>' + esc(x.izoh) + '</p>' : '') + rasmlarHtml(x) + '</div>' +
-      '<div class="rj-ish-o">' + eslatmaHtml(x) + '<button type="button" class="rj-ik" data-rj-tahrir="' + esc(x.id) + '" title="Tahrirlash">✎</button></div></div>';
+      '<div class="rj-ish-o">' + eslatmaHtml(x) + '</div></div>';
   }
 
   /* ---------- BUGUN ---------- */
@@ -104,8 +171,10 @@
       '<div class="rj-k qi"><i>➡</i><div><span>Men qaytarishim kerak</span><b>' + son(Math.round(q.oldimSom)) + ' <em>so‘m</em></b><small>' + pulKor(q.oldim) + (q.otgan ? ' · ⚠ ' + q.otgan + ' ta muddati o‘tgan' : '') + '</small></div></div>' +
     '</div>' +
     '<div class="rj-ikki">' +
+      '<div class="rj-ustun">' + (kechikkan().length ? '<div class="rj-blok kech"><div class="rj-blok-h"><b>⏳ Kechikkan ishlar · ' + kechikkan().length + '</b><button type="button" class="rj-btn kichik" data-rj-hammabugun>Hammasini bugunga</button></div>' +
+        kechikkan().slice(0, 8).map(x => '<div class="rj-kech"><button type="button" class="rj-cb" data-rj-ok="' + esc(x.id) + '" data-kun="' + x.sana + '"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button><div><b>' + esc(x.nom) + '</b><small>' + sanaNomi(x.sana) + (x.vaqt ? ' · ' + x.vaqt : '') + '</small></div><button type="button" class="rj-btn kichik" data-rj-kochir="' + esc(x.id) + '">→ Bugun</button><button type="button" class="rj-btn kichik" data-rj-kochir="' + esc(x.id) + '" data-k="1">Ertaga</button></div>').join('') + '</div>' : '') +
       '<div class="rj-blok"><div class="rj-blok-h"><b>Bugungi reja</b><button type="button" class="rj-btn kichik" data-rj-yangi="ish">＋ Qo‘shish</button></div>' +
-        (ish.length ? ish.map(x => ishQator(x, kun)).join('') : '<div class="rj-bosh kichik">Bugunga ish yo‘q. «＋ Qo‘shish» bilan rejalashtiring.</div>') + '</div>' +
+        (ish.length ? ish.map(x => ishQator(x, kun)).join('') : '<div class="rj-bosh kichik">Bugunga ish yo‘q. Yuqoridagi qatorga yozing — masalan <i>«15:00 mijozga qo‘ng‘iroq»</i>.</div>') + '</div></div>' +
       '<div class="rj-ustun">' +
         '<div class="rj-blok"><div class="rj-blok-h"><b>Maqsadlar</b><button type="button" class="rj-link" data-rj-b="maqsad">Hammasi →</button></div>' +
           (mq.length ? mq.slice(0, 5).map(m => { const f = maqsadFoiz(m); return '<div class="rj-mq-mini" style="--r:' + esc(m.rang || '#2563eb') + '"><div><b>' + esc(m.nom) + '</b><small>' + (m.muddat ? (kunlarFarq(m.muddat) >= 0 ? kunlarFarq(m.muddat) + ' kun qoldi' : 'muddati o‘tgan') : 'muddatsiz') + '</small></div><span>' + f + '%</span><i><s style="width:' + f + '%"></s></i></div>'; }).join('') : '<div class="rj-bosh kichik">Maqsad qo‘shing — yo‘l xaritasi shu yerda ko‘rinadi.</div>') + '</div>' +
@@ -210,76 +279,102 @@
     m.addEventListener('click', () => m.remove());
   }
 
-  /* ---------- tahrirlash oynasi ---------- */
+  /* ---------- tahrirlash oynasi (V303: oddiy — asosiylar ko'rinadi, qolgani «Qo'shimcha») ---------- */
+  const ESL = [['yoq', 'Yo‘q'], ['vaqtida', 'Vaqtida'], ['15', '15 daq oldin'], ['60', '1 soat oldin'], ['ertalab', 'O‘sha kuni 09:00'], ['kecha', 'Bir kun oldin 20:00'], ['boshqa', 'Boshqa vaqt…']];
+  function eslatmaTuri(y, sana, vaqt){
+    if(!y.eslatmaSana) return y.id ? 'yoq' : (vaqt ? '15' : 'yoq');
+    for(const k of ['vaqtida', '15', '60', 'ertalab', 'kecha']){ const e = eslatmaHisob(k, sana, vaqt); if(e.s === y.eslatmaSana && e.v === y.eslatmaVaqt) return k; }
+    return 'boshqa';
+  }
   function oyna(x, tur){
     tur = x ? x.tur : tur; const y = x || {};
     const rasmlar = (y.rasmlar || []).slice(), qadamlar = (y.qadamlar || []).map(q => Object.assign({}, q));
     const maqsadlar = S.yoz.filter(m => m.tur === 'maqsad' && !m.bajarildi);
-    const NOM = { ish: 'ish', maqsad: 'maqsad', qarz: 'qarz yozuvi' };
     const RANG = ['#2563eb', '#7c3aed', '#059669', '#d97706', '#dc2626', '#0891b2', '#db2777', '#334155'];
+    const SARL = { ish: x ? 'Ishni tahrirlash' : 'Yangi ish', maqsad: x ? 'Maqsadni tahrirlash' : 'Yangi maqsad', qarz: x ? 'Qarzni tahrirlash' : 'Yangi qarz yozuvi' };
+    const sana0 = tur === 'qarz' ? (y.muddat || '') : tur === 'maqsad' ? (y.muddat || '') : (y.sana || S.kun || bugun());
+    const vaqt0 = tur === 'ish' ? (y.vaqt || '') : '';
+    let esl = eslatmaTuri(y, sana0, vaqt0);
+    const qoshOchiq = !!(y.izoh || (y.rasmlar || []).length || (tur === 'ish' && (y.maqsadId || (y.takror && y.takror !== 'yoq'))) || esl === 'boshqa');
+    const sanaChip = (id, val, bosh) => '<div class="rj-chip-q" data-sana-chip="' + id + '">' + (bosh ? '<button type="button" data-v="">Muddatsiz</button>' : '') + [[0, 'Bugun'], [1, 'Ertaga'], [2, 'Indinga'], [7, '1 haftadan keyin']].map(c => { const v = sanaQosh(bugun(), c[0]); return '<button type="button" data-v="' + v + '" class="' + (val === v ? 'on' : '') + '">' + c[1] + '</button>'; }).join('') + '<input type="date" id="' + id + '" value="' + esc(val) + '"></div>';
     const m = document.createElement('div'); m.className = 'ark-oyna rj-oyna';
-    m.innerHTML = '<div class="ark-quti rj-quti"><button type="button" class="ark-x" data-yop>✕</button><h3>' + (x ? 'Tahrirlash' : 'Yangi ' + NOM[tur]) + '</h3><div class="rj-form">' +
+    m.innerHTML = '<div class="ark-quti rj-quti"><button type="button" class="ark-x" data-yop>✕</button><h3>' + SARL[tur] + '</h3><div class="rj-form">' +
       (tur === 'qarz'
-        ? '<div class="rj-seg keng"><label><input type="radio" name="rjYo" value="berdim"' + (y.yonalish !== 'oldim' ? ' checked' : '') + '><span>⬅ Men berdim <small>(menga qaytarishadi)</small></span></label><label><input type="radio" name="rjYo" value="oldim"' + (y.yonalish === 'oldim' ? ' checked' : '') + '><span>➡ Men oldim <small>(men qaytaraman)</small></span></label></div>' +
-          '<label>Kim<input id="rjKim" value="' + esc(y.kim || '') + '" placeholder="Ism familiya"></label><label>Telefon<input id="rjTel" inputmode="tel" value="' + esc(y.tel || '') + '" placeholder="+998 90 123 45 67"></label>' +
-          '<label>Summa<input id="rjSumma" inputmode="decimal" value="' + (y.summa ? son(y.summa) : '') + '" placeholder="0"></label><label>Valyuta<select id="rjVal"><option value="UZS">so‘m</option><option value="USD"' + (y.valyuta === 'USD' ? ' selected' : '') + '>$ dollar</option></select></label>' +
-          '<label>Berilgan sana<input type="date" id="rjSana" value="' + esc(y.sana || bugun()) + '"></label><label>Qaytarish muddati<input type="date" id="rjMuddat" value="' + esc(y.muddat || '') + '"></label>'
-        : '<label class="keng">Nomi<input id="rjNom" value="' + esc(y.nom || '') + '" placeholder="' + (tur === 'ish' ? 'Masalan: Beeline bilan uchrashuv' : 'Masalan: Oyiga 100 ta raqam sotish') + '"></label>') +
+        ? '<div class="rj-seg keng"><label><input type="radio" name="rjYo" value="berdim"' + (y.yonalish !== 'oldim' ? ' checked' : '') + '><span>⬅ Men berdim<small>menga qaytarishadi</small></span></label><label><input type="radio" name="rjYo" value="oldim"' + (y.yonalish === 'oldim' ? ' checked' : '') + '><span>➡ Men oldim<small>men qaytaraman</small></span></label></div>' +
+          '<label class="keng">Kim<input id="rjKim" value="' + esc(y.kim || '') + '" placeholder="Ism familiya" autocomplete="off"></label>' +
+          '<label class="keng rj-summa">Summa<div><input id="rjSumma" inputmode="decimal" value="' + (y.summa ? son(y.summa) : '') + '" placeholder="0"><div class="rj-val"><label><input type="radio" name="rjVal" value="UZS"' + (y.valyuta !== 'USD' ? ' checked' : '') + '><span>so‘m</span></label><label><input type="radio" name="rjVal" value="USD"' + (y.valyuta === 'USD' ? ' checked' : '') + '><span>$</span></label></div></div></label>' +
+          '<div class="keng rj-lbl"><span>Qaytarish muddati</span>' + sanaChip('rjMuddat', y.muddat || '', true) + '</div>'
+        : '<label class="keng">' + (tur === 'ish' ? 'Nima qilish kerak?' : 'Maqsad') + '<input id="rjNom" value="' + esc(y.nom || '') + '" placeholder="' + (tur === 'ish' ? 'Masalan: Beeline bilan uchrashuv' : 'Masalan: Oyiga 100 ta raqam sotish') + '" autocomplete="off"></label>') +
       (tur === 'ish'
-        ? '<label>Sana<input type="date" id="rjSana" value="' + esc(y.sana || S.kun || bugun()) + '"></label><label>Vaqt <small>ixtiyoriy</small><input type="time" id="rjVaqt" value="' + esc(y.vaqt || '') + '"></label>' +
-          '<label>Takrorlanadi<select id="rjTak">' + [['yoq', 'Bir martalik'], ['kun', 'Har kuni'], ['hafta', 'Har hafta'], ['oy', 'Har oy']].map(t => '<option value="' + t[0] + '"' + (y.takror === t[0] ? ' selected' : '') + '>' + t[1] + '</option>').join('') + '</select></label>' +
-          '<label>Maqsadga bog‘lash<select id="rjMq"><option value="">—</option>' + maqsadlar.map(q => '<option value="' + esc(q.id) + '"' + (y.maqsadId === q.id ? ' selected' : '') + '>' + esc(q.nom) + '</option>').join('') + '</select></label>' +
-          '<label class="rj-cbx keng"><input type="checkbox" id="rjMuhim"' + (y.muhim ? ' checked' : '') + '> ❗ Muhim ish</label>' : '') +
+        ? '<div class="keng rj-lbl"><span>Qachon?</span>' + sanaChip('rjSana', y.sana || S.kun || bugun()) + '</div>' +
+          '<label>Vaqt<input type="time" id="rjVaqt" value="' + esc(y.vaqt || '') + '"></label>' +
+          '<label class="rj-cbx rj-muhim"><input type="checkbox" id="rjMuhim"' + (y.muhim ? ' checked' : '') + '><span>❗ Muhim</span></label>' : '') +
       (tur === 'maqsad'
-        ? '<label>Toifa<input id="rjToifa" list="rjToifalar" value="' + esc(y.toifa || '') + '" placeholder="Biznes, Shaxsiy, Moliya…"><datalist id="rjToifalar"><option>Biznes</option><option>Moliya</option><option>Shaxsiy</option><option>Sog‘liq</option><option>O‘qish</option><option>Oila</option></datalist></label>' +
-          '<label>Muddat<input type="date" id="rjMuddat" value="' + esc(y.muddat || '') + '"></label>' +
-          '<label>Jamg‘arma maqsadi <small>ixtiyoriy, so‘m</small><input id="rjMs" inputmode="numeric" value="' + (y.maqsadSumma ? son(y.maqsadSumma) : '') + '"></label><label>Hozir jamg‘arilgan<input id="rjJm" inputmode="numeric" value="' + (y.jamgarildi ? son(y.jamgarildi) : '') + '"></label>' +
-          '<div class="keng rj-ranglar"><span>Rang</span>' + RANG.map(r => '<button type="button" data-rang="' + r + '" style="--r:' + r + '" class="' + ((y.rang || RANG[0]) === r ? 'on' : '') + '"></button>').join('') + '</div>' +
-          '<div class="keng rj-qadamlar"><span>Qadamlar <small>— har birini belgilaganingizda progress o‘sadi</small></span><div id="rjQl"></div><div class="rj-qq"><input id="rjQi" placeholder="Yangi qadam va Enter"><button type="button" class="rj-btn kichik" data-qq>＋</button></div></div>' : '') +
-      '<label class="keng">Izoh<textarea id="rjIzoh" rows="3" placeholder="Batafsil…">' + esc(y.izoh || '') + '</textarea></label>' +
-      '<div class="keng rj-yukla"><span>Rasmlar <small>(chek, hujjat, eslatma uchun — 8 tagacha)</small></span><div id="rjRl"></div><label class="rj-yukla-b">📎 Rasm qo‘shish<input type="file" accept="image/*" multiple id="rjFayl" hidden></label></div>' +
-      '<div class="keng rj-esl"><span>🔔 Telegram eslatma</span><div><input type="date" id="rjES" value="' + esc(y.eslatmaSana || '') + '"><input type="time" id="rjEV" value="' + esc(y.eslatmaVaqt || '') + '"><button type="button" class="rj-btn kichik" data-es-tozala>Olib tashlash</button></div><small>' + (tur === 'qarz' ? 'Bo‘sh qoldirsangiz — qaytarish muddati kuni soat 09:00 da eslatiladi.' : 'Shu sana va vaqtda Telegramga xabar keladi' + (tur === 'ish' ? '; takrorlanuvchi ishda — har safar.' : '.')) + '</small></div>' +
+        ? '<div class="keng rj-lbl"><span>Qachongacha?</span>' + sanaChip('rjMuddat', y.muddat || '', true) + '</div>' +
+          '<div class="keng rj-qadamlar"><span>Qadamlar <small>— kichik vazifalarga bo‘ling</small></span><div id="rjQl"></div><div class="rj-qq"><input id="rjQi" placeholder="Qadam yozing va Enter"><button type="button" class="rj-btn kichik" data-qq>＋</button></div></div>' : '') +
+      '<div class="keng rj-lbl"><span>🔔 Telegram eslatma</span><div class="rj-chip-q" id="rjEslK">' + ESL.filter(e => tur !== 'maqsad' || ['yoq', 'ertalab', 'kecha', 'boshqa'].includes(e[0])).map(e => '<button type="button" data-esl="' + e[0] + '" class="' + (esl === e[0] ? 'on' : '') + '">' + e[1] + '</button>').join('') + '</div>' +
+        '<div class="rj-esl-b" id="rjEslB"' + (esl === 'boshqa' ? '' : ' hidden') + '><input type="date" id="rjES" value="' + esc(y.eslatmaSana || '') + '"><input type="time" id="rjEV" value="' + esc(y.eslatmaVaqt || '') + '"></div><small id="rjEslIz"></small></div>' +
+      '<details class="keng rj-qosh"' + (qoshOchiq ? ' open' : '') + '><summary>Qo‘shimcha: ' + (tur === 'ish' ? 'takrorlash, maqsad, ' : tur === 'qarz' ? 'telefon, sana, ' : 'toifa, rang, jamg‘arma, ') + 'izoh, rasm</summary><div class="rj-form">' +
+        (tur === 'ish' ? '<div class="keng rj-lbl"><span>Takrorlanadi</span><div class="rj-chip-q" id="rjTakK">' + [['yoq', 'Bir marta'], ['kun', 'Har kuni'], ['hafta', 'Har hafta'], ['oy', 'Har oy']].map(t => '<button type="button" data-tak="' + t[0] + '" class="' + ((y.takror || 'yoq') === t[0] ? 'on' : '') + '">' + t[1] + '</button>').join('') + '</div></div>' +
+          (maqsadlar.length ? '<label class="keng">Maqsadga bog‘lash<select id="rjMq"><option value="">—</option>' + maqsadlar.map(q => '<option value="' + esc(q.id) + '"' + (y.maqsadId === q.id ? ' selected' : '') + '>' + esc(q.nom) + '</option>').join('') + '</select></label>' : '') : '') +
+        (tur === 'qarz' ? '<label>Telefon<input id="rjTel" inputmode="tel" value="' + esc(y.tel || '') + '" placeholder="+998 …"></label><label>Berilgan sana<input type="date" id="rjSana" value="' + esc(y.sana || bugun()) + '"></label>' : '') +
+        (tur === 'maqsad' ? '<label>Toifa<input id="rjToifa" list="rjToifalar" value="' + esc(y.toifa || '') + '" placeholder="Biznes, Moliya…"><datalist id="rjToifalar"><option>Biznes</option><option>Moliya</option><option>Shaxsiy</option><option>Sog‘liq</option><option>O‘qish</option><option>Oila</option></datalist></label>' +
+          '<div class="rj-ranglar"><span>Rang</span>' + RANG.map(r => '<button type="button" data-rang="' + r + '" style="--r:' + r + '" class="' + ((y.rang || RANG[0]) === r ? 'on' : '') + '"></button>').join('') + '</div>' +
+          '<label>Jamg‘arma maqsadi (so‘m)<input id="rjMs" inputmode="numeric" value="' + (y.maqsadSumma ? son(y.maqsadSumma) : '') + '" placeholder="ixtiyoriy"></label><label>Jamg‘arilgan<input id="rjJm" inputmode="numeric" value="' + (y.jamgarildi ? son(y.jamgarildi) : '') + '"></label>' : '') +
+        '<label class="keng">Izoh<textarea id="rjIzoh" rows="2" placeholder="Batafsil…">' + esc(y.izoh || '') + '</textarea></label>' +
+        '<div class="keng rj-yukla"><div id="rjRl"></div><label class="rj-yukla-b">📎 Rasm qo‘shish<input type="file" accept="image/*" multiple id="rjFayl" hidden></label></div>' +
+      '</div></details>' +
       '</div><div class="ark-amal">' + (x ? '<button type="button" class="rj-btn xavf" data-ochir>O‘chirish</button><span class="rj-sp"></span>' : '') + '<button type="button" class="rj-btn" data-yop>Bekor</button><button type="button" class="rj-btn asosiy" data-saqla>Saqlash</button></div></div>';
     document.body.appendChild(m); requestAnimationFrame(() => m.classList.add('on'));
+    setTimeout(() => { const f = $('#rjNom', m) || $('#rjKim', m); if(f && !x) f.focus(); }, 280);
     const yop = () => { m.classList.remove('on'); setTimeout(() => m.remove(), 250); };
     const rl = () => { const b = $('#rjRl', m); b.innerHTML = rasmlar.map((r, i) => '<span class="rj-th"><img data-rasm-id="' + esc(r) + '" alt=""><button type="button" data-rx="' + i + '">✕</button></span>').join(''); rasmlarniYukla(b); };
     const ql = () => { const b = $('#rjQl', m); if(b) b.innerHTML = qadamlar.map((q, i) => '<div class="rj-q1"><input type="checkbox" data-qk="' + i + '"' + (q.ok ? ' checked' : '') + '><span>' + esc(q.t) + '</span><button type="button" data-qx="' + i + '">✕</button></div>').join(''); };
-    rl(); ql();
-    ['#rjSumma', '#rjMs', '#rjJm'].forEach(id => { const i = $(id, m); if(i) i.addEventListener('input', () => { const v = i.value.replace(/[^\d.]/g, ''); const [a, b] = v.split('.'); i.value = (a ? a.replace(/\B(?=(\d{3})+(?!\d))/g, ' ') : '') + (b !== undefined ? '.' + b.slice(0, 2) : ''); }); });
+    const v = (id) => ($(id, m) || {}).value || '';
+    const eslIzoh = () => {
+      const sana = tur === 'ish' ? v('#rjSana') : v('#rjMuddat'), vaqt = tur === 'ish' ? v('#rjVaqt') : '';
+      const e = esl === 'boshqa' ? { s: v('#rjES'), v: v('#rjEV') || '09:00' } : eslatmaHisob(esl, sana, vaqt);
+      const iz = $('#rjEslIz', m);
+      iz.textContent = esl === 'yoq' ? (tur === 'qarz' && sana ? 'Eslatma qo‘yilmasa ham muddat kuni 09:00 da xabar keladi.' : '') : e.s ? '→ ' + sanaNomi(e.s) + ' soat ' + e.v + ' da Telegramga xabar keladi' : 'Avval sanani tanlang';
+      return e;
+    };
+    rl(); ql(); eslIzoh();
+    ['#rjSumma', '#rjMs', '#rjJm'].forEach(id => { const i = $(id, m); if(i) i.addEventListener('input', () => { const t = i.value.replace(/[^\d.]/g, ''); const [a, b] = t.split('.'); i.value = (a ? a.replace(/\B(?=(\d{3})+(?!\d))/g, ' ') : '') + (b !== undefined ? '.' + b.slice(0, 2) : ''); }); });
+    m.addEventListener('input', (e) => { if(['rjSana', 'rjMuddat'].includes(e.target.id)){ e.target.closest('.rj-chip-q').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === e.target.value)); } eslIzoh(); });
     const qq = () => { const i = $('#rjQi', m); if(i && i.value.trim()){ qadamlar.push({ t: i.value.trim(), ok: false }); i.value = ''; ql(); } };
     const qi = $('#rjQi', m); if(qi) qi.addEventListener('keydown', (e) => { if(e.key === 'Enter'){ e.preventDefault(); qq(); } });
+    m.addEventListener('keydown', (e) => { if(e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.id !== 'rjQi' && e.target.type !== 'file'){ e.preventDefault(); $('[data-saqla]', m).click(); } });
     $('#rjFayl', m).addEventListener('change', async (e) => {
       const f = [...e.target.files].slice(0, 8 - rasmlar.length); e.target.value = '';
-      for(const fl of f){
-        try{ const d = await siqish(fl); const j = await api('rasm_yukla', { data: d }); S.rasmKesh[j.id] = Promise.resolve(d); rasmlar.push(j.id); rl(); }
-        catch(err){ toast(err.message, 'error'); }
-      }
+      for(const fl of f){ try{ const d = await siqish(fl); const j = await api('rasm_yukla', { data: d }); S.rasmKesh[j.id] = Promise.resolve(d); rasmlar.push(j.id); rl(); }catch(err){ toast(err.message, 'error'); } }
     });
     m.addEventListener('click', async (e) => {
       if(e.target === m || e.target.closest('[data-yop]')) return yop();
+      const sc = e.target.closest('[data-sana-chip] button');
+      if(sc){ const w = sc.closest('[data-sana-chip]'); $('#' + w.dataset.sanaChip, m).value = sc.dataset.v; w.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === sc)); eslIzoh(); return; }
+      const ek = e.target.closest('[data-esl]'); if(ek){ esl = ek.dataset.esl; m.querySelectorAll('[data-esl]').forEach(b => b.classList.toggle('on', b === ek)); $('#rjEslB', m).hidden = esl !== 'boshqa'; eslIzoh(); return; }
+      const tk = e.target.closest('[data-tak]'); if(tk){ m.querySelectorAll('[data-tak]').forEach(b => b.classList.toggle('on', b === tk)); return; }
       const rx = e.target.closest('[data-rx]'); if(rx){ rasmlar.splice(+rx.dataset.rx, 1); rl(); return; }
       const qx = e.target.closest('[data-qx]'); if(qx){ qadamlar.splice(+qx.dataset.qx, 1); ql(); return; }
       const qk = e.target.closest('[data-qk]'); if(qk){ qadamlar[+qk.dataset.qk].ok = qk.checked; return; }
       if(e.target.closest('[data-qq]')) return qq();
       const rg = e.target.closest('[data-rang]'); if(rg){ m.querySelectorAll('[data-rang]').forEach(b => b.classList.toggle('on', b === rg)); return; }
-      if(e.target.closest('[data-es-tozala]')){ $('#rjES', m).value = ''; $('#rjEV', m).value = ''; return; }
       if(e.target.closest('[data-ochir]')){
-        if(!confirm('O‘chirilsinmi? Qaytarib bo‘lmaydi.')) return;
+        if(!confirm('O‘chirilsinmi?')) return;
         try{ await api('ochir', { id: x.id }); S.yoz = S.yoz.filter(z => z.id !== x.id); yop(); chiz(); toast('O‘chirildi', 'success'); }catch(err){ toast(err.message, 'error'); }
         return;
       }
       const sq = e.target.closest('[data-saqla]'); if(!sq) return;
       qq();
-      const v = (id) => ($(id, m) || {}).value || '';
       const raqam = (id) => Number(v(id).replace(/[^\d.]/g, '')) || 0;
-      const d = { tur, id: x ? x.id : undefined, izoh: v('#rjIzoh'), rasmlar, eslatmaSana: v('#rjES'), eslatmaVaqt: v('#rjEV') };
-      if(tur === 'qarz') Object.assign(d, { yonalish: (m.querySelector('[name=rjYo]:checked') || {}).value, kim: v('#rjKim'), tel: v('#rjTel'), summa: raqam('#rjSumma'), valyuta: v('#rjVal'), sana: v('#rjSana'), muddat: v('#rjMuddat'), tolovlar: y.tolovlar || [] });
+      const es = eslIzoh();
+      const d = { tur, id: x ? x.id : undefined, izoh: v('#rjIzoh'), rasmlar, eslatmaSana: esl === 'yoq' ? '' : es.s, eslatmaVaqt: esl === 'yoq' ? '' : es.v };
+      if(tur === 'qarz') Object.assign(d, { yonalish: (m.querySelector('[name=rjYo]:checked') || {}).value, kim: v('#rjKim'), tel: v('#rjTel'), summa: raqam('#rjSumma'), valyuta: (m.querySelector('[name=rjVal]:checked') || {}).value, sana: v('#rjSana'), muddat: v('#rjMuddat'), tolovlar: y.tolovlar || [] });
       else d.nom = v('#rjNom');
-      if(tur === 'ish') Object.assign(d, { sana: v('#rjSana'), vaqt: v('#rjVaqt'), takror: v('#rjTak'), maqsadId: v('#rjMq'), muhim: $('#rjMuhim', m).checked, bajarildi: !!y.bajarildi, bajarilganKunlar: y.bajarilganKunlar || [] });
-      if(tur === 'maqsad') Object.assign(d, { toifa: v('#rjToifa'), muddat: v('#rjMuddat'), maqsadSumma: raqam('#rjMs'), jamgarildi: raqam('#rjJm'), rang: (m.querySelector('[data-rang].on') || {}).dataset ? m.querySelector('[data-rang].on').dataset.rang : '', qadamlar, bajarildi: !!y.bajarildi });
-      if(d.eslatmaSana && !d.eslatmaVaqt) d.eslatmaVaqt = '09:00';
+      if(tur === 'ish') Object.assign(d, { sana: v('#rjSana'), vaqt: v('#rjVaqt'), takror: (m.querySelector('[data-tak].on') || { dataset: { tak: 'yoq' } }).dataset.tak, maqsadId: v('#rjMq'), muhim: $('#rjMuhim', m).checked, bajarildi: !!y.bajarildi, bajarilganKunlar: y.bajarilganKunlar || [] });
+      if(tur === 'maqsad') Object.assign(d, { toifa: v('#rjToifa'), muddat: v('#rjMuddat'), maqsadSumma: raqam('#rjMs'), jamgarildi: raqam('#rjJm'), rang: (m.querySelector('[data-rang].on') || { dataset: {} }).dataset.rang || '', qadamlar, bajarildi: !!y.bajarildi });
       sq.disabled = true; sq.textContent = 'Saqlanmoqda…';
-      try{ const j = await api('saqla', d); yangila(j.yozuv); yop(); chiz(); toast(x ? 'Saqlandi' : 'Qo‘shildi' + (j.yozuv.eslatmaAt ? ' · 🔔 eslatma qo‘yildi' : ''), 'success'); }
+      try{ const j = await api('saqla', d); yangila(j.yozuv); yop(); if(tur === 'ish') S.kun = j.yozuv.sana; chiz(); toast((x ? 'Saqlandi' : 'Qo‘shildi') + (j.yozuv.eslatmaAt ? ' · 🔔 eslatma qo‘yildi' : ''), 'success'); }
       catch(err){ sq.disabled = false; sq.textContent = 'Saqlash'; toast(err.message, 'error'); }
     });
   }
@@ -305,11 +400,20 @@
     const t = e.target;
     const b = t.closest('[data-rj-b]'); if(b){ S.bolim = b.dataset.rjB; chiz(); return; }
     const yn = t.closest('[data-rj-yangi]'); if(yn) return oyna(null, yn.dataset.rjYangi);
-    const th = t.closest('[data-rj-tahrir]'); if(th) return oyna(S.yoz.find(x => x.id === th.dataset.rjTahrir));
+    if(t.closest('[data-rj-tez]')) return tezQosh();
+    if(t.closest('[data-rj-fab]')){ const i = $('#rjTezI'); if(i){ i.scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => i.focus(), 300); } return; }
     const rs = t.closest('[data-rj-rasm]'); if(rs) return korish(rs.dataset.rjRasm);
+    const kc = t.closest('[data-rj-kochir]');
+    if(kc){ const x = S.yoz.find(y => y.id === kc.dataset.rjKochir); const yangiS = sanaQosh(bugun(), kc.dataset.k ? 1 : 0);
+      try{ const j = await api('saqla', Object.assign({}, x, { sana: yangiS, eslatmaSana: '', eslatmaVaqt: '' })); yangila(j.yozuv); chiz(); toast('→ ' + sanaNomi(yangiS) + 'ga ko‘chirildi', 'success'); }catch(err){ toast(err.message, 'error'); } return; }
+    if(t.closest('[data-rj-hammabugun]')){
+      const k = kechikkan(); for(const x of k){ try{ const j = await api('saqla', Object.assign({}, x, { sana: bugun(), eslatmaSana: '', eslatmaVaqt: '' })); yangila(j.yozuv); }catch(err){} }
+      chiz(); toast(k.length + ' ta ish bugunga ko‘chirildi', 'success'); return;
+    }
     const kn = t.closest('[data-rj-kun]'); if(kn){ S.kun = kn.dataset.rjKun; chiz(); return; }
     const isf = t.closest('[data-rj-if]'); if(isf){ S.ishF = isf.dataset.rjIf; chiz(); return; }
     const qf = t.closest('[data-rj-qf]'); if(qf){ S.qarzF = qf.dataset.rjQf; chiz(); return; }
+    if(!t.closest('[data-rj-ok]') && !t.closest('.rj-rasmlar')){ const th = t.closest('[data-rj-tahrir]'); if(th) return oyna(S.yoz.find(x => x.id === th.dataset.rjTahrir)); }
     const okb = t.closest('[data-rj-ok]');
     if(okb){
       const x = S.yoz.find(y => y.id === okb.dataset.rjOk), kun = okb.dataset.kun; if(!x) return;

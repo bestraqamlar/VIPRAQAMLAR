@@ -4474,3 +4474,78 @@ td .ks-usd-n, b .ks-usd-n{ display:inline; margin-left:4px; }
 .rj-lb{position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.85);display:grid;place-items:center;padding:20px;cursor:zoom-out}
 .rj-lb img{max-width:100%;max-height:90vh;border-radius:12px;box-shadow:0 20px 60px rgba(0,0,0,.6)}
 .rj-lb button{position:absolute;top:16px;right:16px;width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.15);color:#fff;font-size:18px;cursor:pointer}
+
+/* ===================== V303: «Maqsad va ishlar» — qulaylik ===================== */
+.rj-h{flex-direction:column;align-items:stretch;gap:14px}
+.rj-h-y{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.rj-tq{display:flex;align-items:center;gap:10px;padding:6px 6px 6px 16px;border-radius:16px;background:#fff;box-shadow:0 10px 24px -14px rgba(0,0,0,.45)}
+.rj-tq-ic{font-size:20px;font-weight:700;color:#4f46e5}
+.rj-tq input{flex:1;min-width:0;border:0;outline:0;background:none;font:500 15.5px inherit;color:#111827;padding:10px 0}
+.rj-tq input::placeholder{color:#98a2b3}
+.rj-tq-b{border:0;border-radius:12px;padding:11px 18px;font:700 14px inherit;color:#fff;background:linear-gradient(135deg,#4f46e5,#7c3aed);cursor:pointer;white-space:nowrap}
+.rj-tq-k{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-height:24px;font-size:12.5px;color:rgba(255,255,255,.85)}
+.rj-tq-k i{font-style:normal;color:#fff;opacity:.95}
+.rj-tq-k b{color:#fff;font-size:13.5px;margin-right:4px}
+.rj-tq-k em{font-style:normal;padding:3px 9px;border-radius:99px;background:rgba(255,255,255,.16);color:#fff;font-weight:600}
+.rj-tq-k em.q{background:#ef4444}.rj-tq-k em.t{background:rgba(255,255,255,.26)}
+.rj-tq-k small{margin-left:auto;opacity:.75}
+.rj-tab{align-items:center}
+.rj-tab button small{margin-left:6px;min-width:18px;padding:1px 6px;border-radius:99px;font-size:11px;font-weight:700;background:var(--panel-2);color:var(--text-2)}
+.rj-tab button small:empty{display:none}
+.rj-tab button.on small{background:rgba(255,255,255,.25);color:#fff}
+.rj-tab .rj-tab-soz{flex:0 0 44px;font-size:17px;padding:8px}
+/* ish qatori — butun qator bosiladi */
+.rj-ish{cursor:pointer;transition:border-color .2s,transform .12s,box-shadow .2s}
+.rj-ish:hover{border-color:#a5b4fc;box-shadow:0 6px 16px -12px rgba(79,70,229,.6)}
+.rj-ish:active{transform:scale(.995)}
+.rj-cb{width:26px;height:26px;border-radius:50%}
+/* kechikkan */
+.rj-blok.kech{border-color:color-mix(in srgb,#f59e0b 45%,var(--line));background:color-mix(in srgb,#f59e0b 6%,var(--panel))}
+.rj-kech{display:grid;grid-template-columns:auto 1fr auto auto;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.rj-kech:first-of-type{border-top:0}
+.rj-kech div{display:grid;gap:1px;min-width:0}.rj-kech b{font-size:13.5px;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rj-kech small{font-size:11.5px;color:#d97706}
+/* FAB (telefonda) */
+.rj-fab{display:none;position:fixed;right:18px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:50;width:56px;height:56px;border-radius:50%;border:0;color:#fff;font-size:28px;cursor:pointer;
+  background:linear-gradient(135deg,#4f46e5,#7c3aed);box-shadow:0 14px 30px -10px rgba(79,70,229,.8)}
+@media (max-width:760px){.rj-fab{display:block}.rj-tez .rj-btn{padding:7px 10px;font-size:12.5px}.rj-tq-b{padding:10px 12px}.rj-h{padding:18px 16px}}
+/* forma — chiplar */
+.rj-lbl{display:grid;gap:8px}
+.rj-lbl>span{font-size:12.5px;font-weight:600;color:var(--muted)}
+.rj-chip-q{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.rj-chip-q button{padding:8px 13px;border-radius:99px;border:1px solid var(--line);background:var(--panel-2);color:var(--text);font:600 13px inherit;cursor:pointer;transition:all .15s}
+.rj-chip-q button:hover{border-color:#a5b4fc}
+.rj-chip-q button.on{background:#4f46e5;border-color:#4f46e5;color:#fff}
+.rj-chip-q input[type=date]{padding:7px 10px;border-radius:99px;border:1px solid var(--line);background:var(--panel-2);color:var(--text);font:500 13px inherit;width:auto!important}
+.rj-esl-b{display:flex;gap:8px}
+.rj-esl-b[hidden]{display:none}
+.rj-esl-b input{padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--panel-2);color:var(--text);font:500 13px inherit}
+#rjEslIz{font-size:12px;color:#4f46e5;font-weight:600;min-height:16px}
+.rj-muhim{align-self:end;padding-bottom:10px}
+.rj-summa>div{display:flex;gap:8px;align-items:stretch}
+.rj-summa input{flex:1;font-size:20px!important;font-weight:800!important}
+.rj-val{display:flex;gap:4px;padding:4px;border-radius:12px;background:var(--panel-2);border:1px solid var(--line)}
+.rj-val label{display:block;cursor:pointer}
+.rj-val input{position:absolute;opacity:0;width:0}
+.rj-val span{display:grid;place-items:center;height:100%;min-width:46px;padding:0 10px;border-radius:9px;font-weight:700;color:var(--muted)}
+.rj-val input:checked+span{background:#4f46e5;color:#fff}
+.rj-seg span{gap:4px}
+.rj-seg span small{display:block;font-weight:500}
+.rj-qosh{border-top:1px dashed var(--line);padding-top:10px}
+.rj-qosh>summary{cursor:pointer;list-style:none;font-size:13px;font-weight:600;color:#4f46e5;padding:4px 0}
+.rj-qosh>summary::-webkit-details-marker{display:none}
+.rj-qosh>summary::before{content:"＋ ";}
+.rj-qosh[open]>summary::before{content:"− ";}
+.rj-qosh>.rj-form{margin-top:10px}
+.rj-yukla{border:0;padding:0}
+@media (max-width:560px){.rj-quti{width:100%!important}.rj-kech{grid-template-columns:auto 1fr auto}.rj-kech [data-k]{display:none}}
+.rj-tq input{border:0!important;box-shadow:none!important;background:none!important;padding:10px 0!important;height:auto!important}
+@media (max-width:560px){
+  .rj-kpi{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .rj-k{flex-direction:column;align-items:flex-start;gap:8px;padding:12px}
+  .rj-k .rj-halqa{width:44px;height:44px}
+  .rj-k>i{flex-basis:auto;width:40px;height:40px;border-radius:12px;font-size:16px}
+  .rj-k b{font-size:17px}.rj-k b em{font-size:11px}
+  .rj-k small{display:none}
+  .rj-tab button{padding:9px 10px;font-size:13px}
+}
+html[data-ds] .rj .rj-tq input,html .rj .rj-tq input:focus{border:0!important;box-shadow:none!important;background:transparent!important;outline:0!important;padding:10px 0!important}
