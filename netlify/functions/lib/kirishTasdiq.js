@@ -124,6 +124,20 @@ async function callback(db, cb, himoya) {
   const kim = [cb.from.first_name, cb.from.last_name].filter(Boolean).join(' ') || ('@' + (cb.from.username || cb.from.id));
   const holat = amal === 'ok' ? 'ok' : 'rad';
   await ref.set({ holat, hal: Date.now(), halKim: String(cb.from.id), halIsm: kim }, { merge: true });
+  /* V304: ✅ bosilishi bilan tasdiq claim'i SERVERDA darhol yoziladi.
+     Ilgari claim faqat panel `tekshir` so'raganda yozilardi — telefonda
+     admin Telegram'ga o'tganda brauzer sahifani "muzlatib" qo'yadi,
+     qaytganda 5 daqiqa o'tgan bo'lsa ruxsat "eskirdi" bo'lib, kreditlar
+     401 "tasdiqlanmagan" xatosida qolib ketardi. */
+  if (holat === 'ok' && d.uid && d.authTime) {
+    try {
+      const admin = require('firebase-admin');
+      const u = await admin.auth().getUser(d.uid);
+      const c = Object.assign({}, u.customClaims || {}, require('./adminAuth').tasdiqClaim(u.customClaims, d.authTime));
+      await admin.auth().setCustomUserClaims(d.uid, c);
+      await ref.set({ claim: Date.now() }, { merge: true });
+    } catch (e) {}
+  }
   try {
     await tg('editMessageReplyMarkup', { chat_id: cb.message.chat.id, message_id: cb.message.message_id,
       reply_markup: { inline_keyboard: [[{ text: holat === 'ok' ? '✅ Ruxsat berildi — ' + kim : '❌ Rad etildi — ' + kim, callback_data: 'noop' }]] } });

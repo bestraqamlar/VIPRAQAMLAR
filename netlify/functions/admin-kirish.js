@@ -99,7 +99,11 @@ exports.handler = async function (event) {
       if (d.holat === 'ok') {
         /* V266: eski (5 daqiqadan oldingi) ruxsat bilan seansni "yangilab"
            bo'lmaydi — har 24 soatda YANGI tasdiq kerak. */
-        if (Date.now() - Number(d.hal || 0) > K.UMR) return javob(200, { ok: true, holat: 'eskirdi' });
+        if (Date.now() - Number(d.hal || 0) > K.UMR) {
+          /* V304: ✅ bosilganda claim serverda yozilgan — seans hozir ochiq bo'lsa
+             panel ochiladi (muddat UZAYTIRILMAYDI); aks holda yangi tasdiq kerak */
+          return javob(200, ochiq ? { ok: true, holat: 'ok', yangilash: true } : { ok: true, holat: 'eskirdi' });
+        }
         await ochish(decoded);
         if (!d.ishlatildi) {
           await ref.set({ ishlatildi: Date.now() }, { merge: true });

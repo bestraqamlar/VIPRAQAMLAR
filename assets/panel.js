@@ -4780,7 +4780,18 @@ async function creCall(action, extra){
   try{ return await creCall1(action, extra, false); }
   catch(err){
     const m = String((err && err.message) || '');
-    if(/tasdiq|Authenticator/i.test(m)){ if(await tfaQayta()) return creCall1(action, extra, true); throw err; }
+    if(/tasdiq|Authenticator/i.test(m)){
+      if(await tfaQayta()){
+        try{ return await creCall1(action, extra, true); }
+        catch(e2){
+          /* V304: claim endigina yozilgan bo'lsa — yangi token bir lahzadan keyin keladi */
+          if(!/tasdiq|Authenticator/i.test(String((e2 && e2.message) || ''))) throw e2;
+          await new Promise(r => setTimeout(r, 1500));
+          return creCall1(action, extra, true);
+        }
+      }
+      throw err;
+    }
     if(err && (err.kod === 401 || err.kod === 502 || err.kod === 503 || err.kod === 504 || err.tarmoq)){
       await new Promise(r => setTimeout(r, 700));
       return creCall1(action, extra, true);
@@ -5317,7 +5328,9 @@ async function loadCreditContracts(){
     const kesh = krdKeshdanOl();
     if(!kesh){
       list.innerHTML = '<div class="krd-ogoh">' + escapeHtml(xatoOdamcha(err.message))
-        + '<br><br>Saqlangan nusxa ham yo‘q — bu bo‘lim hali bir marta ham ochilmagan.</div>';
+        + '<br><br>Saqlangan nusxa ham yo‘q — bu bo‘lim hali bir marta ham ochilmagan.'
+        + (/tasdiq|Authenticator/i.test(String(err && err.message)) ? '<br><br><button type="button" class="krd-tasdiq-btn" data-krdtasdiq>🔐 Shu qurilmani tasdiqlash</button>' : '')
+        + '</div>';
       return;
     }
     /* Keshdan ko'rsatamiz. `currentCreditContracts` ga YOZMAYMIZ —
@@ -5343,7 +5356,8 @@ async function loadCreditContracts(){
       + '<span>Ma‘lumot ' + krdQachon(kesh.at) + ' olingan — ' + kesh.royxat.length + ' ta shartnoma. '
       + 'Ko‘rish va qidirish ishlaydi; to‘lov tasdiqlash va tahrirlash esa baza tiklangandan keyin.</span>'
       + '<button type="button" id="krdQayta">Qayta urinish</button>'
-      + (/revoked|token|yaroqsiz|to.xtatilgan|kiring/i.test(String(err && err.message)) ? '<button type="button" id="krdQaytaKir" style="margin-left:8px">Qaytadan kirish</button>' : '');
+      + (/revoked|token|yaroqsiz|to.xtatilgan|kiring/i.test(String(err && err.message)) ? '<button type="button" id="krdQaytaKir" style="margin-left:8px">Qaytadan kirish</button>' : '')
+      + (/tasdiq|Authenticator/i.test(String(err && err.message)) ? '<button type="button" class="krd-tasdiq-btn" data-krdtasdiq style="margin-left:8px">🔐 Shu qurilmani tasdiqlash</button>' : '');
     list.insertBefore(ogoh, list.firstChild);
     const t = document.getElementById('krdQayta');
     if(t) t.addEventListener('click', ()=> loadCreditContracts());
@@ -17014,7 +17028,7 @@ function tfaDarvoza(){
     const $i = (id) => document.getElementById(id);
     const xatoKor = (m) => { const x = $i('krXato'); if(x){ x.textContent = m; x.classList.remove('silk'); void x.offsetWidth; x.classList.add('silk'); } };
     const holatMatn = (sar, iz, cls) => { $i('xvSar').textContent = sar; $i('xvIz').innerHTML = iz; const sh = $i('xvSahna'); sh.classList.remove('ok', 'rad', 'tugadi'); if(cls) sh.classList.add(cls); };
-    const toxta = () => { clearInterval(S.tm); clearInterval(S.sanoq); };
+    const toxta = () => { clearInterval(S.tm); clearInterval(S.sanoq); if(S.vis && S.tugadi){ document.removeEventListener('visibilitychange', S.vis); window.removeEventListener('focus', S.vis); window.removeEventListener('pageshow', S.vis); } };
     const chiqish = async () => { try{ await firebase.auth().signOut(); }catch(e){} location.reload(); };
     const ochildi = async () => {
       if(S.tugadi) return; S.tugadi = true; toxta();
@@ -17040,7 +17054,10 @@ function tfaDarvoza(){
     function boshla(){
       toxta();
       S.jami = Math.max(1, S.gacha - Date.now());
-      S.tm = setInterval(async () => { if(document.hidden || !S.id) return; try{ holatQol(await kirSo('tekshir', { id: S.id })); }catch(e){} }, 2500);
+      const tek = async () => { if(!S.id || S.tugadi) return; try{ holatQol(await kirSo('tekshir', { id: S.id })); }catch(e){} };
+      S.tm = setInterval(tek, 2500);
+      /* V304: telefonda Telegram'dan qaytilganda darhol tekshiramiz */
+      if(!S.vis){ S.vis = () => { if(!document.hidden) tek(); }; document.addEventListener('visibilitychange', S.vis); window.addEventListener('focus', S.vis); window.addEventListener('pageshow', S.vis); }
       S.sanoq = setInterval(() => {
         const q = Math.max(0, S.gacha - Date.now()), y = $i('xvYol');
         if(y) y.style.strokeDashoffset = String(AYL * (1 - q / S.jami));
@@ -17233,14 +17250,38 @@ setTimeout(function tfaKut(){ if(window.__WHOAMI) tfaTaklifYangila(); else setTi
    qolmaydi. Tasdiqlangach panel ma'lumoti qayta yuklanadi.
    ================================================================== */
 let TFA_QAYTA_BAND = null;
+/* V304: "Shu qurilmani tasdiqlash" — tasdiq oynasini majburan ochadi
+   (server seans allaqachon tasdiqlangan bo'lsa — darhol ochiladi) */
+async function tfaMajburTasdiq(){
+  try{
+    const u = firebase.auth().currentUser; if(!u) return false;
+    await u.getIdToken(true);
+    window.__WHOAMI = Object.assign({}, window.__WHOAMI || {}, { tfaOn: true, tfaOk: false });
+    await tfaDarvoza();
+    return true;
+  }catch(e){ return false; }
+}
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest && e.target.closest('[data-krdtasdiq]'); if(!b) return;
+  b.disabled = true;
+  if(await tfaMajburTasdiq()){ try{ loadCreditContracts(); }catch(_){} }
+  b.disabled = false;
+});
 async function tfaQayta(){
   if(TFA_QAYTA_BAND) return TFA_QAYTA_BAND;
   TFA_QAYTA_BAND = (async () => {
     try{
       const u = firebase.auth().currentUser; if(!u) return false;
-      const tok = await u.getIdToken(true);
-      const r = await fetch('/.netlify/functions/admin-whoami', { headers:{ 'Authorization':'Bearer ' + tok } });
-      const w = await r.json().catch(() => ({}));
+      /* V304: telefonda tarmoq beqaror — token yangilash va whoami 3 marta urinadi */
+      let w = null;
+      for(let i = 0; i < 3 && !(w && w.ok); i++){
+        if(i) await new Promise(r => setTimeout(r, 900 * i));
+        try{
+          const tok = await u.getIdToken(true);
+          const r = await fetch('/.netlify/functions/admin-whoami', { headers:{ 'Authorization':'Bearer ' + tok }, cache:'no-store' });
+          w = await r.json().catch(() => null);
+        }catch(e){ w = null; }
+      }
       if(!w || !w.ok) return false;
       window.__WHOAMI = w;
       /* V276: yangi token bilan hammasi joyida bo'lsa (masalan, boshqa

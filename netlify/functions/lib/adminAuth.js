@@ -226,7 +226,7 @@ function seansTasdiqlangan(decoded) {
 function tasdiqClaim(eskiClaims, authTime) {
   const at = Number(authTime), eski = Array.isArray(eskiClaims && eskiClaims.tfaL) ? eskiClaims.tfaL.map(Number) : [];
   if (eskiClaims && eskiClaims.tfa) eski.push(Number(eskiClaims.tfa));
-  const L = Array.from(new Set(eski.filter(x => x > 0 && x !== at))).sort((a, b) => a - b).slice(-5).concat([at]);
+  const L = Array.from(new Set(eski.filter(x => x > 0 && x !== at))).sort((a, b) => a - b).slice(-11).concat([at]);   /* V304: 12 ta qurilma/seans */
   return { tfa: at, tfaL: L, tfaAt: Math.floor(Date.now() / 1000) };
 }
 
