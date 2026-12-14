@@ -110,10 +110,14 @@ async function getSummary(decoded, body) {
 
   let incomeThisMonth = 0;
   let expenseThisMonth = 0;
+  /* V305: dollarda kiritilgan yozuvlar so'mga o'giriladi (Umumiy statistika kursi) */
+  let kurs = 12000;
+  try { const k = await db.collection('sys_config').doc('moliya').get(); if (k.exists && Number(k.data().kurs) > 0) kurs = Number(k.data().kurs); } catch (e) {}
   relevantDocs.forEach(d => {
     const t = d.data();
-    if (t.type === 'income') incomeThisMonth += Number(t.amount) || 0;
-    else if (t.type === 'expense') expenseThisMonth += Number(t.amount) || 0;
+    const s = (Number(t.amount) || 0) * (String(t.valyuta || '').toUpperCase() === 'USD' ? kurs : 1);
+    if (t.type === 'income') incomeThisMonth += s;
+    else if (t.type === 'expense') expenseThisMonth += s;
   });
 
   // "Jarayonda" — Kredit bo'limidagi shartnomalardan, shu oy ichida

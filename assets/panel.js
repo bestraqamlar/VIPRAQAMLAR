@@ -3599,7 +3599,9 @@ const TAB_PERM_MAP = {
   /* V286: VIP Auksion */
   auksion: 'numbers',
   /* V302: Maqsad va ishlar — har bir admin o'zinikini ko'radi */
-  reja: 'dashboard'
+  reja: 'dashboard',
+  /* V305: Umumiy statistika — Kirim-chiqim ruxsati bilan */
+  moliya: 'finance'
 };
 
 // Joriy adminning ruxsatlari — boshqa joylarda (masalan login paytida
@@ -4515,7 +4517,7 @@ setTimeout(()=>{
   groups.forEach(group => setTabGroupOpen(group, true, false));
 })();
 
-const TAB_PANE_MAP = { dashboard:'Dashboard', bazaraqam:'Bazaraqam', management:'Management', numbers:'Numbers', aksiya:'Aksiya', avto:'Avto', kuntavsiyasi:'Kuntavsiyasi', xabarlar:'Xabarlar', tolov:'Tolov', ai:'Ai', instagram:'Instagram', telegramai:'Telegramai', videos:'Videos', orders:'Orders', zakaz:'Zakaz', credit:'Credit', kreditstat:'Kreditstat', undiruv:'Undiruv', arxiv:'Arxiv', auksion:'Auksion', reja:'Reja', personalbase:'Personalbase', vazifalar:'Vazifalar', finance:'Finance', sessions:'Sessions', jurnal:'Jurnal', stats:'Stats', sellers:'Sellers', styles:'Styles', operators:'Operators', watch:'Watch', uzex:'Uzex', vakansiya:'Vakansiya', settings:'Settings', stories:'Stories', kanalpost:'Kanalpost' };
+const TAB_PANE_MAP = { dashboard:'Dashboard', bazaraqam:'Bazaraqam', management:'Management', numbers:'Numbers', aksiya:'Aksiya', avto:'Avto', kuntavsiyasi:'Kuntavsiyasi', xabarlar:'Xabarlar', tolov:'Tolov', ai:'Ai', instagram:'Instagram', telegramai:'Telegramai', videos:'Videos', orders:'Orders', zakaz:'Zakaz', credit:'Credit', kreditstat:'Kreditstat', undiruv:'Undiruv', arxiv:'Arxiv', auksion:'Auksion', reja:'Reja', personalbase:'Personalbase', vazifalar:'Vazifalar', finance:'Finance', moliya:'Moliya', sessions:'Sessions', jurnal:'Jurnal', stats:'Stats', sellers:'Sellers', styles:'Styles', operators:'Operators', watch:'Watch', uzex:'Uzex', vakansiya:'Vakansiya', settings:'Settings', stories:'Stories', kanalpost:'Kanalpost' };
 /* ==================================================================
    YUQORIDAGI YO'L KO'RSATKICHI
    Avval tepada doim "Boshqaruv paneli" deb turardi — ya'ni qayerda
@@ -4592,6 +4594,7 @@ document.querySelectorAll('.tab').forEach(tab=>{
     if(tab.dataset.tab === 'undiruv'){ if(window.UndiruvPanel) window.UndiruvPanel.yukla(); }
     if(tab.dataset.tab === 'auksion'){ if(window.AuksionPanel) window.AuksionPanel.yukla(); }
     if(tab.dataset.tab === 'reja'){ if(window.RejaPanel) window.RejaPanel.yukla(); }
+    if(tab.dataset.tab === 'moliya'){ if(window.MoliyaPanel) window.MoliyaPanel.yukla(); }
     if(tab.dataset.tab === 'finance'){ loadFinanceSummary(); }
     if(tab.dataset.tab === 'personalbase'){ loadPersonalBaseStats(); loadPersonalNumbersCount(); }
     if(tab.dataset.tab === 'vazifalar'){
@@ -6946,9 +6949,9 @@ function finRenderRecent(recentTx){
   list.innerHTML = recentTx.map(t => `
     <div class="fin-tx-row ${t.type === 'income' ? 'tx-income' : 'tx-expense'}">
       <div class="fin-tx-ico">${t.type === 'income' ? '💰' : '📉'}</div>
-      <div class="fin-tx-cat">${escapeHtml(t.category || '')}</div>
+      <div class="fin-tx-cat">${escapeHtml(t.category || '')}${t.izoh ? '<small class="fin-tx-izoh">' + escapeHtml(t.izoh) + '</small>' : ''}</div>
       <div class="fin-tx-time">${finFormatTime(t.ts)}</div>
-      <div class="fin-tx-amount">${t.type === 'income' ? '+' : '-'}${formatPrice(t.amount || 0)}</div>
+      <div class="fin-tx-amount">${t.type === 'income' ? '+' : '-'}${t.valyuta === 'USD' ? (Math.round(t.amount || 0) + ' $') : formatPrice(t.amount || 0)}</div>
     </div>
   `).join('');
 }
@@ -6994,6 +6997,7 @@ if(finRecentToggleBtn){
   });
 }
 
+document.addEventListener('click', (e) => { const a = e.target.closest && e.target.closest('#finUmumiyLink'); if(!a) return; e.preventDefault(); const t = document.querySelector('.tab[data-tab="moliya"]'); if(t) t.click(); });
 async function loadFinanceSummary(){
   const list = document.getElementById('finRecentList');
   list.innerHTML = '<div class="empty-admin">Yuklanmoqda...</div>';
@@ -12787,7 +12791,7 @@ function renderAdminOrders(orders){
     { id:'asosiy',   nom:'Asosiy',      yorliq:'Asosiy',   izoh:'Kundalik ish: raqamlar va kuzatuv',
       tabs:['dashboard','numbers','bazaraqam','uzex','watch','kuntavsiyasi','aksiya','avto'] },
     { id:'tolov',    nom:"To'lovlar",   yorliq:"To'lov",   izoh:"Pul bilan bog'liq barcha bo'limlar",
-      tabs:['tolov','credit','finance','personalbase'] },
+      tabs:['moliya','finance','tolov','credit','personalbase'] },
     { id:'buyurtma', nom:'Buyurtmalar', yorliq:'Buyurtma', izoh:'Mijoz va hamkorlar bilan ish',
       tabs:['orders','zakaz','sellers','vakansiya'] },
     { id:'stat',     nom:'Statistika',  yorliq:'Hisobot',  izoh:'Hisobotlar, vazifalar va AI',
@@ -12806,7 +12810,7 @@ function renderAdminOrders(orders){
     aksiya:'Chegirmalar va muddat',
     avto:'Mashina raqamiga mos raqamlar',
     tolov:'Mijoz to\u2018lovlari va eslatma', credit:'Bo\u2018lib to\u2018lash shartnomalari',
-    finance:'Kirim-chiqim hisobi', personalbase:'Shaxsiy mijozlar bazasi',
+    moliya:'Foyda, kirim-chiqim, hisobot', finance:'Kirim yoki chiqim yozish', personalbase:'Shaxsiy mijozlar bazasi',
     orders:'Saytdan kelgan buyurtmalar', zakaz:'Qo\u2018lda kiritilgan zakazlar',
     sellers:'Dilerlar va ularning tarifi', vakansiya:'Ish o\u2018rinlari va arizalar',
     stats:'Ko\u2018rishlar va qidiruvlar', sessions:'Kim, qachon kirgan',
