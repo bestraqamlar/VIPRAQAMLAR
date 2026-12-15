@@ -15,6 +15,7 @@
      tahrir {id, ...}             (o'zi qo'shgani yoki bosh admin)
      ochir  {id}                  (o'zi qo'shgani yoki bosh admin)
      soz_saqla {kurs, boshBalans, boshSana, maqsadFoyda, kreditQosh}  (bosh admin)
+     kassa {summa}                (bosh admin) — hozir qo'limizda shuncha pul bor
      byudjet {category, limit}    (bosh admin; bot bilan umumiy)
 
    KO'RINISH QOIDASI (admin-finance.js bilan bir xil):
@@ -71,6 +72,10 @@ async function sozlama() {
     kurs: Number(s.kurs) > 0 ? Number(s.kurs) : (Number(kh.kurs) > 0 ? Number(kh.kurs) : 12000),
     boshBalans: Number(s.boshBalans) || 0,
     boshSana: SANA.test(s.boshSana || '') ? s.boshSana : '',
+    /* V306: "Qo'limizdagi pul" — admin haqiqiy kassani kiritgan aniq vaqt (ms).
+       Kassa = shu summa + shu vaqtdan KEYINGI kirimlar − chiqimlar */
+    boshAt: Number(s.boshAt) > 0 ? Number(s.boshAt) : 0,
+    kassaKim: String(s.kassaKim || ''),
     maqsadFoyda: Number(s.maqsadFoyda) > 0 ? Number(s.maqsadFoyda) : 0,
     kreditQosh: s.kreditQosh !== false
   };
@@ -196,9 +201,23 @@ exports.handler = async function (event) {
         if (Math.abs(boshBalans) > MAX) throw xato('Boshlang‘ich qoldiq juda katta');
         const boshSana = SANA.test(b.boshSana || '') ? b.boshSana : '';
         const maqsadFoyda = Math.max(0, Math.min(MAX, Math.round(Number(b.maqsadFoyda) || 0)));
+        const eski = await sozlama();
         const s = { kurs, boshBalans, boshSana, maqsadFoyda, kreditQosh: b.kreditQosh !== false, ozgartirdi: decoded.uid, at: Date.now() };
+        /* qoldiq yoki sana qo'lda o'zgartirilsa — aniq vaqtli kassa bekor bo'ladi (sana bo'yicha hisob) */
+        if (boshBalans !== eski.boshBalans || boshSana !== eski.boshSana) s.boshAt = 0;
         await db.collection('sys_config').doc('moliya').set(s, { merge: true });
         await J.yoz(decoded, { bolim: 'settings', amal: 'tahrirlandi', obyekt: 'Umumiy statistika sozlamasi', matn: 'kurs ' + kurs + ', boshlang‘ich ' + boshBalans + ', maqsad ' + maqsadFoyda });
+        return javob(200, { ok: true, soz: await sozlama() });
+      }
+      case 'kassa': {
+        /* V306: "Qo'limizda hozir shuncha pul bor" — kassani haqiqiy summaga moslash */
+        if (!isSuper) throw xato('Kassani faqat bosh admin kiritadi', 403);
+        const summa = Math.round(Number(String(b.summa == null ? '' : b.summa).replace(/[^\d-]/g, '')));
+        if (!isFinite(summa) || Math.abs(summa) > MAX || String(b.summa == null ? '' : b.summa).trim() === '') throw xato('Summani to‘g‘ri kiriting');
+        const now = Date.now();
+        const eski = await sozlama();
+        await db.collection('sys_config').doc('moliya').set({ boshBalans: summa, boshAt: now, boshSana: new Date(now + 18000000).toISOString().slice(0, 10), kassaKim: decoded.uid, at: now }, { merge: true });
+        await J.yoz(decoded, { bolim: 'settings', amal: 'tahrirlandi', obyekt: 'Kassa (qo‘limizdagi pul)', matn: 'Kiritildi: ' + fmt(summa, 'UZS') + (eski.boshAt ? '' : ' (birinchi marta)') });
         return javob(200, { ok: true, soz: await sozlama() });
       }
       case 'byudjet': {
