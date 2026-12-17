@@ -57,8 +57,19 @@
   const KAT_IZOH = { 'Investitsiya Raqam':'raqam sotib olish', 'Investitsiya':'biznesga sarmoya', 'Boshqa':'tavsifini yozing' };
 
   let rzW = 0;
-  const S = { d: null, at: 0, band: false, davr: 'oy', siljish: 0, jFiltr: 'hammasi', jKat: '', jQidir: '', jSoni: 15, hover: -1 };
-  try{ const v = localStorage.getItem('ml_davr'); if(v) S.davr = v; }catch(e){}
+  /* V308: kanal (mijoz qayerdan keldi / reklama qayerga) va operator */
+  const KANAL = ['Instagram', 'Telegram', 'Sayt', 'Auksion', 'OLX', 'Tanish / qayta mijoz', 'Diler / hamkor', 'Ofisga kelgan', 'Boshqa'];
+  const KANAL_E = { 'Instagram':'📸', 'Telegram':'✈️', 'Sayt':'🌐', 'Auksion':'🔨', 'OLX':'🛒', 'Tanish / qayta mijoz':'🤝', 'Diler / hamkor':'🏪', 'Ofisga kelgan':'🏢', 'Boshqa':'📦', 'Kredit to‘lovlari':'🏦', 'Belgilanmagan':'❔' };
+  const KOD_OP = { '90':'Beeline','91':'Beeline','92':'Beeline','33':'Humans','50':'Ucell','93':'Ucell','94':'Ucell','87':'Mobiuz','88':'Mobiuz','97':'Mobiuz','70':'Uzmobile','77':'Uzmobile','95':'Uzmobile','99':'Uzmobile','80':'Perfektum','98':'Perfektum' };
+  const OP_RANG = { Beeline:'#F5C400', Ucell:'#7B3FE4', Humans:'#E8862E', Mobiuz:'#E5303A', Uzmobile:'#1F7AE0', Perfektum:'#1FA75C', 'Noma’lum':'#8E9BB0' };
+  function opAniqla(raqam, izoh){
+    let d = String(raqam || '').replace(/\D/g, '');
+    if(d.length < 9){ const m = String(izoh || '').match(/(?:\+?998[\s-]?)?\(?(\d{2})\)?[\s-]?\d{3}[\s-]?\d{2}[\s-]?\d{2}/); if(m) d = m[1]; }
+    if(d.length >= 12 && d.startsWith('998')) d = d.slice(3);
+    return KOD_OP[d.slice(0, 2)] || '';
+  }
+  const S = { d: null, oGuruh: 'sabab', at: 0, band: false, davr: 'oy', siljish: 0, jFiltr: 'hammasi', jKat: '', jQidir: '', jSoni: 15, hover: -1 };
+  try{ const v = localStorage.getItem('ml_davr'); if(v) S.davr = v; const g = localStorage.getItem('ml_og'); if(g) S.oGuruh = g; }catch(e){}
 
   /* ---------- server ---------- */
   async function mlCall(action, extra, yangi){
@@ -85,10 +96,11 @@
     const d = S.d; if(!d) return [];
     const kurs = d.soz.kurs || 12000;
     const r = d.tx.map(t => ({ id:t.id, type:t.type, amount:t.amount, valyuta:t.valyuta, eq: t.amount * (t.valyuta === 'USD' ? kurs : 1),
-      cat:t.category, izoh:t.izoh, ts:t.ts, src:t.src, uid:t.uid, tahrir: d.super || t.uid === d.men }));
+      cat:t.category, izoh:t.izoh, ts:t.ts, src:t.src, uid:t.uid, tahrir: d.super || t.uid === d.men,
+      kanal:t.kanal || '', raqam:t.raqam || '', op: opAniqla(t.raqam, t.izoh) }));
     if(d.kredit && d.soz.kreditQosh){
       d.kredit.tushum.forEach((k, i) => r.push({ id:'k' + i, type:'income', amount:k.s, valyuta:k.v, eq: k.s * (k.v === 'USD' ? kurs : 1),
-        cat:'Kredit to‘lovlari', izoh: [k.ism, k.raqam, k.oy ? k.oy + '-oy to‘lovi' : ''].filter(Boolean).join(' · '), ts:k.ts, src:'kredit', cid:k.cid, tahrir:false }));
+        cat:'Kredit to‘lovlari', izoh: [k.ism, k.raqam, k.oy ? k.oy + '-oy to‘lovi' : ''].filter(Boolean).join(' · '), ts:k.ts, src:'kredit', cid:k.cid, tahrir:false, kanal:'', raqam:k.raqam || '', op: opAniqla(k.raqam, '') }));
     }
     return r.sort((a, b) => b.ts - a.ts);
   }
@@ -208,6 +220,7 @@
         '<div class="ml-dnav"><button type="button" data-sil="-1" aria-label="Oldingi">‹</button><b id="mlDnom"></b><button type="button" data-sil="1" aria-label="Keyingi">›</button></div>' +
       '</div>' +
       '<section class="ml-kpis" id="mlKpi"></section>' +
+      '<section class="ml-osish" id="mlOsish"></section>' +
       '<section class="ml-card ml-grafik"><div class="ml-sec-h"><h3>' + ic('chart') + 'Oylik dinamika — 12 oy</h3>' +
         '<div class="ml-leg"><span class="ml-l-k">Kirim</span><span class="ml-l-c">Chiqim</span><span class="ml-l-f">Sof foyda</span></div></div>' +
         '<div class="ml-chart" id="mlChart"></div></section>' +
@@ -228,6 +241,7 @@
           '<div class="ml-chips" id="mlJTur"><button data-jt="hammasi">Hammasi</button><button data-jt="income">Kirim</button><button data-jt="expense">Chiqim</button><button data-jt="kredit">Kredit</button></div>' +
           '<select id="mlJKat" aria-label="Kategoriya"><option value="">Barcha sabablar</option></select>' +
         '</div>' +
+        '<div class="ml-jmx" id="mlJMaxsus" hidden></div>' +
         '<div id="mlJList"></div>' +
       '</section>' +
       '</div>';
@@ -244,11 +258,14 @@
     if(t.closest('#mlSozB')){ sozOyna(); return; }
     const sg = t.closest('[data-davr]'); if(sg){ S.davr = sg.dataset.davr; S.siljish = 0; try{ localStorage.setItem('ml_davr', S.davr); }catch(_){} chiz(); return; }
     const sl = t.closest('[data-sil]'); if(sl){ if(S.davr === 'hammasi') return; S.siljish = Math.min(0, S.siljish + Number(sl.dataset.sil)); chiz(); return; }
-    const jt = t.closest('[data-jt]'); if(jt){ S.jFiltr = jt.dataset.jt; S.jSoni = 15; jurnalChiz(); return; }
+    const jt = t.closest('[data-jt]'); if(jt){ S.jMaxsus = null; S.jFiltr = jt.dataset.jt; S.jSoni = 15; jurnalChiz(); return; }
+    if(t.closest('#mlJMx')){ S.jMaxsus = null; S.jFiltr = 'hammasi'; jurnalChiz(); return; }
     if(t.closest('#mlJYana')){ S.jSoni += 30; jurnalChiz(); return; }
     const row = t.closest('[data-mlid]'); if(row){ const e2 = yozuvlar().find(x => x.id === row.dataset.mlid); if(e2) tafsilot(e2); return; }
     const bj = t.closest('[data-mlbyudjet]'); if(bj){ byudjetOyna(bj.dataset.mlbyudjet); return; }
     if(t.closest('#mlCsv')){ csv(); return; }
+    const og = t.closest('[data-og]'); if(og){ S.oGuruh = og.dataset.og; try{ localStorage.setItem('ml_og', S.oGuruh); }catch(_){} osishChiz(yozuvlar(), davrOl(), null); return; }
+    const oj = t.closest('[data-oj]'); if(oj){ S.jQidir = ''; const q = $('#mlJQ'); if(q) q.value = ''; S.jKat = oj.dataset.ojk === 'sabab' ? oj.dataset.oj : ''; S.jFiltr = oj.dataset.ot; S.jMaxsus = oj.dataset.ojk !== 'sabab' ? { k: oj.dataset.ojk, v: oj.dataset.oj } : null; S.jSoni = 15; jKatTold(); const sel = $('#mlJKat'); if(sel) sel.value = S.jKat; jurnalChiz(); $('#mlJurnal').scrollIntoView({ behavior:'smooth', block:'start' }); return; }
     const kat = t.closest('[data-mlkat]'); if(kat){ S.jKat = kat.dataset.mlkat; S.jFiltr = kat.dataset.mltur || 'hammasi'; const s = $('#mlJKat'); if(s){ jKatTold(); s.value = S.jKat; } jurnalChiz(); $('#mlJurnal').scrollIntoView({ behavior:'smooth', block:'start' }); return; }
     const pl = t.closest('[data-mloy]'); if(pl){ const n = pl.dataset.mloy.split('-'); const now = tz(Date.now()); S.davr = 'oy'; S.siljish = (Number(n[0]) - now.getUTCFullYear()) * 12 + (Number(n[1]) - 1 - now.getUTCMonth()); chiz(); $('#paneMoliya').scrollIntoView({ behavior:'smooth', block:'start' }); }
   }
@@ -271,6 +288,7 @@
     balansChiz(E, D, H);
     maqsadChiz(E);
     kpiChiz(E, D, H, O);
+    osishChiz(E, D, H);
     grafikChiz(oySeriya(E, 12, D.davr === 'oy' && S.siljish < 0 ? D.dan : (S.davr !== 'hammasi' && S.siljish < 0 ? D.gacha - 1 : now)));
     katChiz('income', H, O);
     katChiz('expense', H, O);
@@ -472,6 +490,105 @@
     el.addEventListener('mouseleave', () => { tip.hidden = true; $$('.ml-gcol', el).forEach(c => c.classList.remove('on')); });
   }
 
+
+  /* ==================================================================
+     V308 — O'SISH MARKAZI: pul qayerdan ko'p keladi, qayerga ko'p ketadi
+     ================================================================== */
+  const GURUH = {
+    sabab: (e) => e.cat,
+    kanal: (e) => e.src === 'kredit' ? 'Kredit to‘lovlari' : (e.kanal || 'Belgilanmagan'),
+    op: (e) => e.op || 'Noma’lum'
+  };
+  const INVEST = /investitsiya/i;
+  function guruhla(E, type, fn, dan, gacha){
+    const r = {}; E.forEach(e => { if(e.type !== type || e.ts < dan || e.ts >= gacha) return; const k = fn(e); r[k] = (r[k] || 0) + e.eq; }); return r;
+  }
+  function trendlar(E, type, fn){
+    const now = Date.now(), oylar = [];
+    for(let i = 5; i >= 0; i--) oylar.push(guruhla(E, type, fn, oyBoshi(now, -i), oyBoshi(now, -i + 1)));
+    return (k) => oylar.map(o => o[k] || 0);
+  }
+  /* oxirgi 3 to'liq oy o'rtachasi ↔ undan oldingi 3 oy (joriy oy prognoz bilan) */
+  function trendFoiz(ser){
+    const kun = Math.max(1, (Date.now() - oyBoshi(Date.now())) / KUN), oyK = (oyBoshi(Date.now(), 1) - oyBoshi(Date.now())) / KUN;
+    const s = ser.slice(); s[5] = s[5] / kun * oyK;
+    const a = (s[3] + s[4] + s[5]) / 3, b = (s[0] + s[1] + s[2]) / 3;
+    return b ? (a - b) / b * 100 : (a ? 100 : 0);
+  }
+  function osishChiz(E, D){
+    const el = $('#mlOsish'); if(!el) return;
+    const fnK = GURUH[S.oGuruh] || GURUH.sabab;
+    const kir = guruhla(E, 'income', fnK, D.dan, D.gacha), chq = guruhla(E, 'expense', GURUH.sabab, D.dan, D.gacha);
+    const jK = Object.values(kir).reduce((a, b) => a + b, 0), jC = Object.values(chq).reduce((a, b) => a + b, 0);
+    const tK = trendlar(E, 'income', fnK), tC = trendlar(E, 'expense', GURUH.sabab);
+    const sorted = (o) => Object.keys(o).map(k => ({ k, v: o[k] })).sort((a, b) => b.v - a.v);
+    const K = sorted(kir), C = sorted(chq);
+    /* Pareto: nechta manba kirimning 80% ini beradi */
+    let yig = 0, p80 = 0; for(const x of K){ yig += x.v; p80++; if(yig >= jK * .8) break; }
+    const rangK = (k, i) => S.oGuruh === 'op' ? (OP_RANG[k] || '#8E9BB0') : (k === 'Kredit to‘lovlari' ? '#4F7DFF' : k === 'Belgilanmagan' ? '#8E9BB0' : KIRIM_C[i % KIRIM_C.length]);
+    const ikon = (k, type) => type === 'expense' ? (EMOJI[k] || '•') : S.oGuruh === 'kanal' ? (KANAL_E[k] || '•') : S.oGuruh === 'op' ? '<i class="ml-op-n" style="--c:' + (OP_RANG[k] || '#8E9BB0') + '">' + esc(k.slice(0, 1)) + '</i>' : (EMOJI[k] || '•');
+    const qator = (x, i, jami, type, rang, ser, ojk) => {
+      const f = jami ? x.v / jami * 100 : 0, tr = trendFoiz(ser), yax = type === 'income' ? tr >= 0 : tr <= 0;
+      const inv = type === 'expense' && INVEST.test(x.k);
+      const belgi = Math.abs(tr) < 8 ? '<em class="ml-tr n">≈ barqaror</em>' : '<em class="ml-tr ' + (yax ? 'y' : 'q') + '">' + (tr > 0 ? '▲ ' : '▼ ') + Math.round(Math.abs(tr)) + '%</em>';
+      return '<button type="button" class="ml-oq' + (i === 0 ? ' bir' : '') + '" data-oj="' + esc(x.k) + '" data-ojk="' + ojk + '" data-ot="' + (type === 'income' ? (x.k === 'Kredit to‘lovlari' ? 'kredit' : 'income') : 'expense') + '" style="--c:' + rang + ';--f:' + f.toFixed(1) + '%">' +
+        '<span class="ml-oq-r">' + (i + 1) + '</span>' +
+        '<span class="ml-oq-m"><span class="ml-oq-n">' + ikon(x.k, type) + ' ' + esc(x.k) + (inv ? '<small class="ml-inv" title="O‘sishga sarmoya — oddiy xarajat emas">sarmoya</small>' : '') + '</span>' +
+          '<span class="ml-oq-bar"><i></i></span>' +
+          '<span class="ml-oq-s"><b>' + son(x.v) + '</b><span>' + Math.round(f) + '%' + (type === 'expense' && jK ? ' · kirimning ' + Math.round(x.v / Math.max(1, jK) * 100) + '%' : '') + '</span></span></span>' +
+        '<span class="ml-oq-t">' + spark(ser, rang, { h: 26 }) + belgi + '</span></button>';
+    };
+    const ro = (arr, jami, type, tfn, ojk) => arr.length ? arr.slice(0, 7).map((x, i) => qator(x, i, jami, type, type === 'income' ? rangK(x.k, i) : CHIQIM_C[i % CHIQIM_C.length], tfn(x.k), ojk)).join('') +
+      (arr.length > 7 ? '<p class="ml-oq-yana">+ yana ' + (arr.length - 7) + ' ta — jami ' + qisqa(arr.slice(7).reduce((a, b) => a + b.v, 0)) + '</p>' : '') : '<div class="ml-bosh">Bu davrda yozuv yo‘q</div>';
+
+    /* reklama samaradorligi: kanal bo'yicha reklama xarajati ↔ shu kanaldan kirim */
+    const rek = {}; E.forEach(e => { if(e.type === 'expense' && /reklama/i.test(e.cat) && e.ts >= D.dan && e.ts < D.gacha){ const k = e.kanal || 'Kanal belgilanmagan'; rek[k] = (rek[k] || 0) + e.eq; } });
+    const kanKir = guruhla(E, 'income', GURUH.kanal, D.dan, D.gacha);
+    const roi = Object.keys(rek).map(k => ({ k, xar: rek[k], kir: kanKir[k] || 0 })).sort((a, b) => b.xar - a.xar);
+    /* kanal belgilanganlik darajasi */
+    const qolda = E.filter(e => e.type === 'income' && e.src !== 'kredit' && e.ts >= D.dan && e.ts < D.gacha);
+    const belg = qolda.length ? qolda.filter(e => e.kanal).length / qolda.length * 100 : 100;
+
+    /* tez o'sish uchun harakatlar */
+    const H = [];
+    const kirT = sorted(kir).map(x => ({ k: x.k, v: x.v, t: trendFoiz(tK(x.k)) })).filter(x => x.k !== 'Belgilanmagan' && x.k !== 'Noma’lum');
+    const eng = kirT[0];
+    if(eng) H.push({ i: '🎯', m: '<b>' + esc(eng.k) + '</b> — eng katta manba (' + Math.round(eng.v / Math.max(1, jK) * 100) + '%). Unga ko‘proq tovar, vaqt va reklama ajrating: shu manbani 20% oshirish ≈ <b>+' + qisqa(eng.v * .2) + '</b> qo‘shimcha kirim.' });
+    const tez = kirT.filter(x => x.t > 15 && x !== eng).sort((a, b) => b.t - a.t)[0];
+    if(tez) H.push({ i: '🚀', m: '<b>' + esc(tez.k) + '</b> eng tez o‘smoqda (+' + Math.round(tez.t) + '%/3 oy). Hozir kichik, lekin tez o‘sayotgan manbaga erta sarmoya — eng arzon o‘sish.' });
+    const tush = kirT.filter(x => x.t < -15 && x.v > jK * .05).sort((a, b) => a.t - b.t)[0];
+    if(tush) H.push({ i: '⚠️', m: '<b>' + esc(tush.k) + '</b> kirimi ' + Math.round(-tush.t) + '% kamaymoqda — sababini aniqlang (narx, raqobat, reklama to‘xtagan?).' });
+    const cT = sorted(chq).filter(x => !INVEST.test(x.k)).map(x => ({ k: x.k, v: x.v, t: trendFoiz(tC(x.k)) })).sort((a, b) => b.v - a.v);
+    /* reklama o'zini oqlayotgan bo'lsa (1 so'm → 1+ so'm) — uni qisqartirish tavsiya qilinmaydi */
+    const rekOqlaydi = roi.some(r => r.k !== 'Kanal belgilanmagan' && r.xar > 0 && r.kir / r.xar >= 1);
+    const cT2 = cT.filter(x => !(rekOqlaydi && /reklama/i.test(x.k)));
+    const kesish = cT2.filter(x => x.t > 20).sort((a, b) => b.v - a.v)[0] || cT2[0];
+    if(kesish && jC) H.push({ i: '✂️', m: '<b>' + esc(kesish.k) + '</b> — ' + (kesish.t > 20 ? 'tez o‘sayotgan' : 'eng katta') + ' operatsion xarajat (' + qisqa(kesish.v) + '). 15% qisqartirish = oyiga <b>+' + qisqa(kesish.v * .15 / Math.max(1, D.oylar || 1)) + '</b> sof foyda.' });
+    const yaxRoi = roi.filter(r => r.xar > 0 && r.kir / r.xar >= 3).sort((a, b) => b.kir / b.xar - a.kir / a.xar)[0];
+    if(yaxRoi) H.push({ i: '📣', m: '<b>' + esc(yaxRoi.k) + '</b> reklamasi eng samarali: 1 so‘m → <b>' + (yaxRoi.kir / yaxRoi.xar).toFixed(1) + ' so‘m</b> kirim. Shu kanal byudjetini oshiring.' });
+    if(S.d.kredit){ const kech = ekv(S.d.kredit.portfel.kech); if(kech > 0) H.push({ i: '🏦', m: 'Kechikkan kredit <b>' + qisqa(kech) + '</b> — undirilsa, kassaga darhol pul tushadi (yangi sotuv kerak emas).' }); }
+    if(belg < 70 && qolda.length >= 3) H.push({ i: '🏷', m: 'Kirimlarning faqat <b>' + Math.round(belg) + '%</b> ida mijoz kanali belgilangan. Har bir kirimda “Mijoz qayerdan keldi” ni tanlang — shunda qaysi kanal pul olib kelishi aniq ko‘rinadi.' });
+
+    const sw = (v, n) => '<button type="button" data-og="' + v + '" class="' + (S.oGuruh === v ? 'on' : '') + '">' + n + '</button>';
+    el.innerHTML =
+      '<div class="ml-os-h"><div><span class="ml-eyebrow"><i></i>O‘sish markazi · ' + esc(D.nom) + '</span><h3>Pul qayerdan ko‘p keladi, qayerga ko‘p ketadi</h3>' +
+        '<p>' + (K.length ? 'Kirimning <b>80%</b> i <b>' + p80 + ' ta</b> manbadan keladi' + (K[0] ? ' · №1: <b>' + esc(K[0].k) + '</b>' : '') : 'Bu davrda kirim yo‘q') + (C[0] ? ' · eng ko‘p rasxod: <b>' + esc(C[0].k) + '</b>' : '') + '</p></div>' +
+        '<div class="ml-os-sw" role="tablist" aria-label="Kirimni guruhlash">' + sw('sabab', 'Sabab') + sw('kanal', 'Kanal') + sw('op', 'Operator') + '</div></div>' +
+      '<div class="ml-os-g">' +
+        '<div class="ml-os-c kir"><div class="ml-os-ch"><span>' + ic('down') + '</span><b>Pul qayerdan keladi</b><em>+' + qisqa(jK) + '</em></div>' + ro(K, jK, 'income', tK, S.oGuruh) +
+          (S.oGuruh !== 'sabab' ? '<div class="ml-os-q"><span>Kanal belgilangan kirimlar</span><i><em style="width:' + belg.toFixed(0) + '%"></em></i><b>' + Math.round(belg) + '%</b></div>' : '') + '</div>' +
+        '<div class="ml-os-c chq"><div class="ml-os-ch"><span>' + ic('up') + '</span><b>Pul qayerga ketadi</b><em>−' + qisqa(jC) + '</em></div>' + ro(C, jC, 'expense', tC, 'sabab') + '</div>' +
+      '</div>' +
+      '<div class="ml-os-g2">' +
+        '<div class="ml-os-c ml-os-roi"><div class="ml-os-ch"><span>' + ic('target') + '</span><b>Reklama samaradorligi</b><em>1 so‘m → ? so‘m</em></div>' +
+          (roi.length ? roi.slice(0, 5).map(r => { const x = r.xar ? r.kir / r.xar : 0, cls = x >= 3 ? 'y' : x >= 1 ? 'n' : 'q';
+            return '<div class="ml-roi ' + cls + '"><span>' + (KANAL_E[r.k] || '📣') + ' ' + esc(r.k) + '</span><small>reklama ' + qisqa(r.xar) + ' → kirim ' + qisqa(r.kir) + '</small><b>' + (r.k === 'Kanal belgilanmagan' ? '—' : x.toFixed(1) + '×') + '</b></div>'; }).join('')
+            : '<p class="ml-izoh" style="margin:0">Reklama xarajatini yozganda <b>qaysi kanal</b> ekanini tanlang, kirimda esa <b>mijoz qayerdan keldi</b> ni belgilang — shu yerda har bir kanal necha barobar pul qaytarayotgani chiqadi.</p>') + '</div>' +
+        '<div class="ml-os-c ml-os-hr"><div class="ml-os-ch"><span>' + ic('bulb') + '</span><b>Tez o‘sish uchun nima qilish kerak</b></div>' +
+          (H.length ? '<ol>' + H.slice(0, 5).map(h => '<li><i>' + h.i + '</i><span>' + h.m + '</span></li>').join('') + '</ol>' : '<p class="ml-izoh">Ma’lumot yig‘ilgach tavsiyalar shu yerda chiqadi.</p>') + '</div>' +
+      '</div>';
+  }
+
   /* --- manbalar / xarajatlar --- */
   function katChiz(type, H, O){
     const kirim = type === 'income', el = $(kirim ? '#mlManba' : '#mlSarf');
@@ -610,8 +727,8 @@
   function csv(){
     const E = yozuvlar();
     const q = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
-    const rows = [['Sana','Vaqt','Turi','Sabab / kategoriya','Tavsif','Summa','Valyuta','So‘mda','Manba','Kim'].map(q).join(';')];
-    E.forEach(e => rows.push([sanaM(e.ts), soatM(e.ts), e.type === 'income' ? 'Kirim' : 'Chiqim', e.cat, e.izoh, e.amount, e.valyuta === 'USD' ? 'USD' : 'UZS', Math.round(e.eq), e.src === 'kredit' ? 'Kredit' : (e.src === 'panel' ? 'Panel' : 'Bot'), adminIsm(e)].map(q).join(';')));
+    const rows = [['Sana','Vaqt','Turi','Sabab / kategoriya','Kanal','Operator','Raqam','Tavsif','Summa','Valyuta','So‘mda','Manba','Kim'].map(q).join(';')];
+    E.forEach(e => rows.push([sanaM(e.ts), soatM(e.ts), e.type === 'income' ? 'Kirim' : 'Chiqim', e.cat, e.kanal, e.op, e.raqam, e.izoh, e.amount, e.valyuta === 'USD' ? 'USD' : 'UZS', Math.round(e.eq), e.src === 'kredit' ? 'Kredit' : (e.src === 'panel' ? 'Panel' : 'Bot'), adminIsm(e)].map(q).join(';')));
     const b = new Blob(['﻿' + rows.join('\r\n')], { type:'text/csv;charset=utf-8' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'umumiy-statistika-' + bugunS() + '.csv';
     document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
@@ -629,10 +746,12 @@
     const el = $('#mlJList'); if(!el || !S.d) return;
     $$('#mlJTur [data-jt]').forEach(b => b.classList.toggle('on', b.dataset.jt === S.jFiltr));
     let E = yozuvlar();
+    const mx = $('#mlJMaxsus'); if(mx){ mx.hidden = !S.jMaxsus; if(S.jMaxsus) mx.innerHTML = 'Filtr: <b>' + esc(S.jMaxsus.v) + '</b> <button type="button" id="mlJMx">✕</button>'; }
     if(S.jFiltr === 'income') E = E.filter(e => e.type === 'income');
     else if(S.jFiltr === 'expense') E = E.filter(e => e.type === 'expense');
     else if(S.jFiltr === 'kredit') E = E.filter(e => e.src === 'kredit');
     if(S.jKat) E = E.filter(e => e.cat === S.jKat);
+    if(S.jMaxsus){ const fn = GURUH[S.jMaxsus.k]; if(fn) E = E.filter(e => fn(e) === S.jMaxsus.v); }
     if(S.jQidir){ const q = S.jQidir.replace(/\s/g, ''); E = E.filter(e => (e.cat + ' ' + e.izoh + ' ' + adminIsm(e)).toLowerCase().includes(S.jQidir) || String(Math.round(e.amount)).includes(q)); }
     const jk = E.filter(e => e.type === 'income').reduce((s, e) => s + e.eq, 0), jc = E.filter(e => e.type === 'expense').reduce((s, e) => s + e.eq, 0);
     $('#mlJSoni').innerHTML = E.length + ' ta · <span class="ml-plus">+' + qisqa(jk) + '</span> · <span class="ml-minus">−' + qisqa(jc) + '</span>';
@@ -648,7 +767,7 @@
       const kir = e.type === 'income';
       html += '<button type="button" class="ml-jr ' + (kir ? 'kir' : 'chiq') + '" data-mlid="' + esc(e.id) + '">' +
         '<span class="ml-jr-i">' + (EMOJI[e.cat] || (kir ? '💰' : '💸')) + '</span>' +
-        '<span class="ml-jr-m"><b>' + esc(e.cat) + '</b><small>' + (e.izoh ? esc(e.izoh) + ' · ' : '') + soatM(e.ts) + ' · ' + esc(adminIsm(e)) + '</small></span>' +
+        '<span class="ml-jr-m"><b>' + esc(e.cat) + (e.kanal ? '<i class="ml-jr-kn">' + (KANAL_E[e.kanal] || '') + ' ' + esc(e.kanal) + '</i>' : '') + (e.op ? '<i class="ml-jr-op" style="--c:' + (OP_RANG[e.op] || '#8E9BB0') + '">' + esc(e.op) + '</i>' : '') + '</b><small>' + (e.izoh ? esc(e.izoh) + ' · ' : '') + soatM(e.ts) + ' · ' + esc(adminIsm(e)) + '</small></span>' +
         '<span class="ml-jr-s"><b>' + (kir ? '+' : '−') + son(e.amount) + (e.valyuta === 'USD' ? ' $' : '') + '</b>' + (e.src === 'kredit' ? '<em>Kredit</em>' : e.src === 'panel' ? '' : '<em>Bot</em>') + '</span></button>';
     });
     if(E.length > S.jSoni) html += '<button type="button" class="ml-yana" id="mlJYana">Yana ko‘rsatish (' + (E.length - S.jSoni) + ')</button>';
@@ -672,7 +791,7 @@
   function yozuvOyna(o){
     o = o || {};
     const e = o.yozuv || null;
-    const st = { type: e ? e.type : (o.type === 'income' ? 'income' : 'expense'), cat: e ? e.cat : '', valyuta: e ? e.valyuta : 'UZS' };
+    const st = { type: e ? e.type : (o.type === 'income' ? 'income' : 'expense'), cat: e ? e.cat : '', valyuta: e ? e.valyuta : 'UZS', kanal: e ? (e.kanal || '') : '' };
     const katlar = (t) => {
       const std = ((S.d && S.d.kategoriyalar && S.d.kategoriyalar[t]) ? KAT_STD[t] : KAT_STD[t]).slice();
       if(S.d) S.d.tx.forEach(x => { if(x.type === t && !std.includes(x.category) && std.length < 22) std.push(x.category); });
@@ -686,6 +805,8 @@
       '<div class="ml-f-tez" id="mlFTez"></div>' +
       '<div class="ml-f-l" id="mlFKatL"></div><div class="ml-f-kat" id="mlFKat"></div>' +
       '<div class="ml-f-yangi" hidden id="mlFYangiW"><input id="mlFYangi" maxlength="40" placeholder="Yangi sabab nomi (masalan: Ta’mirlash)"></div>' +
+      '<div id="mlFKanW"><div class="ml-f-l" id="mlFKanL"></div><div class="ml-f-kat ml-f-kan" id="mlFKan"></div>' +
+        '<div class="ml-f-rq" id="mlFRqW"><input id="mlFRq" inputmode="tel" maxlength="17" placeholder="Sotilgan raqam (ixtiyoriy): 90 123 45 67"><b id="mlFOp"></b></div></div>' +
       '<label class="ml-f-l" for="mlFIzoh" id="mlFIzohL">Tavsif <span>ixtiyoriy</span></label>' +
       '<textarea id="mlFIzoh" maxlength="300" rows="2" placeholder="Nima uchun? Kimga? Batafsil yozing…"></textarea>' +
       '<div class="ml-f-q"><label>Sana<input type="date" id="mlFSana"></label></div>' +
@@ -694,6 +815,10 @@
     const sum = $('#mlFSumma', pn), izoh = $('#mlFIzoh', pn), sana = $('#mlFSana', pn);
     sana.max = bugunS(); sana.value = e ? kunKalit(e.ts) : bugunS();
     if(e){ sum.value = son(e.amount); izoh.value = e.izoh || ''; }
+    const rq = $('#mlFRq', pn), opB = $('#mlFOp', pn);
+    if(e && e.raqam) rq.value = e.raqam.replace(/^(\d{2})(\d{3})(\d{2})(\d{2})$/, '$1 $2 $3 $4');
+    const opYangila = () => { const o2 = opAniqla(rq.value, ''); opB.textContent = o2; opB.style.setProperty('--c', OP_RANG[o2] || 'transparent'); opB.hidden = !o2; };
+    rq.addEventListener('input', opYangila); opYangila();
     const formatla = () => { const raw = sum.value.replace(/[^\d.,]/g, '').replace(',', '.'); const [b, k] = raw.split('.'); sum.value = (b ? Number(b).toLocaleString('ru-RU').replace(/ |,/g, ' ') : '') + (k != null ? '.' + k.slice(0, 2) : ''); };
     sum.addEventListener('input', formatla);
     const qiymat = () => Number(sum.value.replace(/\s/g, '').replace(',', '.')) || 0;
@@ -702,12 +827,17 @@
       $$('[data-ft]', pn).forEach(b => b.classList.toggle('on', b.dataset.ft === st.type));
       $$('[data-fv]', pn).forEach(b => b.classList.toggle('on', b.dataset.fv === st.valyuta));
       $('#mlFSar', pn).textContent = e ? (st.type === 'income' ? 'Kirimni tahrirlash' : 'Chiqimni tahrirlash') : (st.type === 'income' ? 'Pul keldi — kirim' : 'Pul chiqdi — chiqim');
-      $('#mlFKatL', pn).innerHTML = st.type === 'income' ? 'Qayerdan keldi? <b>*</b>' : 'Sababi — nimaga sarflandi? <b>*</b>';
+      $('#mlFKatL', pn).innerHTML = st.type === 'income' ? 'Nimadan tushdi? <b>*</b>' : 'Sababi — nimaga sarflandi? <b>*</b>';
       const k = katlar(st.type);
       $('#mlFKat', pn).innerHTML = k.map(c => '<button type="button" data-fk="' + esc(c) + '" class="' + (c === st.cat ? 'on' : '') + '">' + (EMOJI[c] || '•') + ' ' + esc(c) + (KAT_IZOH[c] && st.type === 'expense' ? '<small>' + KAT_IZOH[c] + '</small>' : '') + '</button>').join('') +
         '<button type="button" data-fk="__yangi" class="ml-fk-yangi">＋ Boshqa sabab</button>';
       const tez = st.valyuta === 'USD' ? [50, 100, 500, 1000] : [50000, 100000, 500000, 1000000, 5000000];
       $('#mlFTez', pn).innerHTML = tez.map(v => '<button type="button" data-fs="' + v + '">' + (st.valyuta === 'USD' ? '$' + v : qisqa(v)) + '</button>').join('');
+      const kanKerak = st.type === 'income' || /reklama/i.test(st.cat);
+      $('#mlFKanW', pn).hidden = !kanKerak;
+      $('#mlFRqW', pn).hidden = st.type !== 'income';
+      $('#mlFKanL', pn).innerHTML = st.type === 'income' ? 'Mijoz qayerdan keldi? <span>o‘sish tahlili uchun muhim</span>' : 'Qaysi kanal reklamasi? <span>samaradorlikni hisoblash uchun</span>';
+      $('#mlFKan', pn).innerHTML = KANAL.map(k => '<button type="button" data-fkn="' + esc(k) + '" class="' + (k === st.kanal ? 'on' : '') + '">' + (KANAL_E[k] || '') + ' ' + esc(k) + '</button>').join('');
       const kerak = /^(Boshqa|Boshqalar|Investitsiya)$/.test(st.cat);
       $('#mlFIzohL', pn).innerHTML = 'Tavsif <span>' + (kerak ? 'tavsiya etiladi — nima uchun?' : 'ixtiyoriy') + '</span>';
       izoh.placeholder = st.cat === 'Investitsiya' ? 'Qaysi loyihaga? Masalan: 10 ta raqam sotib olindi' : (st.cat === 'Boshqa' || st.cat === 'Boshqalar' ? 'Nima uchun? Batafsil yozing…' : 'Izoh (ixtiyoriy)…');
@@ -717,6 +847,7 @@
       const ft = t.closest('[data-ft]'); if(ft){ if(st.type !== ft.dataset.ft){ st.type = ft.dataset.ft; st.cat = ''; } chizF(); return; }
       const fv = t.closest('[data-fv]'); if(fv){ st.valyuta = fv.dataset.fv; chizF(); return; }
       const fs = t.closest('[data-fs]'); if(fs){ sum.value = son(fs.dataset.fs); return; }
+      const fkn = t.closest('[data-fkn]'); if(fkn){ st.kanal = st.kanal === fkn.dataset.fkn ? '' : fkn.dataset.fkn; $$('[data-fkn]', pn).forEach(b => b.classList.toggle('on', b.dataset.fkn === st.kanal)); return; }
       const fk = t.closest('[data-fk]'); if(fk){
         if(fk.dataset.fk === '__yangi'){ $('#mlFYangiW', pn).hidden = false; st.cat = ''; $$('[data-fk]', pn).forEach(b => b.classList.toggle('on', b === fk)); $('#mlFYangi', pn).focus(); return; }
         st.cat = fk.dataset.fk; $('#mlFYangiW', pn).hidden = true; $('#mlFXato', pn).textContent = ''; chizF();
@@ -742,7 +873,8 @@
       if(!cat){ x.textContent = st.type === 'expense' ? 'Sababini tanlang — pul nimaga sarflandi?' : 'Pul qayerdan kelganini tanlang'; $('#mlFKat', pn).classList.remove('silk'); void pn.offsetWidth; $('#mlFKat', pn).classList.add('silk'); return; }
       b.disabled = true; b.textContent = 'Saqlanmoqda…';
       try{
-        const body = { type: st.type, amount, valyuta: st.valyuta, category: cat, izoh: izoh.value.trim(), sana: sana.value };
+        const kanKerak = st.type === 'income' || /reklama/i.test(cat);
+        const body = { type: st.type, amount, valyuta: st.valyuta, category: cat, izoh: izoh.value.trim(), sana: sana.value, kanal: kanKerak ? st.kanal : '', raqam: st.type === 'income' ? rq.value : '' };
         if(e) await mlCall('tahrir', Object.assign({ id: e.id }, body)); else await mlCall('qosh', body);
         if(typeof window.vibrate === 'function') window.vibrate(60);
         toast((st.type === 'income' ? '+' : '−') + son(amount) + (st.valyuta === 'USD' ? ' $' : ' so‘m') + ' · ' + cat + (e ? ' — yangilandi' : ' — saqlandi'));
@@ -829,6 +961,19 @@
 
   let rzT = 0;
   window.addEventListener('resize', () => { clearTimeout(rzT); rzT = setTimeout(() => { const el = $('#mlChart'); if(el && S.d && el.clientWidth && Math.abs(el.clientWidth - rzW) > 30){ rzW = el.clientWidth; chiz(); } }, 250); });
-  window.MoliyaPanel = { yukla, yozuvOyna, _S: S };
+  /* V309: Boshqaruv paneli uchun — ma'lumotni chizmasdan olish va qisqa xulosa */
+  let MAL_P = null;
+  async function malumot(maxAge){
+    if(S.d && Date.now() - S.at < (maxAge == null ? 60000 : maxAge)) return S.d;
+    if(MAL_P) return MAL_P;
+    MAL_P = (async () => { try{ S.d = await mlCall('hammasi'); S.at = Date.now(); return S.d; } finally { MAL_P = null; } })();
+    return MAL_P;
+  }
+  function xulosa(){
+    if(!S.d) return null;
+    const E = yozuvlar();
+    return { E: E.map(e => ({ type: e.type, eq: e.eq, ts: e.ts, cat: e.cat, src: e.src, izoh: e.izoh, kanal: e.kanal })), kassa: kassa(E), kassaAniq: Number(S.d.soz.boshAt) > 0, kurs: S.d.soz.kurs || 12000 };
+  }
+  window.MoliyaPanel = { yukla, yozuvOyna, malumot, xulosa, _S: S };
   if(/#moliya\b/.test(location.hash)){ const t = () => { const tab = document.querySelector('.tab[data-tab="moliya"]'); if(tab && window.firebase && firebase.auth().currentUser && window.__WHOAMI) tab.click(); else setTimeout(t, 900); }; setTimeout(t, 900); }
 })();

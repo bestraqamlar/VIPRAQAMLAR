@@ -12624,6 +12624,64 @@ document.addEventListener('click', (e) => {
   }
 });
 
+
+/* V310: buyurtma holatini o'zgartirish — bitta umumiy funksiya
+   (eski ro'yxat ham, yangi "Buyurtmalar markazi" ham shuni chaqiradi).
+   Raqamni bandlikdan chiqarish/o'chirish, mijozga va admin Telegram
+   xabariga bildirish — hammasi shu yerda. */
+async function buyurtmaHolat(id, newStatus){
+  const cached = currentOrdersCache.find(o => o.id === id);
+  const eskiNusxa = cached ? Object.assign({}, cached) : null;
+  if(cached) cached.status = newStatus;
+  updateStatusCounts(currentOrdersCache);
+
+  try{
+    /* V122: holat o'zgargan VAQT ham yoziladi — mijoz kabinetida
+       "qachon" ko'rsatiladi va qaysi bosqichda qancha turgani
+       bilinadi. */
+    const yamoq = Object.assign({ status: newStatus, statusAt: Date.now() }, kutPatch(eskiNusxa, newStatus));
+    await db.collection('orders').doc(id).update(yamoq);
+    if(cached) Object.assign(cached, yamoq);
+
+    const numberId = cached ? cached.numberId : null;
+    if(numberId){
+      if(newStatus === 'Bekor qilindi'){
+        // Buyurtma bekor qilindi — raqam yana sotuvga qaytadi
+        await db.collection('numbers').doc(numberId).update({
+          reserved: false,
+          reservedAt: firebase.firestore.FieldValue.delete()
+        });
+      }else if(newStatus === 'Yakunlandi'){
+        // Sotib bo'lindi — raqam bazadan butunlay olib tashlanadi
+        await db.collection('numbers').doc(numberId).delete();
+        refreshNumbers();
+      }
+      // "Yangi" va "Bog'lanildi" holatlarida raqam hamon band bo'lib qoladi
+    }
+
+    // Agar bu buyurtma Telegram bot orqali kelgan bo'lsa, mijozga ham xabar boradi
+    if(cached && cached.customerChatId){
+      const idToken = await firebase.auth().currentUser.getIdToken();
+      fetch('/.netlify/functions/notify-customer-status', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + idToken },
+        body: JSON.stringify({ chatId: cached.customerChatId, number: cached.number, status: newStatus })
+      }).catch(()=>{ /* mijoz bildirishnomasi ishlamasa ham, status baribir yangilangan */ });
+    }
+
+    // Admin Telegram xabaridagi tugmalarni ham "tasdiqlangan" holatga o'tkazamiz
+    if(cached && cached.adminMessageId){
+      const idToken2 = await firebase.auth().currentUser.getIdToken();
+      fetch('/.netlify/functions/update-admin-message', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + idToken2 },
+        body: JSON.stringify({ messageId: cached.adminMessageId, statusLabel: newStatus })
+      }).catch(()=>{ /* muhim emas */ });
+    }
+  }catch(err){ if(cached && eskiNusxa){ cached.status = eskiNusxa.status; updateStatusCounts(currentOrdersCache); } throw err; }
+}
+window.buyurtmaHolat = buyurtmaHolat;
+
 function renderAdminOrders(orders){
   updateStatusCounts(orders);
 
@@ -12709,53 +12767,8 @@ function renderAdminOrders(orders){
       if(badge){ badge.className = 'oc-status-badge ' + statusClass(newStatus); badge.textContent = newStatus; }
       vibrate(80);
 
-      const cached = currentOrdersCache.find(o => o.id === id);
-      const eskiNusxa = cached ? Object.assign({}, cached) : null;
-      if(cached) cached.status = newStatus;
-      updateStatusCounts(currentOrdersCache);
-
-      try{
-        /* V122: holat o'zgargan VAQT ham yoziladi — mijoz kabinetida
-           "qachon" ko'rsatiladi va qaysi bosqichda qancha turgani
-           bilinadi. */
-        await db.collection('orders').doc(id).update(Object.assign({ status: newStatus, statusAt: Date.now() }, kutPatch(eskiNusxa, newStatus)));
-
-        const numberId = cached ? cached.numberId : null;
-        if(numberId){
-          if(newStatus === 'Bekor qilindi'){
-            // Buyurtma bekor qilindi — raqam yana sotuvga qaytadi
-            await db.collection('numbers').doc(numberId).update({
-              reserved: false,
-              reservedAt: firebase.firestore.FieldValue.delete()
-            });
-          }else if(newStatus === 'Yakunlandi'){
-            // Sotib bo'lindi — raqam bazadan butunlay olib tashlanadi
-            await db.collection('numbers').doc(numberId).delete();
-            refreshNumbers();
-          }
-          // "Yangi" va "Bog'lanildi" holatlarida raqam hamon band bo'lib qoladi
-        }
-
-        // Agar bu buyurtma Telegram bot orqali kelgan bo'lsa, mijozga ham xabar boradi
-        if(cached && cached.customerChatId){
-          const idToken = await firebase.auth().currentUser.getIdToken();
-          fetch('/.netlify/functions/notify-customer-status', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + idToken },
-            body: JSON.stringify({ chatId: cached.customerChatId, number: cached.number, status: newStatus })
-          }).catch(()=>{ /* mijoz bildirishnomasi ishlamasa ham, status baribir yangilangan */ });
-        }
-
-        // Admin Telegram xabaridagi tugmalarni ham "tasdiqlangan" holatga o'tkazamiz
-        if(cached && cached.adminMessageId){
-          const idToken2 = await firebase.auth().currentUser.getIdToken();
-          fetch('/.netlify/functions/update-admin-message', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + idToken2 },
-            body: JSON.stringify({ messageId: cached.adminMessageId, statusLabel: newStatus })
-          }).catch(()=>{ /* muhim emas */ });
-        }
-      }catch(err){ alert('Holatni yangilashda xato: ' + err.message); }
+      try{ await buyurtmaHolat(id, newStatus); }
+      catch(err){ alert('Holatni yangilashda xato: ' + err.message); }
     });
   });
 }
@@ -12805,7 +12818,7 @@ function renderAdminOrders(orders){
      emas, NIMA QILISHINI ham aytadi: yangi xodim ham adashmaydi. */
   const BOLIM_IZOH = {
     dashboard:'Kunlik ko\u2018rsatkichlar', numbers:'Sotuvdagi raqamlar',
-    bazaraqam:'Operator bazasidan qidirish', uzex:'Auksion raqamlari',
+    bazaraqam:'O‘zimizning raqamlar: egasi, tarif, kredit', uzex:'Auksion raqamlari',
     watch:'Raqamni kuzatib borish', kuntavsiyasi:'Bosh sahifadagi taklif',
     aksiya:'Chegirmalar va muddat',
     avto:'Mashina raqamiga mos raqamlar',

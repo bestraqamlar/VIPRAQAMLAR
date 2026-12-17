@@ -88,7 +88,8 @@ function korinadimi(t, decoded) {
 const tozaTx = (id, t) => ({
   id, type: t.type === 'income' ? 'income' : 'expense', amount: Number(t.amount) || 0,
   valyuta: valyuta(t.valyuta), category: String(t.category || 'Boshqa'), izoh: String(t.izoh || ''),
-  ts: Number(t.ts) || 0, src: t.source === 'admin-panel' ? 'panel' : (t.source || 'bot'), uid: t.addedByUid || ''
+  ts: Number(t.ts) || 0, src: t.source === 'admin-panel' ? 'panel' : (t.source || 'bot'), uid: t.addedByUid || '',
+  kanal: String(t.kanal || ''), raqam: String(t.raqam || '')
 });
 
 async function hammasi(decoded) {
@@ -142,6 +143,10 @@ function yozuvTayyor(b) {
   const type = b.type === 'income' ? 'income' : (b.type === 'expense' ? 'expense' : null);
   if (!type) throw xato('Kirim yoki chiqimni tanlang');
   const v = { type, amount: summa(b.amount), valyuta: valyuta(b.valyuta), category: kategoriya(type, b.category), izoh: str(b.izoh, 300) };
+  /* V308: mijoz/reklama kanali va sotilgan raqam — "pul qayerdan keladi" tahlili uchun */
+  v.kanal = str(b.kanal, 30);
+  let rq = String(b.raqam == null ? '' : b.raqam).replace(/\D/g, ''); if (rq.length === 12 && rq.startsWith('998')) rq = rq.slice(3);
+  v.raqam = rq.length === 9 ? rq : '';
   const ts = sanaTs(b.sana);
   if (b.sana && !ts) throw xato('Sana noto‘g‘ri');
   if (ts && ts > Date.now() + 86400000) throw xato('Kelajakdagi sana bilan yozib bo‘lmaydi');

@@ -5691,3 +5691,238 @@ body::after{
 .fin-action-expense{ background:#E5484D !important; border-color:#E5484D !important; color:#fff !important; }
 .fin-action-income{ background:#12B76A !important; border-color:#12B76A !important; color:#fff !important; }
 .tab.tab-ost .tab-label::before{ content:'↳ '; opacity:.55; }
+
+/* V312: "Raqam to‘lovi" va "Shaxsiy baza" Raqamlar bazasi ichiga ko‘chirildi — ularning uslublari yangi joyda ham ishlasin */
+#bzTolovJoy .tlv-stats{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(148px,1fr));
+  gap:11px;margin-bottom:18px;
+}
+#bzTolovJoy .tlv-st{
+  position:relative;overflow:hidden;
+  padding:14px 15px;border-radius:14px;background:var(--panel);
+  box-shadow:inset 0 0 0 1px var(--line);
+  animation:tlvIn .42s cubic-bezier(.2,.8,.3,1) both;
+}
+#bzTolovJoy .tlv-st:nth-child(2){animation-delay:.05s}
+#bzTolovJoy .tlv-st:nth-child(3){animation-delay:.1s}
+#bzTolovJoy .tlv-st:nth-child(4){animation-delay:.15s}
+#bzTolovJoy .tlv-st:nth-child(5){animation-delay:.2s}
+#bzTolovJoy .tlv-st:nth-child(6){animation-delay:.25s}
+#bzTolovJoy .tlv-st .lbl{
+  display:flex;align-items:center;gap:6px;
+  font-size:11px;font-weight:700;color:var(--muted);letter-spacing:.01em;
+}
+#bzTolovJoy .tlv-st .lbl svg{width:13px;height:13px;flex:none}
+#bzTolovJoy .tlv-st .val{
+  margin-top:7px;font-size:22px;font-weight:800;letter-spacing:-.02em;
+  font-variant-numeric:tabular-nums;line-height:1.1;
+}
+#bzTolovJoy .tlv-st .sub{margin-top:3px;font-size:11px;color:var(--muted);font-weight:600}
+#bzTolovJoy .tlv-st.ok   .val{color:#2E9E63}
+#bzTolovJoy .tlv-st.warn .val{color:#B6770E}
+#bzTolovJoy .tlv-st.bad  .val{color:#D13F43}
+:root[data-theme="dark"] #bzTolovJoy .tlv-st.ok .val{color:#6FDCA4}
+:root[data-theme="dark"] #bzTolovJoy .tlv-st.warn .val{color:#F0C878}
+:root[data-theme="dark"] #bzTolovJoy .tlv-st.bad .val{color:#FF8D8D}
+#bzTolovJoy .tlv-top{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
+#bzTolovJoy .tlv-seg{display:flex;gap:4px;padding:4px;border-radius:11px;background:var(--panel-2)}
+#bzTolovJoy .tlv-seg button{
+  width:auto;flex:none;padding:7px 13px;border:none;border-radius:8px;cursor:pointer;
+  background:transparent;color:var(--muted);font-family:inherit;font-size:12.5px;font-weight:700;
+  transition:background .18s,color .18s;
+}
+#bzTolovJoy .tlv-seg button.active{background:var(--panel);color:var(--text);box-shadow:0 1px 4px -2px rgba(0,0,0,.35)}
+#bzTolovJoy .tlv-search{
+  flex:1;min-width:190px;padding:9px 13px;border-radius:10px;
+  border:1px solid var(--line);background:var(--panel-2);color:var(--text);
+  font-family:inherit;font-size:13px;
+}
+#bzTolovJoy .tlv-search:focus{border-color:var(--amber);outline:none}
+#bzTolovJoy .tlv-add{
+  width:auto;flex:none;display:inline-flex;align-items:center;gap:7px;
+  padding:9px 16px;border:none;border-radius:10px;cursor:pointer;
+  background:var(--amber);color:#fff;font-family:inherit;font-size:13px;font-weight:800;
+  transition:transform .16s,filter .16s;
+}
+#bzTolovJoy .tlv-add svg{width:15px;height:15px}
+#bzTolovJoy .tlv-add:hover{filter:brightness(1.1)}
+#bzTolovJoy .tlv-add:active{transform:scale(.97)}
+#bzTolovJoy .tlv-form{
+  padding:18px;border-radius:16px;background:var(--panel);
+  box-shadow:inset 0 0 0 1px var(--line);margin-bottom:18px;
+  animation:tlvIn .34s cubic-bezier(.2,.8,.3,1) both;
+}
+#bzTolovJoy .tlv-form-head{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+#bzTolovJoy .tlv-form-head h3{margin:0;font-size:15px;font-weight:800;flex:1}
+#bzTolovJoy .tlv-x{
+  width:30px;height:30px;flex:none;border:none;border-radius:9px;cursor:pointer;
+  background:var(--panel-2);color:var(--muted);font-size:19px;line-height:1;font-family:inherit;
+}
+#bzTolovJoy .tlv-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(212px,1fr));gap:13px}
+#bzTolovJoy .tlv-grid label{display:block;font-size:11.5px;font-weight:700;color:var(--muted)}
+#bzTolovJoy .tlv-grid label.tlv-wide{grid-column:1/-1}
+#bzTolovJoy .tlv-grid small{display:block;margin-top:4px;font-size:10.5px;color:var(--muted);font-weight:600}
+#bzTolovJoy .tlv-inp{
+  width:100%;margin-top:5px;padding:9px 12px;border-radius:9px;
+  border:1px solid var(--line);background:var(--panel-2);color:var(--text);
+  font-family:inherit;font-size:13px;
+}
+#bzTolovJoy .tlv-inp:focus{border-color:var(--amber);outline:none}
+#bzTolovJoy .tlv-num{font-variant-numeric:tabular-nums}
+#bzTolovJoy .tlv-req{color:#D13F43}
+#bzTolovJoy .tlv-calc{
+  margin-top:14px;padding:13px 15px;border-radius:12px;
+  background:linear-gradient(180deg,rgba(21,70,214,.07),rgba(21,70,214,.02));
+  box-shadow:inset 0 0 0 1px var(--line);
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;
+}
+#bzTolovJoy .tlv-calc b{display:block;font-size:10.5px;color:var(--muted);font-weight:700}
+#bzTolovJoy .tlv-calc i{
+  display:block;margin-top:3px;font-style:normal;font-size:15px;font-weight:800;
+  font-variant-numeric:tabular-nums;
+}
+#bzTolovJoy .tlv-form-foot{display:flex;align-items:center;gap:13px;margin-top:15px;flex-wrap:wrap}
+#bzTolovJoy .tlv-save{
+  width:auto;flex:none;padding:10px 22px;border:none;border-radius:10px;cursor:pointer;
+  background:var(--amber);color:#fff;font-family:inherit;font-size:13.5px;font-weight:800;
+}
+#bzTolovJoy .tlv-save:hover{filter:brightness(1.1)}
+#bzTolovJoy .tlv-save[disabled]{opacity:.55;cursor:default}
+#bzTolovJoy .tlv-msg{font-size:12.5px;font-weight:700}
+#bzTolovJoy .tlv-msg.ok{color:#2E9E63}
+#bzTolovJoy .tlv-msg.bad{color:#D13F43}
+#bzTolovJoy .tlv-card{
+  position:relative;overflow:hidden;
+  border-radius:14px;background:var(--panel);
+  box-shadow:inset 0 0 0 1px var(--line);margin-bottom:8px;
+  animation:tlvIn .38s cubic-bezier(.2,.8,.3,1) both;
+  transition:box-shadow .2s;
+}
+#bzTolovJoy .tlv-card.open{box-shadow:inset 0 0 0 1px var(--line),0 10px 26px -18px rgba(8,12,30,.7)}
+#bzTolovJoy .tlv-qator{
+  width:100%;display:flex;align-items:center;gap:13px;
+  padding:12px 14px 12px 15px;border:none;background:transparent;cursor:pointer;
+  font-family:inherit;text-align:left;color:var(--text);
+}
+#bzTolovJoy .tlv-qator:hover{background:var(--panel-2)}
+#bzTolovJoy .tlv-dot{
+  width:9px;height:9px;border-radius:50%;flex:none;background:var(--line-2);
+}
+#bzTolovJoy .tlv-card.s-ok   .tlv-dot{background:#2E9E63}
+#bzTolovJoy .tlv-card.s-warn .tlv-dot{background:#D9A017}
+#bzTolovJoy .tlv-card.s-bad  .tlv-dot{background:#D13F43;box-shadow:0 0 0 0 rgba(209,63,67,.5);animation:tlvPulse 2.1s ease-out infinite}
+#bzTolovJoy .tlv-card.s-done .tlv-dot,
+#bzTolovJoy .tlv-card.s-arch .tlv-dot{background:#1546D6}
+#bzTolovJoy .tlv-q1{flex:1.3;min-width:0}
+#bzTolovJoy .tlv-q1 b{
+  display:block;font-size:15px;font-weight:800;letter-spacing:.01em;
+  font-variant-numeric:tabular-nums;white-space:nowrap;
+}
+#bzTolovJoy .tlv-q1 i{display:block;margin-top:2px;font-style:normal;font-size:10.5px;color:var(--muted);font-weight:700}
+#bzTolovJoy .tlv-q2,#bzTolovJoy .tlv-q3{flex:1;min-width:0}
+#bzTolovJoy .tlv-q2 u,#bzTolovJoy .tlv-q3 u{
+  display:block;text-decoration:none;font-size:10px;color:var(--muted);font-weight:700;
+}
+#bzTolovJoy .tlv-q2 b,#bzTolovJoy .tlv-q3 b{
+  display:block;margin-top:2px;font-size:13.5px;font-weight:800;
+  font-variant-numeric:tabular-nums;white-space:nowrap;
+}
+#bzTolovJoy .tlv-qator .tlv-badge{margin-left:0;flex:none}
+#bzTolovJoy .tlv-chev{
+  width:26px;height:26px;flex:none;display:flex;align-items:center;justify-content:center;
+  color:var(--muted);transition:transform .28s cubic-bezier(.2,.8,.3,1);
+}
+#bzTolovJoy .tlv-chev svg{width:15px;height:15px}
+#bzTolovJoy .tlv-card.open .tlv-chev{transform:rotate(180deg)}
+@media (max-width:760px){#bzTolovJoy .tlv-qator{flex-wrap:wrap;gap:9px}
+#bzTolovJoy .tlv-q1{flex:1 0 100%}
+#bzTolovJoy .tlv-chev{margin-left:auto}}
+#bzTolovJoy .tlv-ochiq{
+  display:grid;grid-template-rows:0fr;
+  transition:grid-template-rows .34s cubic-bezier(.2,.8,.3,1);
+}
+#bzTolovJoy .tlv-card.open .tlv-ochiq{grid-template-rows:1fr}
+#bzTolovJoy .tlv-ichki{overflow:hidden;min-height:0}
+#bzTolovJoy .tlv-card.open .tlv-ichki{padding:2px 15px 14px}
+#bzTolovJoy .tlv-note{
+  margin-top:11px;font-size:11.5px;color:var(--muted);font-weight:600;line-height:1.5;
+}
+@media (prefers-reduced-motion:reduce){#bzTolovJoy .tlv-ochiq{transition:none}
+#bzTolovJoy .tlv-card.s-bad .tlv-dot{animation:none}}
+#bzTolovJoy .tlv-card::before{
+  content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--line-2);
+}
+#bzTolovJoy .tlv-card.s-ok::before{background:#2E9E63}
+#bzTolovJoy .tlv-card.s-warn::before{background:#D9A017}
+#bzTolovJoy .tlv-card.s-bad::before{background:#D13F43}
+#bzTolovJoy .tlv-card.s-arch{opacity:.6}
+#bzTolovJoy .tlv-card.s-done::before{background:#1546D6}
+#bzTolovJoy .tlv-no{
+  font-size:17px;font-weight:800;letter-spacing:.01em;font-variant-numeric:tabular-nums;
+}
+#bzTolovJoy .tlv-op{
+  display:inline-block;margin-left:9px;padding:3px 9px;border-radius:7px;
+  background:var(--panel-2);color:var(--muted);font-size:10.5px;font-weight:800;vertical-align:2px;
+}
+#bzTolovJoy .tlv-tar{margin:2px 0 4px;font-size:11.5px;color:var(--muted);font-weight:600}
+#bzTolovJoy .tlv-badge{
+  display:inline-flex;align-items:center;gap:5px;margin-left:auto;flex:none;
+  padding:5px 11px;border-radius:999px;font-size:11px;font-weight:800;
+}
+#bzTolovJoy .tlv-badge svg{width:12px;height:12px}
+#bzTolovJoy .tlv-badge.ok{background:rgba(46,158,99,.14);color:#2E9E63}
+#bzTolovJoy .tlv-badge.warn{background:rgba(217,160,23,.16);color:#B6770E}
+#bzTolovJoy .tlv-badge.bad{background:rgba(209,63,67,.14);color:#D13F43}
+#bzTolovJoy .tlv-badge.info{background:rgba(21,70,214,.12);color:#1546D6}
+:root[data-theme="dark"] #bzTolovJoy .tlv-badge.ok{color:#6FDCA4}
+:root[data-theme="dark"] #bzTolovJoy .tlv-badge.warn{color:#F0C878}
+:root[data-theme="dark"] #bzTolovJoy .tlv-badge.bad{color:#FF8D8D}
+:root[data-theme="dark"] #bzTolovJoy .tlv-badge.info{color:#9CB8FF}
+#bzTolovJoy .tlv-row{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));
+  gap:12px;margin-top:11px;
+}
+#bzTolovJoy .tlv-row b{display:block;font-size:10.5px;color:var(--muted);font-weight:700}
+#bzTolovJoy .tlv-row i{
+  display:block;margin-top:3px;font-style:normal;font-size:14px;font-weight:800;
+  font-variant-numeric:tabular-nums;
+}
+#bzTolovJoy .tlv-bar{
+  margin-top:13px;height:7px;border-radius:20px;background:var(--line);overflow:hidden;
+}
+#bzTolovJoy .tlv-bar span{
+  display:block;height:100%;border-radius:20px;background:#2E9E63;
+  transform-origin:left center;animation:tlvBar .7s cubic-bezier(.22,.82,.26,1) both;
+}
+#bzTolovJoy .tlv-barlbl{
+  margin-top:6px;display:flex;justify-content:space-between;
+  font-size:10.5px;color:var(--muted);font-weight:700;font-variant-numeric:tabular-nums;
+}
+#bzTolovJoy .tlv-acts{display:flex;gap:7px;flex-wrap:wrap;margin-top:14px}
+#bzTolovJoy .tlv-acts button{
+  width:auto;flex:none;padding:7px 13px;border-radius:9px;cursor:pointer;
+  border:1px solid var(--line);background:transparent;color:var(--text);
+  font-family:inherit;font-size:11.5px;font-weight:800;
+  transition:transform .14s,border-color .14s;
+}
+#bzTolovJoy .tlv-acts button:active{transform:scale(.96)}
+#bzTolovJoy .tlv-acts .pay{background:#2E9E63;border-color:#2E9E63;color:#fff}
+#bzTolovJoy .tlv-acts .dan{border-color:rgba(209,63,67,.45);color:#D13F43}
+#bzTolovJoy .tlv-hist{
+  margin-top:12px;padding-top:11px;border-top:1px dashed var(--line);
+  font-size:11.5px;color:var(--muted);line-height:1.7;
+}
+#bzTolovJoy .tlv-hist div{display:flex;gap:10px;font-variant-numeric:tabular-nums}
+#bzTolovJoy .tlv-hist span:last-child{margin-left:auto;font-weight:700;color:var(--text)}
+#bzTolovJoy .tlv-warnbox{
+  margin-top:12px;padding:10px 12px;border-radius:11px;
+  background:rgba(209,63,67,.10);box-shadow:inset 0 0 0 1px rgba(209,63,67,.3);
+  font-size:11.5px;font-weight:700;color:#D13F43;line-height:1.5;
+  display:flex;gap:9px;align-items:flex-start;
+}
+:root[data-theme="dark"] #bzTolovJoy .tlv-warnbox{color:#FF8D8D}
+#bzTolovJoy .tlv-warnbox svg{width:15px;height:15px;flex:none;margin-top:1px}
+#bzTolovJoy .tlv-warnbox.soft{
+  background:rgba(217,160,23,.12);box-shadow:inset 0 0 0 1px rgba(217,160,23,.3);color:#B6770E;
+}
+:root[data-theme="dark"] #bzTolovJoy .tlv-warnbox.soft{color:#F0C878}
