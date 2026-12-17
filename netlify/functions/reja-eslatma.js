@@ -101,6 +101,81 @@ exports.handler = async function (event) {
       try { await db.collection('reja_sozlama').doc(uid).set({ digestKun: kun }, { merge: true }); } catch (e) {}
     }
   }
+  /* 3) V319 — KUN TARTIBI: blok eslatmalari, ertalabki reja, kechki yakun */
+  try { soni += await kunTartibi(now, kun, t, sayt, kesh); } catch (e) { console.error('kun tartibi:', e.message); }
   return { statusCode: 200, body: 'ok ' + soni };
 };
+
+const KT = { ish: 'Ish', sotuv: 'Sotuv / mijoz', uchr: 'Uchrashuv', oqish: 'O‘qish', sport: 'Sport', oila: 'Oila', ibodat: 'Ibodat', dam: 'Dam olish' };
+const dq = (v) => { const [h, m] = String(v).split(':').map(Number); return h * 60 + m; };
+const davom = (k) => { const m = dq(k.t) - dq(k.b); return m >= 60 ? (Math.floor(m / 60) + ' soat' + (m % 60 ? ' ' + (m % 60) + ' daq' : '')) : m + ' daq'; };
+async function kunTartibi(now, kun, t, sayt, kesh) {
+  const { keyingi, STANDART, kunId } = require('./admin-kun')._ichki;
+  const tugma = [[{ text: '🗓 Kun tartibini ochish', url: sayt + '/panel-boshqaruv.html#kun' }]];
+  const sozKesh = {};
+  const sozOl = async (uid) => { if (!sozKesh[uid]) { const s = await db.collection('kun_sozlama').doc(uid).get(); sozKesh[uid] = Object.assign({}, STANDART, s.exists ? s.data() : {}); } return sozKesh[uid]; };
+  let soni = 0;
+  /* a) blok boshlanishidan oldin */
+  const snap = await db.collection('kun_reja').where('keyingiEslatma', '<=', now).limit(100).get();
+  for (const d of snap.docs) {
+    const x = d.data(); if (!x.keyingiEslatma) continue;
+    const soz = await sozOl(x.uid), chat = (await chatOl(x.uid, kesh)).chatId || '';
+    const bloklar = (x.bloklar || []).map(k => Object.assign({}, k));
+    const vaqtli = bloklar.filter(k => !k.ok && !k.es && Date.parse(x.sana + 'T00:00:00+05:00') + (dq(k.b) - (soz.eslatmaDaq || 0)) * 60000 <= now);
+    for (const k of vaqtli) {
+      const bosh = Date.parse(x.sana + 'T00:00:00+05:00') + dq(k.b) * 60000;
+      if (bosh >= now - 5 * 60000) {
+        const keyin = bloklar.find(z => dq(z.b) >= dq(k.t) && !z.ok);
+        const qoldi = Math.round((bosh - now) / 60000);
+        const matn = '⏰ <b>' + k.b + ' — ' + esc(k.nom) + '</b>' + (k.muhim ? ' ❗️' : '') +
+          '\n' + (qoldi > 0 ? qoldi + ' daqiqadan keyin boshlanadi' : 'Hozir boshlanadi') + ' · ' + davom(k) + ' (' + k.b + '–' + k.t + ')' +
+          '\n🗂 ' + (KT[k.tur] || 'Ish') + (k.izoh ? '\n📝 ' + esc(k.izoh) : '') +
+          (keyin ? '\n\n➡️ Keyingisi: ' + keyin.b + ' ' + esc(keyin.nom) : '');
+        await yubor(chat, matn, '', tugma); soni++;
+      }
+      k.es = true;
+    }
+    await d.ref.update({ bloklar, keyingiEslatma: keyingi(x.sana, bloklar, soz, now + 1000) });
+  }
+  /* b) ertalabki reja va kechki yakun — har bir foydalanuvchining o'z vaqtida */
+  const hozirD = t.getUTCHours() * 60 + t.getUTCMinutes();
+  const oyna = (v) => { const m = dq(v); return hozirD >= m && hozirD < m + 10; };
+  const sozS = await db.collection('kun_sozlama').limit(50).get();
+  for (const sd of sozS.docs) {
+    const uid = sd.id, soz = Object.assign({}, STANDART, sd.data());
+    if (soz.tg === false) continue;
+    const ert = soz.ertalab !== false && oyna(soz.ertalabVaqt) && soz.ertalabKun !== kun;
+    const kech = soz.kechki !== false && oyna(soz.kechkiVaqt) && soz.kechkiKun !== kun;
+    if (!ert && !kech) continue;
+    const chat = (await chatOl(uid, kesh)).chatId || '';
+    const ks = await db.collection('kun_reja').doc(kunId(uid, kun)).get();
+    const x = ks.exists ? ks.data() : {}, bl = x.bloklar || [], top = (x.top3 || []).filter(q => q.t);
+    if (ert) {
+      const jami = bl.reduce((a, k) => a + dq(k.t) - dq(k.b), 0);
+      const matn = '☀️ <b>Bugungi kun tartibi — ' + HAFTA[t.getUTCDay()] + ', ' + sanaKor(kun) + '</b>\n' +
+        (bl.length ? '\n' + bl.slice(0, 30).map(k => (k.muhim ? '❗️ ' : '▫️ ') + k.b + '–' + k.t + '  ' + esc(k.nom)).join('\n') + '\n\n🕐 Rejalashtirilgan: ' + (Math.round(jami / 6) / 10) + ' soat'
+          : '\nBugunga hali reja tuzilmagan. 5 daqiqa ajrating — rejali kun ikki baravar samarali o‘tadi.') +
+        (top.length ? '\n\n🎯 <b>Kunning asosiy ishlari:</b>\n' + top.map((q, i) => (i + 1) + '. ' + esc(q.t)).join('\n') : '');
+      await yubor(chat, matn, '', tugma); soni++;
+      await sd.ref.set({ ertalabKun: kun }, { merge: true });
+    }
+    if (kech) {
+      const ok = bl.filter(k => k.ok), yoq = bl.filter(k => !k.ok);
+      const foiz = bl.length ? Math.round(ok.length / bl.length * 100) : 0;
+      const ertaga = sanaQoshK(kun, 1);
+      const es = await db.collection('kun_reja').doc(kunId(uid, ertaga)).get();
+      const ertagaBor = es.exists && (es.data().bloklar || []).length;
+      const matn = '🌙 <b>Kun yakuni — ' + sanaKor(kun) + '</b>\n' +
+        (bl.length ? '\n✅ Bajarildi: <b>' + ok.length + '/' + bl.length + ' (' + foiz + '%)</b>' + (foiz >= 80 ? ' — zo‘r kun! 🔥' : foiz >= 50 ? ' — yaxshi.' : '') +
+          (yoq.length ? '\n\n⏳ Bajarilmay qolgan:\n' + yoq.slice(0, 10).map(k => '▫️ ' + k.b + ' ' + esc(k.nom)).join('\n') + '\n<i>Panelda ularni ertaga ko‘chirish mumkin.</i>' : '')
+          : '\nBugun kun tartibi tuzilmagan edi.') +
+        '\n\n📝 Kun xulosasini yozing: kayfiyat, nima yaxshi bo‘ldi, nimani o‘rgandingiz.' +
+        (ertagaBor ? '' : '\n🗓 Ertangi kun hali rejalashtirilmagan — hozir 5 daqiqada tuzib qo‘ying.');
+      await yubor(chat, matn, '', tugma); soni++;
+      await sd.ref.set({ kechkiKun: kun }, { merge: true });
+    }
+  }
+  return soni;
+}
+const sanaQoshK = (s, k) => { const d = new Date(s + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + k); return d.toISOString().slice(0, 10); };
 exports._ichki = { keyingiSana, bugunmi, matnTuz };

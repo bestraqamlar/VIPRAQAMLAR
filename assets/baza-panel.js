@@ -37,7 +37,7 @@
     wallet:'<path d="M3 7a2 2 0 0 1 2-2h13v4"/><path d="M3 7v11a2 2 0 0 0 2 2h15V9H5a2 2 0 0 1-2-2z"/><circle cx="16" cy="14.5" r="1.3"/>', cart:'<path d="M3 4h2l2.2 10.2a2 2 0 0 0 2 1.6h7.6a2 2 0 0 0 2-1.5L21 8H6"/><circle cx="10" cy="20" r="1.4"/><circle cx="17" cy="20" r="1.4"/>',
     hand:'<path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12"/><path d="M11 11.5v-7a1.5 1.5 0 0 1 3 0V12"/><path d="M14 11.5V6a1.5 1.5 0 0 1 3 0v8.5a6 6 0 0 1-6 6h-.5a6 6 0 0 1-5-2.7L3.6 15a1.5 1.5 0 0 1 2.5-1.7L8 15.5"/>',
     cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', alert:'<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>',
-    box:'<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>', x:'<path d="M6 6l12 12M18 6 6 18"/>', edit:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+    box:'<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>', x:'<path d="M6 6l12 12M18 6 6 18"/>', check:'<path d="m5 12.5 4.5 4.5L19 7.5"/>', edit:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
     dl:'<path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/>', refresh:'<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>', plus:'<path d="M12 5v14M5 12h14"/>',
     grid:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>', arrow:'<path d="M5 12h14M13 6l6 6-6 6"/>'
   };
@@ -302,11 +302,12 @@
       '<header class="bz-dp-h"><button type="button" class="bz-x" data-bzyop aria-label="Yopish">' + ic('x') + '</button>' +
         '<span class="bz-dp-op">' + esc(y.op || 'Raqam') + '</span><h3>' + esc(y.raq) + '</h3>' +
         '<div class="bz-dp-p">' + chiplar(y) + (y.kun != null ? '<span class="bz-dp-k">' + y.kun + ' kundan beri</span>' : '') + '</div></header>' +
-      '<div class="bz-dp-b">' +
+      '<div class="bz-dp-b"><div class="bz-dp-l">' +
         '<div class="bz-sec"><span class="bz-sec-n">' + ic('grid') + 'Bu raqam qayerda</span><div class="bz-mbs">' + (manba.join('') || '<p class="bz-maxfiy">Hech qayerda yo‘q</p>') + '</div>' +
           (qosh.length ? '<div class="bz-qoshq">' + qosh.join('') + '</div>' : '') + '</div>' +
-        (ruxsat('numbers') ?
-        '<p class="bz-maxfiy">🔒 Quyidagi ma’lumot faqat admin panelda ko‘rinadi — saytga chiqmaydi.</p>' +
+        (ruxsat('numbers') ? '<p class="bz-maxfiy">🔒 Egasi, tarif, kredit va tannarx faqat admin panelda ko‘rinadi — saytga chiqmaydi.</p>' : '') +
+        '</div>' +
+        (ruxsat('numbers') ? '<div class="bz-dp-r">' +
         '<div class="bz-sec"><span class="bz-sec-n">' + ic('user') + 'Kimning nomida</span><div class="bz-g2">' +
           '<label>To‘liq ism<input id="bzEgasi" maxlength="80" value="' + esc(t.egasi || '') + '" placeholder="Masalan: Karimov Jasur"></label>' +
           '<label>Telefoni<input id="bzEgasiTel" maxlength="20" inputmode="tel" value="' + esc(t.egasiTel || '') + '" placeholder="+998 90 123 45 67"></label></div></div>' +
@@ -325,10 +326,11 @@
           '<label class="bz-full">Qayerdan olingan<select id="bzManba"><option value="">— tanlang —</option>' + MANBA.map(m => '<option' + (t.manba === m ? ' selected' : '') + '>' + m + '</option>').join('') + '</select></label>' +
           '<div class="bz-foyda" id="bzFoyda"></div></div>' +
         '<div class="bz-sec"><span class="bz-sec-n">' + ic('edit') + 'Izoh</span><textarea id="bzIzoh" maxlength="400" rows="3" placeholder="Masalan: hujjatlari ofisda, egasi ishonchnoma bergan…">' + esc(t.izoh || '') + '</textarea></div>' +
-        '<div class="bz-xato2" id="bzX"></div>' +
-        '<div class="bz-dp-f"><button type="button" class="bz-saq" id="bzSaq">Saqlash</button></div>' : '') +
-      '</div></aside>';
-    ov.classList.add('on'); document.body.classList.add('bz-qulf');
+        '</div>' : '') +
+      '</div>' +
+      (ruxsat('numbers') ? '<footer class="bz-dp-f"><div class="bz-xato2" id="bzX"></div><button type="button" class="bz-bek" data-bzyop>Bekor qilish</button><button type="button" class="bz-saq" id="bzSaq">' + ic('check') + 'Saqlash</button></footer>' : '') +
+      '</aside>';
+    ov.classList.toggle('yakka', !ruxsat('numbers')); ov.classList.add('on'); document.body.classList.add('bz-qulf');
     if(!ruxsat('numbers')) return;
     const pn = ov.firstChild;
     const nf = (id2) => Number(($('#' + id2, pn).value || '').replace(/\D/g, '')) || 0;
@@ -345,7 +347,7 @@
         kredit: krTan, kreditOylik: nf('bzKrOy'), kreditQolganOy: nf('bzKrQ'), kreditQoldiq: nf('bzKrS'), olinganNarx: nf('bzOl'), olinganValyuta: $('#bzOlV', pn).value,
         olinganSana: $('#bzOlS', pn).value, manba: $('#bzManba', pn).value, izoh: $('#bzIzoh', pn).value };
       try{ const d = await bazaCall('saqla', v); S.T[y.key] = d.tafsilot; toast(y.raq + ' — saqlandi'); yop(); chiz(); }
-      catch(err){ $('#bzX', pn).textContent = err.message; btn.disabled = false; btn.textContent = 'Saqlash'; }
+      catch(err){ $('#bzX', pn).textContent = err.message; btn.disabled = false; btn.innerHTML = ic('check') + 'Saqlash'; }
     });
   }
   function yop(){ const ov = $('#bzOv'); if(ov) ov.classList.remove('on'); document.body.classList.remove('bz-qulf'); S.ochiq = null; $$('.bz-row.sel').forEach(r => r.classList.remove('sel')); }
