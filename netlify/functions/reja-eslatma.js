@@ -155,7 +155,8 @@ async function kunTartibi(now, kun, t, sayt, kesh) {
       const matn = '☀️ <b>Bugungi kun tartibi — ' + HAFTA[t.getUTCDay()] + ', ' + sanaKor(kun) + '</b>\n' +
         (bl.length ? '\n' + bl.slice(0, 30).map(k => (k.muhim ? '❗️ ' : '▫️ ') + k.b + '–' + k.t + '  ' + esc(k.nom)).join('\n') + '\n\n🕐 Rejalashtirilgan: ' + (Math.round(jami / 6) / 10) + ' soat'
           : '\nBugunga hali reja tuzilmagan. 5 daqiqa ajrating — rejali kun ikki baravar samarali o‘tadi.') +
-        (top.length ? '\n\n🎯 <b>Kunning asosiy ishlari:</b>\n' + top.map((q, i) => (i + 1) + '. ' + esc(q.t)).join('\n') : '');
+        (top.length ? '\n\n🎯 <b>Kunning asosiy ishlari:</b>\n' + top.map((q, i) => (i + 1) + '. ' + esc(q.t)).join('\n') : '') +
+        await kunQoidaMatn(uid, kun);
       await yubor(chat, matn, '', tugma); soni++;
       await sd.ref.set({ ertalabKun: kun }, { merge: true });
     }
@@ -176,6 +177,15 @@ async function kunTartibi(now, kun, t, sayt, kesh) {
     }
   }
   return soni;
+}
+/* V320: «Shaxsiy rivojlanish» — ertalabki xabarga bugungi qoida */
+async function kunQoidaMatn(uid, kun) {
+  try {
+    const K = require('../../assets/rivoj-kontent.js');
+    const r = await db.collection('rivoj').doc(String(uid).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 120) || 'x').get();
+    const q = K.kunQoidasi(kun, r.exists ? r.data().qoidalar : []);
+    return q ? '\n\n📜 <b>Bugungi qoida</b> (' + esc(q.bn) + '):\n<i>' + esc(q.t) + '</i>' : '';
+  } catch (e) { return ''; }
 }
 const sanaQoshK = (s, k) => { const d = new Date(s + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + k); return d.toISOString().slice(0, 10); };
 exports._ichki = { keyingiSana, bugunmi, matnTuz };
