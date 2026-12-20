@@ -6,7 +6,8 @@
 <title>VIP RAQAMLAR</title>
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0f1115">
-<link rel="preconnect" href="/.netlify/functions/">
+<link rel="preconnect" href="https://telegram.org" crossorigin>
+<link rel="dns-prefetch" href="https://telegram.org">
 <!-- ==================================================================
      V286 — TELEGRAM MINI-ILOVA (yengil versiya)
      ------------------------------------------------------------------
@@ -14,9 +15,8 @@
      rasmsiz, bitta fayl (~25 KB). Ma'lumot — saytning o'sha ixcham
      indeksi (api-index); oxirgi ro'yxat telefonda saqlanadi, shuning
      uchun ikkinchi ochilishda katalog DARHOL chiqadi, yangisi orqadan
-     keladi. Ro'yxat bo'laklab chiziladi (40 tadan).
+     keladi. Ro'yxat bo'laklab chiziladi (20 + 30 tadan).
      Buyurtma: api-buyurtma (bildir:true — admin xabarini server yuboradi).
-     Auksion: ro'yxat shu yerda, qatnashish saytning auksion bo'limida.
      ================================================================== -->
 <script>
   /* indeks so'rovi Telegram SDK kutilmasdan, darhol boshlanadi */
@@ -25,7 +25,7 @@
 <script src="https://telegram.org/js/telegram-web-app.js" async></script>
 <style>
 :root{--bg:var(--tg-theme-bg-color,#0f1115);--bg2:var(--tg-theme-secondary-bg-color,#171a21);--tx:var(--tg-theme-text-color,#f3f4f6);--mu:var(--tg-theme-hint-color,#8b93a3);
-  --ac:var(--tg-theme-button-color,#3b82f6);--act:var(--tg-theme-button-text-color,#fff);--li:color-mix(in srgb,var(--tx) 9%,transparent);--o:#e0a526;--y:#22c55e;--q:#ef4444}
+  --ac:var(--tg-theme-button-color,#3b82f6);--act:var(--tg-theme-button-text-color,#fff);--li:rgba(140,150,170,.18);--o:#e0a526;--y:#22c55e;--q:#ef4444}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--tx);font:500 15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-variant-numeric:tabular-nums}
 body{padding-bottom:calc(70px + env(safe-area-inset-bottom))}
@@ -43,15 +43,15 @@ button{font:inherit;color:inherit}
 .info{display:flex;justify-content:space-between;align-items:center;padding:10px 14px 4px;font-size:12.5px;color:var(--mu)}
 .info select{border:0;background:none;color:var(--ac);font:600 12.5px inherit;outline:0}
 .list{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding:6px 12px}
-.n{display:flex;align-items:center;gap:12px;padding:13px 14px;border-radius:16px;background:var(--bg2);border:1px solid var(--li);content-visibility:auto;contain-intrinsic-size:68px;animation:k .25s both}
-.n:active{transform:scale(.985)}
+.n{display:flex;align-items:center;gap:12px;padding:13px 14px;border-radius:16px;background:var(--bg2);border:1px solid var(--li);content-visibility:auto;contain-intrinsic-size:auto 68px}
+.n:active{opacity:.7}
 @keyframes k{from{opacity:0;transform:translateY(6px)}}
 .n .m{flex:1;min-width:0}
 .n .r{font-size:clamp(15px,4.7vw,19px);font-weight:800;letter-spacing:.02em;white-space:nowrap}
 .n .r small{font-size:12px;color:var(--mu);font-weight:600;margin-right:3px}
 .n .s{font-size:12px;color:var(--mu);margin-top:2px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
-.t{font-size:10.5px;font-weight:800;letter-spacing:.06em;padding:2px 6px;border-radius:6px;text-transform:uppercase;background:color-mix(in srgb,var(--o) 18%,transparent);color:var(--o)}
-.t.ak{background:color-mix(in srgb,var(--q) 16%,transparent);color:var(--q)}
+.t{font-size:10.5px;font-weight:800;letter-spacing:.06em;padding:2px 6px;border-radius:6px;text-transform:uppercase;background:rgba(224,165,38,.16);color:var(--o)}
+.t.ak{background:rgba(239,68,68,.15);color:var(--q)}
 .n .p{text-align:right;flex:none}
 .n .p b{display:block;font-size:clamp(12.5px,3.7vw,15.5px);white-space:nowrap}
 .n .p b small{font-size:.78em;color:var(--mu);font-weight:600}
@@ -59,32 +59,15 @@ button{font:inherit;color:inherit}
 .n .p i{font-style:normal;font-size:11px;color:var(--y);display:block}
 .hl{color:var(--ac)}
 .bosh{text-align:center;padding:50px 20px;color:var(--mu)}
-.sk{height:68px;border-radius:16px;background:linear-gradient(90deg,var(--bg2) 30%,color-mix(in srgb,var(--bg2) 70%,var(--tx) 6%) 50%,var(--bg2) 70%);background-size:300% 100%;animation:sk 1.2s linear infinite}
-@keyframes sk{to{background-position:-300% 0}}
+.sk{height:68px;border-radius:16px;background:var(--bg2);opacity:.7}
 .more{margin:10px 12px;padding:13px;text-align:center;border-radius:14px;border:1px dashed var(--li);color:var(--mu);font-size:13.5px}
-.nav{position:fixed;left:0;right:0;bottom:0;z-index:6;display:grid;grid-template-columns:repeat(3,1fr);background:var(--bg);border-top:1px solid var(--li);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+.nav{position:fixed;left:0;right:0;bottom:0;z-index:6;display:grid;grid-template-columns:repeat(2,1fr);background:var(--bg);border-top:1px solid var(--li);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
 .nav button{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px;font-size:11.5px;font-weight:600;color:var(--mu);border-radius:12px;position:relative}
 .nav button.on{color:var(--ac)}
 .nav svg{width:22px;height:22px}
 .nav .d{position:absolute;top:4px;right:calc(50% - 18px);width:8px;height:8px;border-radius:50%;background:var(--q);animation:pu 1.4s infinite}
 @keyframes pu{50%{opacity:.35}}
 [hidden]{display:none!important}
-/* auksion */
-.ah{margin:12px;padding:18px;border-radius:20px;background:radial-gradient(120% 140% at 100% 0,#3d2b0b,#15100a 60%);color:#fff3cf;border:1px solid rgba(245,196,81,.25)}
-.ah b{font-size:22px;font-weight:900;letter-spacing:.02em}.ah b span{color:#f5c451}
-.ah p{margin:6px 0 0;font-size:13px;color:rgba(255,240,200,.7)}
-.al{display:grid;gap:10px;padding:0 12px}
-.a{padding:15px;border-radius:18px;background:linear-gradient(160deg,#1c160d,#0e0b07);border:1px solid rgba(245,196,81,.22);color:#fff6dc;display:grid;gap:8px;animation:k .3s both}
-.a .h{display:flex;gap:8px;align-items:center;font-size:11px;font-weight:800;letter-spacing:.08em}
-.a .h .j{color:#ff7b7d;display:flex;gap:5px;align-items:center}.a .h .j:before{content:"";width:7px;height:7px;border-radius:50%;background:#ff4d4f;animation:pu 1.2s infinite}
-.a .h .rj{color:#9cc0ff}.a .h .yk{color:rgba(255,240,200,.55)}
-.a .h em{margin-left:auto;font-style:normal;color:rgba(255,240,200,.55);font-weight:600}
-.a .rq{font-size:26px;font-weight:900;color:#f5c451;letter-spacing:.02em}
-.a .g{display:flex;justify-content:space-between;font-size:12.5px;color:rgba(255,240,200,.65)}
-.a .g b{color:#fff;font-size:15px}
-.a .tm{font-family:ui-monospace,Menlo,monospace;font-size:15px;color:#fff;padding:8px 10px;border-radius:10px;background:rgba(245,196,81,.08);text-align:center}
-.a .tm.y{color:#ff8587;background:rgba(255,77,79,.12)}
-.a .go{border:0;border-radius:12px;padding:11px;font-weight:800;color:#1a1205;background:linear-gradient(135deg,#ffe08a,#f5c451 45%,#c8901f)}
 /* oyna */
 .ov{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,0);display:flex;align-items:flex-end;transition:background .25s;pointer-events:none}
 .ov.on{background:rgba(0,0,0,.5);pointer-events:auto}
@@ -143,15 +126,10 @@ button{font:inherit;color:inherit}
   <div class="ft">To‘liq imkoniyatlar: <a href="/" id="toliq">saytni ochish →</a></div>
 </div>
 
-<div id="vAuk" hidden>
-  <div class="ah"><b>VIP <span>AUKSION</span></b><p>Noyob raqamlar ochiq savdoda. Eng yuqori stavka yutadi.</p></div>
-  <div class="al" id="al"><div class="sk" style="height:180px"></div></div>
-  <div class="ft"><a href="/#/auksion">Auksion qoidalari va ro‘yxatdan o‘tish →</a></div>
-</div>
 
 <nav class="nav">
   <button type="button" class="on" data-v="kat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Katalog</button>
-  <button type="button" data-v="auk"><span class="d" id="aukD" hidden></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4l5 5M5 7l5 5M6 6l4 4M12 9l7 7a1.4 1.4 0 0 1-2 2l-7-7"/><path d="M3 20h9"/></svg>Auksion</button>
+  <!-- V324: Auksion olib tashlandi -->
   <button type="button" data-v="kab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>Kabinet</button>
 </nav>
 
@@ -159,24 +137,31 @@ button{font:inherit;color:inherit}
 <div class="ts" id="ts"></div>
 
 <script>
+/* V325 — TEZLASHTIRILGAN: oddiy telefonda ham qotmasin.
+   * keshdagi ro'yxat birinchi kadr chizilgandan KEYIN o'qiladi (oq ekran yo'q);
+   * avval 20 ta raqam, qolgani bo'sh vaqtda;
+   * saralash kalitlari bir marta hisoblanadi, standart tartib tayyor turadi;
+   * localStorage'ga faqat indeks o'zgarganda va bo'sh vaqtda yoziladi;
+   * animatsiya/soyalar/color-mix olib tashlandi (eski WebView uchun);
+   * botdagi «Ilovada ochish» — /tg?r=ID&n=RAQAM (og'ir sayt emas). */
 (function(){
 'use strict';
 var FN='/.netlify/functions/', $=function(s){return document.querySelector(s);};
 var TIERS=['','premium','gold','vip','silver','bronze'], EXTRA={m6:'monthly6',m12:'monthly12',m24:'monthly24',c:'currency',nt:'note',sid:'sellerId',d12:'dealMonthly12'};
 var NUM={monthly6:1,monthly12:1,monthly24:1,dealMonthly12:1};
-var W=null, HAMMA=[], KOR=[], SON=40, F={q:'',op:'',t:'',s:''}, AUK=[], FARQ=0, TEL='', AUKTM=0;
+var W=null, HAMMA=[], KOR=[], SON=20, F={q:'',op:'',t:'',s:''}, TEL='', IMZO='';
+var bosh=function(f){ if(window.requestIdleCallback) requestIdleCallback(f,{timeout:1500}); else setTimeout(f,60); };
 var son=function(n){return Math.round(+n||0).toString().replace(/\B(?=(\d{3})+(?!\d))/g,' ');};
-var p2=function(n){return (n<10?'0':'')+n;};
 var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});};
 var fmt=function(d9){return d9.slice(0,2)+' '+d9.slice(2,5)+'-'+d9.slice(5,7)+'-'+d9.slice(7);};
-var usd=function(n){return String(n.currency||'').toLowerCase()==='usd';};
-var narx=function(n){return usd(n)?'$'+son(n.price):son(n.price)+' <small>so‘m</small>';};
+var usd=function(n){return n.u;};
+var narx=function(n){return n.u?'$'+son(n.price):son(n.price)+' <small>so‘m</small>';};
 function hap(t){try{var h=W&&W.HapticFeedback;if(h){t==='ok'?h.notificationOccurred('success'):t==='x'?h.notificationOccurred('error'):h.selectionChanged();}}catch(e){}}
 function ts(m){var e=$('#ts');e.textContent=m;e.classList.add('on');clearTimeout(ts.t);ts.t=setTimeout(function(){e.classList.remove('on');},2600);}
 
 /* ---------- indeks ---------- */
 function och(pack){
-  var ops=pack.ops||[], rows=String(pack.rows||''), out=[], L=rows.length, p=0;
+  var ops=pack.ops||[], rows=String(pack.rows||''), out=[], L=rows.length, p=0, tr=0;
   while(p<L){
     var e=rows.indexOf('\n',p); if(e<0) e=L;
     if(e>p){
@@ -185,69 +170,96 @@ function och(pack){
       if(!bad){
         var fl=+rows.slice(q[4]+1,q[5])||0;
         if(!(fl&1)&&!(fl&32)){
+          var ti=+rows.slice(q[5]+1,q[6])||0;
           var it={id:rows.slice(p,q[0]),d9:rows.slice(q[0]+1,q[1]),operator:ops[+rows.slice(q[1]+1,q[2])]||'',price:+rows.slice(q[2]+1,q[3])||0,oldPrice:+rows.slice(q[3]+1,q[4])||0,
-            installment:!!(fl&2),featured:!!(fl&4),aksiya:!!(fl&16),tier:TIERS[+rows.slice(q[5]+1,q[6])||0]||''};
+            installment:!!(fl&2),featured:!!(fl&4),aksiya:!!(fl&16),tier:TIERS[ti]||''};
           if(q[6]+1<e){var kv=rows.slice(q[6]+1,e).split(',');for(var x=0;x<kv.length;x++){var z=kv[x].indexOf('=');if(z<1)continue;var key=EXTRA[kv[x].slice(0,z)];if(!key)continue;var raw=decodeURIComponent(kv[x].slice(z+1));it[key]=NUM[key]?(+raw||0):raw;}}
+          /* saralash kalitlari — bir marta */
+          it.u=String(it.currency||'').toLowerCase()==='usd';
+          it.som=it.u?it.price*12000:it.price;
+          it.tk=(it.featured?0:1)*10+(ti?ti:9);
+          it.o=tr++;
           out.push(it);
         }
       }
     }
     p=e+1;
   }
+  /* standart tartib (tanlangan → toifali → qolgani) tayyor turadi */
+  out.sort(function(a,b){return (a.tk-b.tk)||(a.o-b.o);});
   return out;
 }
+function qabul(pack, keshdan){
+  var im=String(pack.builtAt||'')+':'+String(pack.rows||'').length;
+  if(im===IMZO) return false;
+  IMZO=im; HAMMA=och(pack); opsChiz(); filtr();
+  if(!keshdan) bosh(function(){ try{localStorage.setItem('tg_idx',JSON.stringify({ops:pack.ops,rows:pack.rows,builtAt:pack.builtAt,at:Date.now()}));}catch(e){} });
+  return true;
+}
 function yukla(){
-  var kesh=null; try{kesh=JSON.parse(localStorage.getItem('tg_idx')||'null');}catch(e){}
-  if(kesh&&kesh.rows){HAMMA=och(kesh);opsChiz();filtr();}
-  window.__idx.then(function(r){
-    if(r&&r.ok&&typeof r.rows==='string'){
-      HAMMA=och(r); opsChiz(); filtr();
-      try{localStorage.setItem('tg_idx',JSON.stringify({ops:r.ops,rows:r.rows,at:Date.now()}));}catch(e){}
-    }else if(!HAMMA.length){$('#ls').innerHTML='<div class="bosh">Ulanib bo‘lmadi. Internetni tekshirib, qayta oching.</div>';}
-  });
+  /* birinchi kadr (skelet) chizilsin, keyin kesh o'qiladi */
+  requestAnimationFrame(function(){ setTimeout(function(){
+    var kesh=null; try{kesh=JSON.parse(localStorage.getItem('tg_idx')||'null');}catch(e){}
+    if(kesh&&kesh.rows&&!HAMMA.length) qabul(kesh,true);
+    window.__idx.then(function(r){
+      if(r&&r.ok&&typeof r.rows==='string') qabul(r,false);
+      else if(!HAMMA.length) $('#ls').innerHTML='<div class="bosh">Ulanib bo‘lmadi. Internetni tekshirib, qayta oching.</div>';
+      botRaqam();
+    });
+    if(HAMMA.length) botRaqam();
+  },0); });
 }
 function opsChiz(){
-  var s={};HAMMA.forEach(function(n){if(n.operator)s[n.operator]=(s[n.operator]||0)+1;});
+  var s={};for(var i=0;i<HAMMA.length;i++){var o=HAMMA[i].operator;if(o)s[o]=(s[o]||0)+1;}
   var o=Object.keys(s).sort(function(a,b){return s[b]-s[a];});
   $('#ops').innerHTML='<button type="button" class="chip'+(F.op?'':' on')+'" data-o="">Barcha operator</button>'+o.map(function(x){return '<button type="button" class="chip'+(F.op===x?' on':'')+'" data-o="'+esc(x)+'">'+esc(x)+' <small>'+s[x]+'</small></button>';}).join('');
 }
 function filtr(){
-  var q=F.q;
-  KOR=HAMMA.filter(function(n){
-    if(F.op&&n.operator!==F.op) return false;
-    if(F.t==='ak'&&!n.aksiya) return false;
-    if(F.t==='bt'&&!n.installment) return false;
-    if(F.t==='premium'&&!(n.tier||n.featured)) return false;
-    if(F.t==='arzon'&&(usd(n)||n.price>1000000)) return false;
-    if(q&&n.d9.indexOf(q)<0) return false;
-    return true;
-  });
-  if(F.s==='a') KOR.sort(function(a,b){return (usd(a)?a.price*12000:a.price)-(usd(b)?b.price*12000:b.price);});
-  else if(F.s==='q') KOR.sort(function(a,b){return (usd(b)?b.price*12000:b.price)-(usd(a)?a.price*12000:a.price);});
-  else if(q) KOR.sort(function(a,b){return (b.d9.slice(-q.length)===q)-(a.d9.slice(-q.length)===q);});
-  else KOR.sort(function(a,b){return (b.featured-a.featured)||(TIERS.indexOf(a.tier||'z')-TIERS.indexOf(b.tier||'z'));});
-  SON=40; chiz();
+  var q=F.q, op=F.op, t=F.t, r=[];
+  for(var i=0;i<HAMMA.length;i++){
+    var n=HAMMA[i];
+    if(op&&n.operator!==op) continue;
+    if(t==='ak'&&!n.aksiya) continue;
+    if(t==='bt'&&!n.installment) continue;
+    if(t==='premium'&&!(n.tier||n.featured)) continue;
+    if(t==='arzon'&&(n.u||n.price>1000000)) continue;
+    if(q&&n.d9.indexOf(q)<0) continue;
+    r.push(n);
+  }
+  if(F.s==='a') r.sort(function(a,b){return a.som-b.som;});
+  else if(F.s==='q') r.sort(function(a,b){return b.som-a.som;});
+  else if(q){ var L=q.length; r.sort(function(a,b){return (b.d9.slice(-L)===q)-(a.d9.slice(-L)===q)||(a.tk-b.tk)||(a.o-b.o);}); }
+  KOR=r; SON=20; chiz();
 }
 function raqamHtml(d9){
   var f=fmt(d9), q=F.q;
-  if(!q) return esc(f);
-  var i=d9.lastIndexOf(q); if(i<0) return esc(f);
-  /* formatlangan matndagi mos joyni belgilash */
-  var map=[],c=0; for(var j=0;j<f.length;j++){ if(/\d/.test(f[j])){map[c]=j;c++;} }
+  if(!q) return f;
+  var i=d9.lastIndexOf(q); if(i<0) return f;
+  var map=[],c=0; for(var j=0;j<f.length;j++){ var ch=f.charCodeAt(j); if(ch>47&&ch<58){map[c]=j;c++;} }
   var a=map[i], b=map[i+q.length-1]+1;
-  return esc(f.slice(0,a))+'<span class="hl">'+esc(f.slice(a,b))+'</span>'+esc(f.slice(b));
+  return f.slice(0,a)+'<span class="hl">'+f.slice(a,b)+'</span>'+f.slice(b);
 }
+function qator(n,i){
+  var oy=n.monthly12||n.dealMonthly12;
+  return '<div class="n" data-i="'+i+'"><div class="m"><div class="r"><small>+998</small>'+raqamHtml(n.d9)+'</div><div class="s">'+esc(n.operator)+
+    (n.aksiya?' <span class="t ak">aksiya</span>':'')+(n.tier?' <span class="t">'+esc(n.tier)+'</span>':'')+'</div></div>'+
+    '<div class="p"><b>'+narx(n)+'</b>'+(n.oldPrice>n.price?'<s>'+son(n.oldPrice)+'</s>':'')+(n.installment&&oy?'<i>oyiga '+son(oy)+'</i>':'')+'</div></div>';
+}
+var CH=0;
 function chiz(){
   $('#soni').textContent=KOR.length?son(KOR.length)+' ta raqam':'';
-  if(!KOR.length){$('#ls').innerHTML='<div class="bosh">'+(HAMMA.length?'Bunday raqam topilmadi.<br>Boshqa raqamlarni yozib ko‘ring.':'Yuklanmoqda…')+'</div>';$('#more').hidden=true;return;}
-  var h='';
-  for(var i=0;i<Math.min(SON,KOR.length);i++){
-    var n=KOR[i], oy=n.monthly12||n.dealMonthly12;
-    h+='<div class="n" data-i="'+i+'" role="button" tabindex="0"><div class="m"><div class="r"><small>+998</small>'+raqamHtml(n.d9)+'</div><div class="s">'+esc(n.operator)+
-      (n.aksiya?' <span class="t ak">aksiya</span>':'')+(n.tier?' <span class="t">'+esc(n.tier)+'</span>':'')+'</div></div>'+
-      '<div class="p"><b>'+narx(n)+'</b>'+(n.oldPrice>n.price?'<s>'+son(n.oldPrice)+'</s>':'')+(n.installment&&oy?'<i>oyiga '+son(oy)+'</i>':'')+'</div></div>';
-  }
-  $('#ls').innerHTML=h;
+  if(!KOR.length){$('#ls').innerHTML='<div class="bosh">'+(HAMMA.length?'Bunday raqam topilmadi.<br>Boshqa raqamlarni yozib ko‘ring.':'Yuklanmoqda…')+'</div>';$('#more').hidden=true;CH=0;return;}
+  var h='', m=Math.min(SON,KOR.length);
+  for(var i=0;i<m;i++) h+=qator(KOR[i],i);
+  $('#ls').innerHTML=h; CH=m;
+  $('#more').hidden=KOR.length<=SON;
+}
+function davomi(){
+  /* butun ro'yxatni qayta chizmasdan — faqat yangilarini qo'shamiz */
+  if(CH>=KOR.length) return;
+  SON+=30; var h='', m=Math.min(SON,KOR.length);
+  for(var i=CH;i<m;i++) h+=qator(KOR[i],i);
+  $('#ls').insertAdjacentHTML('beforeend',h); CH=m;
   $('#more').hidden=KOR.length<=SON;
 }
 
@@ -280,7 +292,7 @@ function yubor(n,tolov,btn){
   if(ism.length<2) return xatoMaydon('#oI','Ismingizni yozing');
   if(d.length!==9) return xatoMaydon('#oT','Telefon raqamini to‘liq yozing');
   var p={number:'+998 '+fmt(n.d9),price:n.price,name:ism.slice(0,100),region:$('#oV').value,phone:'+998 '+fmt(d),phoneNormalized:d,source:'Sayt',paymentType:tolov,operator:n.operator||'',catalogType:'VIP'};
-  if(usd(n)) p.currency='USD';
+  if(n.u) p.currency='USD';
   if(n.sellerId) p.sellerId=String(n.sellerId).slice(0,60);
   if(tolov==='installment'){p.installmentMonths=12;p.monthlyPayment=n.monthly12||n.dealMonthly12||0;}
   var sid=(Date.now().toString(36)+Math.random().toString(36).slice(2,10)); p.sorovId=sid;
@@ -300,80 +312,53 @@ function yubor(n,tolov,btn){
     }).catch(function(){btn.disabled=false;btn.textContent='Buyurtma berish';ts('Internet bilan aloqa yo‘q');hap('x');});
 }
 
-/* ---------- auksion ---------- */
-var HOL={faol:['j','JONLI'],yopilmoqda:['j','JONLI'],rejada:['rj','TEZ ORADA'],yakunlandi:['yk','YAKUNLANDI']};
-function aukYukla(){
-  fetch(FN+'auksion?r=royxat').then(function(r){return r.json();}).then(function(j){
-    if(!j||!j.ok) return; FARQ=j.now-Date.now(); AUK=j.lotlar||[];
-    $('#aukD').hidden=!AUK.some(function(l){return l.holat==='faol';});
-    if(!$('#vAuk').hidden) aukChiz();
+/* ---------- botdan kelgan raqam: /tg?r=ID&n=901234567 ---------- */
+var BOTR=(function(){ var m=location.search.match(/[?&]r=([^&]+)/), k=location.search.match(/[?&]n=(\d{9})/); return m||k?{id:m?decodeURIComponent(m[1]):'',d9:k?k[1]:''}:null; })();
+function botRaqam(){
+  if(!BOTR) return; var b=BOTR;
+  var n=null; for(var i=0;i<HAMMA.length;i++){ if((b.id&&HAMMA[i].id===b.id)||(b.d9&&HAMMA[i].d9===b.d9)){ n=HAMMA[i]; break; } }
+  if(n){ BOTR=null; raqamOch(n); return; }
+  if(!b.d9||!HAMMA.length) return;
+  BOTR=null;
+  /* ko'rish indeksida yo'q (katta katalog) — serverdan aniq qidiramiz */
+  fetch(FN+'api-index?p='+b.d9+'&limit=10').then(function(r){return r.json();}).then(function(r){
+    if(!r||!r.ok) return; var l=och(r); for(var i=0;i<l.length;i++){ if(l[i].d9===b.d9||l[i].id===b.id){ raqamOch(l[i]); return; } }
+    ts('Bu raqam allaqachon sotilgan yoki band');
   }).catch(function(){});
-}
-function aukChiz(){
-  if(!AUK.length){$('#al').innerHTML='<div class="bosh">Hozircha faol lot yo‘q.<br>Yangi lotlar har hafta e’lon qilinadi.</div>';return;}
-  $('#al').innerHTML=AUK.map(function(l){
-    var h=HOL[l.holat]||HOL.rejada, s=l.holat==='yakunlandi'&&l.natija?l.natija.narx:(l.stavkaSoni?l.joriy:l.boshNarx);
-    return '<div class="a"><div class="h"><span class="'+h[0]+'">'+h[1]+'</span><span style="color:rgba(255,240,200,.6)">'+esc(l.operator||'')+'</span><em>'+l.stavkaSoni+' stavka</em></div>'+
-      '<div class="rq">'+esc(String(l.raqam||'').replace(/^\+998\s?/,''))+'</div>'+
-      '<div class="g"><span>Boshlang‘ich narx</span><b>'+son(l.boshNarx)+' so‘m</b></div>'+
-      '<div class="g"><span>'+(l.holat==='yakunlandi'?'Yakuniy narx':'Joriy narx')+'</span><b style="color:#f5c451">'+(l.stavkaSoni||l.holat==='yakunlandi'?son(s)+' so‘m':'Narx berilmagan')+'</b></div>'+
-      (l.holat!=='yakunlandi'&&l.keyingi?'<div class="g"><span>Keyingi taklif</span><b>'+son(l.keyingi)+' so‘m <small style="color:#4ade80">+'+(l.foiz||15)+'%</small></b></div>':'')+
-      (l.holat==='yakunlandi'?'<div class="g"><span>G‘olib</span><b>'+esc(l.natija&&l.natija.kod||'—')+'</b></div>':'<div class="tm" data-b="'+l.boshlanish+'" data-e="'+l.tugash+'"></div><button type="button" class="go" data-l="'+esc(l.id)+'">'+(l.holat==='rejada'?'Batafsil':'Stavka qo‘yish')+' →</button>')+
-    '</div>';
-  }).join('');
-  tik();
-}
-function tik(){
-  var n=Date.now()+FARQ;
-  [].forEach.call(document.querySelectorAll('.tm[data-e]'),function(el){
-    var b=+el.getAttribute('data-b'),e=+el.getAttribute('data-e'),rj=n<b,ms=Math.max(0,rj?b-n:e-n);
-    var k=Math.floor(ms/864e5),s=Math.floor(ms%864e5/36e5),d=Math.floor(ms%36e5/6e4),c=Math.floor(ms%6e4/1e3);
-    el.textContent=(rj?'Boshlanishiga ':'Tugashiga ')+(k?k+' kun ':'')+p2(s)+':'+p2(d)+':'+p2(c);
-    el.classList.toggle('y',!rj&&ms<120000);
-  });
-}
-
-/* ---------- ko'rinishlar ---------- */
-function korinish(v){
-  if(v==='kab'){location.href='/#/buyurtmalarim';return;}
-  $('#vKat').hidden=v!=='kat'; $('#vAuk').hidden=v!=='auk';
-  [].forEach.call(document.querySelectorAll('.nav button'),function(b){b.classList.toggle('on',b.getAttribute('data-v')===v);});
-  if(v==='auk'){aukChiz();aukYukla();clearInterval(AUKTM);AUKTM=setInterval(function(){if(!document.hidden&&!$('#vAuk').hidden)aukYukla();},2500);}
-  window.scrollTo(0,0); hap();
 }
 
 /* ---------- hodisalar ---------- */
 var qT=0;
-$('#q').addEventListener('input',function(e){var v=e.target.value.replace(/\D/g,'').slice(0,9);e.target.value=v;$('#qx').hidden=!v;clearTimeout(qT);qT=setTimeout(function(){F.q=v;filtr();},120);});
+$('#q').addEventListener('input',function(e){var v=e.target.value.replace(/\D/g,'').slice(0,9);if(e.target.value!==v)e.target.value=v;$('#qx').hidden=!v;clearTimeout(qT);qT=setTimeout(function(){F.q=v;filtr();},180);});
 $('#qx').addEventListener('click',function(){$('#q').value='';$('#qx').hidden=true;F.q='';filtr();$('#q').focus();});
-$('#ops').addEventListener('click',function(e){var b=e.target.closest('[data-o]');if(!b)return;F.op=b.getAttribute('data-o');opsChiz();filtr();hap();});
-$('#tur').addEventListener('click',function(e){var b=e.target.closest('[data-t]');if(!b)return;F.t=b.getAttribute('data-t');[].forEach.call(this.children,function(c){c.classList.toggle('on',c===b);});filtr();hap();});
+$('#ops').addEventListener('click',function(e){var b=e.target.closest('[data-o]');if(!b)return;F.op=b.getAttribute('data-o');[].forEach.call(this.children,function(c){c.classList.toggle('on',c===b);});hap();setTimeout(filtr,0);});
+$('#tur').addEventListener('click',function(e){var b=e.target.closest('[data-t]');if(!b)return;F.t=b.getAttribute('data-t');[].forEach.call(this.children,function(c){c.classList.toggle('on',c===b);});hap();setTimeout(filtr,0);});
 $('#sort').addEventListener('change',function(e){F.s=e.target.value;filtr();});
 $('#ls').addEventListener('click',function(e){var c=e.target.closest('[data-i]');if(c)raqamOch(KOR[+c.getAttribute('data-i')]);});
-$('#more').addEventListener('click',function(){SON+=40;chiz();});
-if('IntersectionObserver' in window){new IntersectionObserver(function(en){if(en[0].isIntersecting&&!$('#more').hidden){SON+=40;chiz();}},{rootMargin:'400px'}).observe($('#more'));}
+$('#more').addEventListener('click',davomi);
+if('IntersectionObserver' in window){new IntersectionObserver(function(en){if(en[0].isIntersecting&&!$('#more').hidden)davomi();},{rootMargin:'600px'}).observe($('#more'));}
 $('#ov').addEventListener('click',function(e){if(e.target.id==='ov')yop();});
-$('.nav').addEventListener('click',function(e){var b=e.target.closest('[data-v]');if(b)korinish(b.getAttribute('data-v'));});
-$('#al').addEventListener('click',function(e){var b=e.target.closest('[data-l]');if(b)location.href='/?lot='+encodeURIComponent(b.getAttribute('data-l'))+'#/auksion';});
-setInterval(function(){if(!document.hidden&&!$('#vAuk').hidden)tik();},1000);
+$('.nav').addEventListener('click',function(e){var b=e.target.closest('[data-v]');if(!b)return;if(b.getAttribute('data-v')==='kab'){location.href='/#/buyurtmalarim';return;}window.scrollTo(0,0);hap();});
 
 /* ---------- Telegram ---------- */
 function tgTayyor(){
   W=window.Telegram&&Telegram.WebApp; if(!W) return;
-  try{W.ready();W.expand();W.BackButton.onClick(yop);if(W.setHeaderColor)W.setHeaderColor('bg_color');}catch(e){}
+  try{W.ready();W.expand();W.BackButton.onClick(yop);if(W.setHeaderColor)W.setHeaderColor('bg_color');if(W.disableVerticalSwipes)W.disableVerticalSwipes();}catch(e){}
   if(W.initData){
-    fetch(FN+'api-kabinet-tg',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:W.initData})})
-      .then(function(r){return r.json();}).then(function(r){
-        if(r&&r.ok&&r.token){TEL=String(r.phone||'');
-          try{localStorage.setItem('vip_kabinet',JSON.stringify({tel:TEL,token:r.token,at:Date.now()}));}catch(e){}
-          try{document.cookie='vipkab='+encodeURIComponent(r.token)+'; expires='+new Date(Date.now()+365*864e5).toUTCString()+'; path=/; SameSite=Lax; Secure';}catch(e){}
-        }
-      }).catch(function(){});
+    /* kabinet tokeni — shoshilinch emas, ro'yxat chizilgandan keyin */
+    bosh(function(){
+      fetch(FN+'api-kabinet-tg',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:W.initData})})
+        .then(function(r){return r.json();}).then(function(r){
+          if(r&&r.ok&&r.token){TEL=String(r.phone||'');
+            try{localStorage.setItem('vip_kabinet',JSON.stringify({tel:TEL,token:r.token,at:Date.now()}));}catch(e){}
+            try{document.cookie='vipkab='+encodeURIComponent(r.token)+'; expires='+new Date(Date.now()+365*864e5).toUTCString()+'; path=/; SameSite=Lax; Secure';}catch(e){}
+          }
+        }).catch(function(){});
+    });
   }
 }
-(function kut(i){ if(window.Telegram&&Telegram.WebApp) return tgTayyor(); if(i<30) setTimeout(function(){kut(i+1);},100); })(0);
-if(/[?&]v=auk/.test(location.search)||location.hash==='#auksion') korinish('auk');
-yukla(); aukYukla();
+(function kut(i){ if(window.Telegram&&Telegram.WebApp) return tgTayyor(); if(i<40) setTimeout(function(){kut(i+1);},100); })(0);
+yukla();
 })();
 </script>
 </body>
