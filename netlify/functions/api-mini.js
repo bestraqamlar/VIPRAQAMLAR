@@ -115,11 +115,16 @@ async function buyurtma(event, b) {
     } catch (e) { console.error('MINI band', e && e.message); }
     /* mijoz ma'lumotini eslab qolamiz (keyingi safar yana to'ldirilgan bo'ladi) */
     const u = B.initData(b.initData, process.env.MINI_BOT_TOKEN);
-    if (u) {
-      try { await db.collection(B.MIJOZ).doc(u.id).set({ ism, tel, vil: vil || null, yangilandi: Date.now() }, { merge: true }); } catch (e) {}
-      /* V357: «Mening buyurtmalarim» — buyurtma shu Telegram foydalanuvchisiga bog'lanadi,
-         holati o'zgarsa mini-holat.js bot orqali xabar beradi */
-      if (j.orderId && !j.takror) { try { await db.collection('orders').doc(j.orderId).update({ miniTg: u.id, miniKuzat: true, miniHolat: 'Yangi', miniD9: d, miniNarx: price }); } catch (e) {} }
+    if (u) { try { await db.collection(B.MIJOZ).doc(u.id).set({ ism, tel, vil: vil || null, yangilandi: Date.now() }, { merge: true }); } catch (e) {} }
+    /* V357/V363: «Mening buyurtmalarim» — buyurtma Telegram foydalanuvchisiga bog'lanadi
+       (initData bo'lmasa — bot orqali ro'yxatdan o'tgan telefon raqami bo'yicha topiladi);
+       holati o'zgarsa mini-holat.js bot orqali xabar beradi */
+    if (j.orderId && !j.takror) {
+      let tgId = u ? u.id : null;
+      if (!tgId) { try { const q = await db.collection(B.MIJOZ).where('tel', '==', tel).limit(1).get(); if (!q.empty) tgId = q.docs[0].id; } catch (e) {} }
+      const yoz = { miniD9: d, miniNarx: price };
+      if (tgId) Object.assign(yoz, { miniTg: tgId, miniKuzat: true, miniHolat: 'Yangi' });
+      try { await db.collection('orders').doc(j.orderId).update(yoz); } catch (e) { console.error('MINI bog‘lash', e.message); }
     }
   }
   return { statusCode: r.statusCode, headers: yoq, body: JSON.stringify(j) };
@@ -134,7 +139,10 @@ exports.handler = async function (event) {
         const m = await meta();
         const nx = m.narxlar || {};
         const narxlar = Object.keys(nx).filter((p) => (nx[p].n || 0) > 0).map((p) => ({ p: +p, a: (nx[p].a || 0) > 0 ? 1 : 0, e: +nx[p].e || 0 })).sort((a, b) => a.p - b.p);
-        return javob(200, { ok: true, ver: m.ver || 0, narxlar }, kesh(2, 20));
+        /* V365: birinchi ekran uchun aralash ro'yxat ham shu javobda (bitta so'rov — tezroq) */
+        const out = { ok: true, ver: m.ver || 0, narxlar };
+        if (q.ar != null && q.ar !== '') { const { list } = await hammasi(); out.aralash = aralash(list, Math.max(0, Math.min(23, Math.round(+q.ar || 0))), 360); }
+        return javob(200, out, kesh(2, 20));
       }
       if (q.a === 'narx') {
         const p = Math.round(+q.p || 0); if (!p) return javob(400, { ok: false, error: 'Narx yo‘q' });
@@ -155,6 +163,15 @@ exports.handler = async function (event) {
           if (ak.length + top.length >= 400) break;
         }
         return javob(200, { ok: true, natija: ak.concat(top).slice(0, 200) }, kesh(600, 3600));
+      }
+      if (q.a === 'hammasi') {
+        /* V365: butun sotuvdagi baza ixcham ko'rinishda — ilova qidiruv va narx filtrini telefonning o'zida, kutmasdan qiladi.
+           v (ver) har o'zgarishda yangilanadi → CDN keshi darhol eskiradi. */
+        const { list } = await hammasi();
+        const P = {}; for (const x of list) (P[x[3]] = P[x[3]] || []).push(x);
+        const narxlar = Object.keys(P).map(Number).sort((a, b) => a - b);
+        const rows = narxlar.map((p) => P[p].sort((a, b) => (b[2] & 2) - (a[2] & 2)).map((x) => x[0] + x[1] + (x[2] & 2 ? 2 : 0)).join(''));
+        return javob(200, { ok: true, v: +q.v || 0, narxlar, rows }, kesh(600, 3600));
       }
       if (q.a === 'aralash') {
         /* V355: «Barchasi» — har ochilishda aralash: 2 ta qimmat, 3 ta arzon, 1 ta o'rta… (tasodifiy).
@@ -183,10 +200,21 @@ exports.handler = async function (event) {
     }
     if (b.a === 'buyurtma') return await buyurtma(event, b);
     if (b.a === 'mening') {
+      /* V363: uch yo'l bilan topiladi — Telegram foydalanuvchisi, uning telefoni, va telefonda saqlangan buyurtma ID'lari */
       const u = B.initData(b.initData, process.env.MINI_BOT_TOKEN);
-      if (!u) return javob(200, { ok: false, error: 'Telegram orqali oching' });
-      const sn = await db.collection('orders').where('miniTg', '==', u.id).limit(40).get();
-      const list = sn.docs.map((x) => { const o = x.data(); return { id: x.id, d9: o.miniD9 || String(o.number || '').replace(/\D/g, '').slice(-9), narx: +o.miniNarx || +o.price || 0, holat: o.status || 'Yangi', vaqt: +o.createdAtSort || 0 }; })
+      const ids = (Array.isArray(b.ids) ? b.ids : []).map((x) => String(x || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40)).filter(Boolean).slice(0, 30);
+      if (!u && !ids.length) return javob(200, { ok: false, error: 'Telegram orqali oching' });
+      const docs = new Map();
+      const qosh = (x) => { if (x && x.exists && !docs.has(x.id)) docs.set(x.id, x); };
+      const ish = [];
+      if (u) {
+        ish.push(db.collection('orders').where('miniTg', '==', u.id).limit(40).get().then((sn) => sn.docs.forEach(qosh)).catch(() => {}));
+        ish.push(db.collection(B.MIJOZ).doc(u.id).get().then((m) => { const t = m.exists && m.data().tel; if (!t) return;
+          return db.collection('orders').where('phoneNormalized', '==', t).limit(40).get().then((sn) => sn.docs.filter((x) => x.data().catalogType === 'Telegram ilova').forEach(qosh)); }).catch(() => {}));
+      }
+      if (ids.length) ish.push(db.getAll(...ids.map((i) => db.collection('orders').doc(i))).then((a) => a.filter((x) => x.exists && x.data().catalogType === 'Telegram ilova').forEach(qosh)).catch(() => {}));
+      await Promise.all(ish);
+      const list = Array.from(docs.values()).map((x) => { const o = x.data(); return { id: x.id, d9: o.miniD9 || String(o.number || '').replace(/\D/g, '').slice(-9), narx: +o.miniNarx || +o.price || 0, holat: o.status || 'Yangi', vaqt: +o.createdAtSort || 0 }; })
         .sort((a, b) => b.vaqt - a.vaqt).slice(0, 30);
       return javob(200, { ok: true, buyurtmalar: list });
     }
