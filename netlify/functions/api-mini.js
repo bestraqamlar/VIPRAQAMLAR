@@ -119,12 +119,12 @@ exports.handler = async function (event) {
         const k = String(q.k || '').slice(0, 9);
         if (!/^[\d_]{1,9}$/.test(k) || !/\d/.test(k)) return javob(400, { ok: false, error: 'Qidiruv noto‘g‘ri' });
         const naq = k.padStart(9, '_'); /* oxiriga tekislanadi: 7 katak → d9 ning 3..9 o'rinlari */
-        const pf = Math.round(+q.p || 0);
+        const pf = Math.round(+q.p || 0), pa = Math.round(+q.pa || 0), pb = Math.round(+q.pb || 0);
         const { list } = await hammasi();
         const top = [], ak = [];
         for (const x of list) {
           let mos = true; for (let i = 0; i < 9; i++) { const c = naq.charCodeAt(i); if (c !== 95 && x[0].charCodeAt(i) !== c) { mos = false; break; } }
-          if (!mos || (pf && x[3] !== pf)) continue; (x[2] & 2 ? ak : top).push(x);
+          if (!mos || (pf && x[3] !== pf) || (pa && x[3] < pa) || (pb && x[3] > pb)) continue; (x[2] & 2 ? ak : top).push(x);
           if (ak.length + top.length >= 400) break;
         }
         return javob(200, { ok: true, natija: ak.concat(top).slice(0, 200) }, kesh(600, 3600));

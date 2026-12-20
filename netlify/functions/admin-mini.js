@@ -162,6 +162,39 @@ async function kanal(b) {
   return { yuborildi: natija.filter((x) => x.ok).length, natija, kanal: chat };
 }
 
+/* ---------- V346: botni ulash va holatini tekshirish (maxfiy so'z kerak emas — admin tugmasi) ---------- */
+async function botHolat(ulash) {
+  const q = []; const qosh = (nom, ok, izoh) => q.push({ nom, ok: !!ok, izoh: izoh || '' });
+  const token = process.env.MINI_BOT_TOKEN, sir = String(process.env.MINI_BOT_SECRET || '');
+  qosh('MINI_BOT_TOKEN', !!token, token ? '' : 'Netlify → Environment variables ga BotFather bergan tokenni qo‘shing');
+  qosh('MINI_BOT_SECRET', sir.length >= 12, sir.length >= 12 ? '' : 'Kamida 12 belgili istalgan maxfiy so‘z qo‘shing (masalan harf va raqamlar aralash)');
+  if (!token) return { tekshiruv: q, tayyor: false };
+  const me = await tgApi('getMe', {});
+  qosh('Bot', me && me.ok, me && me.ok ? '@' + me.result.username : 'Token noto‘g‘ri: ' + ((me && me.description) || ''));
+  if (!(me && me.ok)) return { tekshiruv: q, tayyor: false };
+  BOT_NOMI = me.result.username;
+  let natija = null;
+  if (ulash && sir.length >= 12) {
+    try { natija = await require('./mini-bot-webhook')._ichki.sozlash(); } catch (e) { natija = { xato: e.message }; }
+  }
+  const wh = await tgApi('getWebhookInfo', {});
+  const url = wh && wh.ok ? String(wh.result.url || '') : '';
+  const ulandi = /\/\.netlify\/functions\/mini-bot-webhook$/.test(url);
+  qosh('Webhook (bot saytga ulangan)', ulandi, ulandi ? (wh.result.last_error_message ? 'Oxirgi xato: ' + wh.result.last_error_message : 'ulangan') : '«Botni ulash» tugmasini bosing');
+  const chat = String(process.env.MINI_KANAL || '').trim();
+  if (!chat) qosh('Kanal (MINI_KANAL)', false, 'Netlify’ga MINI_KANAL = @kanal_nomi qo‘shing');
+  else {
+    const c = await tgApi('getChat', { chat_id: chat });
+    if (!(c && c.ok)) qosh('Kanal (MINI_KANAL)', false, chat + ' topilmadi — nomini tekshiring yoki botni kanalga admin qiling');
+    else {
+      const m = await tgApi('getChatMember', { chat_id: chat, user_id: me.result.id });
+      const admin = m && m.ok && (m.result.status === 'administrator' && m.result.can_post_messages !== false);
+      qosh('Kanal: ' + (c.result.title || chat), admin, admin ? 'bot admin, post joylay oladi' : 'Botni kanalga admin qiling va «Xabar joylash» huquqini yoqing');
+    }
+  }
+  return { tekshiruv: q, tayyor: q.every((x) => x.ok), bot: BOT_NOMI, natija: natija ? Object.keys(natija).reduce((o, k) => (o[k] = !!(natija[k] && natija[k].ok), o), {}) : null };
+}
+
 async function lockOchir(d9s) {
   /* band → sotuvda qaytsa, eski buyurtma qulfi ham olinadi (qayta buyurtma berish mumkin bo'lsin) */
   try { const bt = db.batch(); d9s.forEach((d) => bt.delete(db.collection('live_reservations').doc('998' + d))); await bt.commit(); } catch (e) {}
@@ -226,6 +259,7 @@ exports.handler = async function (event) {
       return javob(200, Object.assign({ ok: true }, r));
     }
     if (a === 'kanal') return javob(200, Object.assign({ ok: true }, await kanal(b)));
+    if (a === 'holat' || a === 'ulash') return javob(200, Object.assign({ ok: true }, await botHolat(a === 'ulash')));
     if (a === 'qidir') {
       const q = String(b.k || '').replace(/\D/g, '').slice(0, 9);
       if (q.length < 2) throw xato('Kamida 2 ta raqam yozing');

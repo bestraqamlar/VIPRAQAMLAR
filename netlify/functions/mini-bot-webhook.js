@@ -157,4 +157,4 @@ exports.handler = async function (event) {
   await tg('sendMessage', { chat_id: chat, text: 'Raqamlarni ko‘rish va buyurtma berish uchun ilovani oching 👇\n\n<i>Maslahat: oxirgi raqamlarni yozib yuborsangiz (masalan, 7777), ilova shu qidiruv bilan ochiladi.</i>', parse_mode: 'HTML', reply_markup: tugma('📱 Ilovani ochish') });
   return javob(200, { ok: true });
 };
-exports._ichki = { salom, ilova };
+exports._ichki = { salom, ilova, sozlash };

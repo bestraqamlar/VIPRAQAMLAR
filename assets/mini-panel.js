@@ -45,7 +45,7 @@
     P.innerHTML = '<div class="mn">' +
       '<section class="mn-hero"><div class="mn-hero-t"><div><span class="mn-kick">' + ic('tg') + 'Yangi Telegram ilova · alohida baza</span><h2>Raqamlar narx bo‘yicha</h2>' +
         '<p>Bu yerga qo‘shilgan raqamlar faqat yangi Telegram ilovada chiqadi. Sayt, diler va «Baza raqam» avvalgidek.</p></div>' +
-        '<button type="button" class="mn-btn mn-btn-a" data-mn="qosh">' + ic('plus') + 'Raqam qo‘shish</button></div>' +
+        '<div class="mn-hero-b"><button type="button" class="mn-btn mn-btn-g" data-mn="bot">' + ic('tg') + 'Bot va kanal</button><button type="button" class="mn-btn mn-btn-a" data-mn="qosh">' + ic('plus') + 'Raqam qo‘shish</button></div></div>' +
         '<div class="mn-kpis"><div class="mn-kpi"><b>' + son(jami) + '</b><small>sotuvda</small></div><div class="mn-kpi"><b>' + son(band) + '</b><small>band (buyurtma)</small></div>' +
         '<div class="mn-kpi"><b>' + son(ak) + '</b><small>aksiyada</small></div><div class="mn-kpi"><b>' + S.narxlar.length + '</b><small>narx</small></div></div></section>' +
       '<div class="mn-qq"><label class="mn-qi">' + ic('s') + '<input id="mnQ" inputmode="numeric" placeholder="Barcha narxlardan raqam qidirish (masalan 4444)" value="' + esc(S.qid || '') + '"></label></div>' +
@@ -141,6 +141,26 @@
     });
   }
 
+  /* ---------- V346: bot va kanal holati, bir bosishda ulash ---------- */
+  function botOyna(){
+    const ov = document.createElement('div'); ov.className = 'mn-ov'; document.body.appendChild(ov);
+    const yop = () => ov.remove();
+    ov.addEventListener('mousedown', (ev) => { if(ev.target === ov) yop(); });
+    const chiz = (j, kut) => {
+      ov.innerHTML = '<div class="mn-m" role="dialog" aria-modal="true"><header class="mn-m-h"><div><span>Ishga tushirish</span><h3>Bot va kanal holati</h3></div><button type="button" class="mn-ikb" data-y aria-label="Yopish">' + ic('x') + '</button></header>' +
+        (kut ? '<div class="mn-yukl"><span></span><span></span><span></span></div>' :
+        (j.xato ? '<div class="mn-bosh"><small>' + esc(j.xato) + '</small></div>' :
+        '<div class="mn-ch">' + j.tekshiruv.map((x) => '<div class="mn-ch-i ' + (x.ok ? 'ok' : 'yo') + '"><i>' + (x.ok ? '✓' : '!') + '</i><div><b>' + esc(x.nom) + '</b>' + (x.izoh ? '<small>' + esc(x.izoh) + '</small>' : '') + '</div></div>').join('') + '</div>' +
+        (j.tayyor ? '<div class="mn-izoh2"><b>Hammasi tayyor ✅</b><br>Botga Start bosib sinab ko‘ring' + (j.bot ? ': <b>@' + esc(j.bot) + '</b>' : '') + '.</div>' : '<div class="mn-izoh2">Qizil «!» qatorlarni to‘g‘rilang. Netlify’da kalit qo‘shsangiz, saytni qayta deploy qiling, keyin bu yerga qaytib «Botni ulash» ni bosing.</div>'))) +
+        '<div class="mn-m-f"><button type="button" class="mn-btn" data-y>Yopish</button><button type="button" class="mn-btn" id="mnBh">Qayta tekshirish</button><button type="button" class="mn-btn mn-btn-a" id="mnBu">' + ic('tg') + 'Botni ulash</button></div></div>';
+      $$('[data-y]', ov).forEach((b) => b.addEventListener('click', yop));
+      $('#mnBh', ov).addEventListener('click', () => ishla('holat'));
+      $('#mnBu', ov).addEventListener('click', () => ishla('ulash'));
+    };
+    const ishla = async (a) => { chiz(null, true); try{ const j = await api(a); chiz(j); if(a === 'ulash') toast(j.tekshiruv.find((x) => /Webhook/.test(x.nom) && x.ok) ? 'Bot saytga ulandi' : 'Ulanmadi — qizil qatorlarni ko‘ring', 'ok'); }catch(e){ chiz({ xato: e.message }); } };
+    ishla('holat');
+  }
+
   async function amal(action, d9s, extra, xabar){
     try{
       const j = await api(action, Object.assign({ price: S.joriy, d9s }, extra || {}));
@@ -210,6 +230,7 @@
       if(x.dataset.flt){ S.filtr = x.dataset.flt; S.ko = 150; narxChiz(); return; }
       if(x.dataset.mn === 'orqa'){ S.joriy = null; S.tanl = new Set(); yukla(); return; }
       if(x.dataset.mn === 'qosh'){ qoshOyna(); return; }
+      if(x.dataset.mn === 'bot'){ botOyna(); return; }
       if(x.dataset.mn === 'yana'){ S.ko += 300; narxChiz(); return; }
       if(x.dataset.mn === 'eski'){
         const v = prompt('Eski narx (so‘m) — ilovada narx ustida chizilgan holda ko‘rinadi.\nOlib tashlash uchun bo‘sh qoldiring:', eskiOl() ? son(eskiOl()) : '');
