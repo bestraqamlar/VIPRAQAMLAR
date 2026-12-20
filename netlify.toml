@@ -266,6 +266,12 @@
 # tugmalari va sahifalar orasida o'tishni "qattiq" qilib, ochiq turgan
 # oynalar/holatni yo'qotib yuborar edi (mijozlar buni "sayt o'zi ochilib
 # ketyapti" deb tushungan edi).
+# V356: Telegram ilova (/mini) — har ochilishda yangi versiya (eski nusxa qolib ketmasin)
+[[headers]]
+  for = "/mini"
+  [headers.values]
+    Cache-Control = "no-cache, must-revalidate"
+
 [[headers]]
   for = "/*.html"
   [headers.values]
@@ -485,5 +491,9 @@
 # sahifaning <iframe> ichida ochilmasin (clickjacking).
 
 # V302: «Maqsad va ishlar» — Telegram eslatmalari va ertalabki kunlik reja
+# V357: yangi Telegram ilova — buyurtma holati o'zgarsa mijozga bot xabari
+[functions."mini-holat"]
+  schedule = "*/2 * * * *"
+
 [functions."reja-eslatma"]
   schedule = "*/5 * * * *"
