@@ -92,6 +92,11 @@ async function buyurtma(event, b) {
     price, name: ism, region: vil || 'Ko‘rsatilmagan', phone: '+998 ' + tel.slice(0, 2) + ' ' + tel.slice(2, 5) + '-' + tel.slice(5, 7) + '-' + tel.slice(7),
     phoneNormalized: tel, source: 'Sayt', paymentType: 'cash', operator: B.OPS[x.o] || '', catalogType: 'Telegram ilova'
   };
+  /* V373: bo'lib to'lash (3 / 6 / 12 oy) */
+  if (b.tolov === 'installment') {
+    const oy = [6, 12, 24].indexOf(+b.oylar) > -1 ? +b.oylar : 12;
+    Object.assign(payload, { paymentType: 'installment', installmentMonths: oy, monthlyPayment: Math.ceil(price / oy / 1000) * 1000 });
+  }
   const sorovId = String(b.sorovId || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40);
   const r = await require('./api-buyurtma').handler({
     httpMethod: 'POST', headers: event.headers || {},
@@ -99,33 +104,31 @@ async function buyurtma(event, b) {
   });
   let j = {}; try { j = JSON.parse(r.body || '{}'); } catch (e) {}
   if (r.statusCode === 200 && j.ok) {
-    /* raqam band — ilovadagi hamma uchun darhol yo'qoladi */
-    try {
-      await db.runTransaction(async (tx) => {
-        const ms = await tx.get(metaRef()), s = await tx.get(paketRef(k));
-        if (!s.exists) return;
-        const arr = B.och(s.data().rows); const y = arr.find((z) => z.d === d); if (!y || (y.f & 1)) return;
-        y.f |= 1; const sq = B.sanoq(arr);
-        const m = ms.exists ? ms.data() : { ver: 0, narxlar: {} }; m.narxlar = m.narxlar || {};
-        m.narxlar[String(price)] = Object.assign({}, m.narxlar[String(price)] || {}, sq); m.ver = (+m.ver || 0) + 1; m.updatedAt = Date.now();
-        tx.set(paketRef(k), Object.assign({ price, rows: B.yop(arr), updatedAt: Date.now() }, sq));
-        tx.set(metaRef(), m);
-      });
-      META_X.t = 0;
-    } catch (e) { console.error('MINI band', e && e.message); }
-    /* mijoz ma'lumotini eslab qolamiz (keyingi safar yana to'ldirilgan bo'ladi) */
+    /* V372: buyurtmadan keyingi ishlar PARALLEL — mijoz javobni tezroq oladi */
     const u = B.initData(b.initData, process.env.MINI_BOT_TOKEN);
-    if (u) { try { await db.collection(B.MIJOZ).doc(u.id).set({ ism, tel, vil: vil || null, yangilandi: Date.now() }, { merge: true }); } catch (e) {} }
-    /* V357/V363: «Mening buyurtmalarim» — buyurtma Telegram foydalanuvchisiga bog'lanadi
-       (initData bo'lmasa — bot orqali ro'yxatdan o'tgan telefon raqami bo'yicha topiladi);
-       holati o'zgarsa mini-holat.js bot orqali xabar beradi */
-    if (j.orderId && !j.takror) {
+    const ish = [];
+    /* raqam band — ilovadagi hamma uchun darhol yo'qoladi */
+    ish.push(db.runTransaction(async (tx) => {
+      const ms = await tx.get(metaRef()), s = await tx.get(paketRef(k));
+      if (!s.exists) return;
+      const arr = B.och(s.data().rows); const y = arr.find((z) => z.d === d); if (!y || (y.f & 1)) return;
+      y.f |= 1; const sq = B.sanoq(arr);
+      const m = ms.exists ? ms.data() : { ver: 0, narxlar: {} }; m.narxlar = m.narxlar || {};
+      m.narxlar[String(price)] = Object.assign({}, m.narxlar[String(price)] || {}, sq); m.ver = (+m.ver || 0) + 1; m.updatedAt = Date.now();
+      tx.set(paketRef(k), Object.assign({ price, rows: B.yop(arr), updatedAt: Date.now() }, sq));
+      tx.set(metaRef(), m);
+    }).then(() => { META_X.t = 0; }).catch((e) => console.error('MINI band', e && e.message)));
+    /* mijoz ma'lumotini eslab qolamiz (keyingi safar yana to'ldirilgan bo'ladi) */
+    if (u) ish.push(db.collection(B.MIJOZ).doc(u.id).set({ ism, tel, vil: vil || null, yangilandi: Date.now() }, { merge: true }).catch(() => {}));
+    /* «Mening buyurtmalarim»: Telegram foydalanuvchisiga (yoki bot telefoni bo'yicha) bog'lash */
+    if (j.orderId && !j.takror) ish.push((async () => {
       let tgId = u ? u.id : null;
       if (!tgId) { try { const q = await db.collection(B.MIJOZ).where('tel', '==', tel).limit(1).get(); if (!q.empty) tgId = q.docs[0].id; } catch (e) {} }
       const yoz = { miniD9: d, miniNarx: price };
       if (tgId) Object.assign(yoz, { miniTg: tgId, miniKuzat: true, miniHolat: 'Yangi' });
       try { await db.collection('orders').doc(j.orderId).update(yoz); } catch (e) { console.error('MINI bog‘lash', e.message); }
-    }
+    })());
+    await Promise.all(ish);
   }
   return { statusCode: r.statusCode, headers: yoq, body: JSON.stringify(j) };
 }

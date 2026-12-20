@@ -28,7 +28,7 @@
 
     var c = document.createElement('div');
     c.id = 'qor-qatlam'; c.setAttribute('aria-hidden', 'true');
-    var w = innerWidth, N = w < 600 ? 34 : w < 1100 ? 52 : 70;
+    var w = innerWidth, N = w < 600 ? 22 : w < 1100 ? 40 : 56;
     /* qatlam: [ulush, r min, r max, tushish s min, max, xiralik min, max] */
     var Q = [[.5, 1.6, 3, 16, 24, .35, .55], [.34, 3.2, 5.6, 11, 16, .5, .78], [.16, 6.4, 10.5, 7.5, 11, .45, .7]];
     var h = '';
