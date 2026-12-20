@@ -272,6 +272,12 @@
   [headers.values]
     Cache-Control = "no-cache, must-revalidate"
 
+# V387: ilova uchun tezkor ochilish (service worker) — har doim yangi nusxasi tekshiriladi
+[[headers]]
+  for = "/mini-sw.js"
+  [headers.values]
+    Cache-Control = "no-cache, must-revalidate"
+
 [[headers]]
   for = "/*.html"
   [headers.values]
