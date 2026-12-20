@@ -275,68 +275,112 @@
     root.innerHTML = hero() + (S.kor === 'kodeks' ? kodeks() : S.kor === 'kun' ? ustunKor() + kunKor() : S.kor === 'kalk' ? kalk() : yollar());
   }
 
-  /* ---------- DARS OYNASI ---------- */
+  /* ---------- DARS OYNASI (V322 — zamonaviy ko‘rinish) ---------- */
+  const QIZOH = { oqish: 'g‘oya va qadamlar', vaziyat: '2 ta hayotiy vaziyat', test: '4 savol · ≥' + 75 + '%', amal: 'o‘zingiz haqida', kodeks: 'o‘z qoidangiz' };
+  const belgila = (t) => esc(t).replace(/«([^»]{2,80})»/g, '<mark>«$1»</mark>');
+  function konfetti(n){ let h = ''; const r = ['#6E8FFF', '#22C58B', '#F5C451', '#E26D9A', '#8B6CF6', '#2FA4D8']; for(let i = 0; i < (n || 48); i++) h += '<i style="left:' + (Math.random() * 100).toFixed(1) + '%;background:' + r[i % r.length] + ';--t:' + (1.6 + Math.random() * 1.6).toFixed(2) + 's;--k:' + (Math.random() * .6).toFixed(2) + 's;--r:' + Math.round(Math.random() * 720 - 360) + 'deg;--x:' + Math.round(Math.random() * 160 - 80) + 'px"></i>'; return '<div class="rv-konf" aria-hidden="true">' + h + '</div>'; }
   function darsOch(id, qadam){
     const d = K().darsOl(id); if(!d || !ochiq()[id]) return;
-    S.dars = { id, qadam: qadam || 'oqish', ti: 0, jav: [], natija: null, qosh: [], kir: true };
+    S.dars = { id, qadam: qadam || 'oqish', ti: 0, jav: [], natija: null, kir: true, qch: {}, vt: {} };
     let ov = $('#rvDars');
     if(!ov){ ov = document.createElement('div'); ov.id = 'rvDars'; ov.className = 'rv-do'; document.body.appendChild(ov);
-      ov.addEventListener('click', darsBos); ov.addEventListener('input', (e) => { if(e.target.id === 'rvVz'){ const n = $('#rvVzN'); if(n) n.textContent = e.target.value.trim().length + ' belgi'; } });
-      document.addEventListener('keydown', (e) => { if(e.key === 'Escape' && ov.classList.contains('on')) darsYop(); }); }
+      ov.addEventListener('click', darsBos);
+      ov.addEventListener('input', (e) => { if(e.target.id === 'rvVz'){ const n = e.target.value.trim().length, el = $('#rvVzN'), b = $('#rvVzB'); if(el) el.textContent = n + ' belgi'; if(b) b.style.width = Math.min(100, n / 20 * 100) + '%'; } });
+      ov.addEventListener('scroll', (e) => { if(e.target.id === 'rvDb'){ const t = e.target, f = t.scrollHeight - t.clientHeight > 4 ? t.scrollTop / (t.scrollHeight - t.clientHeight) : 1; const pr = $('#rvProg'); if(pr) pr.style.width = Math.round(f * 100) + '%'; } }, true);
+      document.addEventListener('keydown', (e) => {
+        if(!ov.classList.contains('on') || !S.dars) return;
+        if(e.key === 'Escape'){ darsYop(); return; }
+        const D = S.dars; if(D.qadam !== 'test' || D.natija || /INPUT|TEXTAREA/.test((document.activeElement || {}).tagName || '')) return;
+        const m = { a: 0, b: 1, c: 2, d: 3, '1': 0, '2': 1, '3': 2, '4': 3 }[String(e.key).toLowerCase()];
+        if(m != null && D.jav[D.ti] == null){ const b = $('[data-rvj="' + m + '"]', ov); if(b) b.click(); }
+        else if(e.key === 'Enter'){ const b = $('[data-rvkey]', ov); if(b) b.click(); }
+      }); }
     ov.classList.add('on'); document.body.classList.add('kn-qulf');
     darsChiz();
   }
   function darsYop(){ const ov = $('#rvDars'); if(ov){ ov.classList.remove('on'); ov.innerHTML = ''; } document.body.classList.remove('kn-qulf'); S.dars = null; chiz(); }
   function darsChiz(){
     const ov = $('#rvDars'), D = S.dars; if(!ov || !D) return;
-    const d = K().darsOl(D.id), y = K().YOLLAR[d.yi], o = otdi(d.id), qi = QADAMLAR.findIndex(x => x[0] === D.qadam);
+    const d = K().darsOl(D.id), y = K().YOLLAR[d.yi], o = otdi(d.id), h = (S.H.darslar || {})[d.id] || {};
+    const qi = D.qadam === 'tugadi' ? QADAMLAR.length : QADAMLAR.findIndex(x => x[0] === D.qadam);
     const ruxsat = (k) => ['oqish', 'vaziyat', 'test'].includes(k) || o;
-    let tana = '';
-    if(D.qadam === 'oqish') tana =
-      '<div class="rv-goya">' + ic('quote') + '<p>' + esc(d.goya) + '</p></div>' +
-      d.matn.map((p, i) => '<p class="rv-p" style="--d:' + (i * 70) + 'ms">' + esc(p) + '</p>').join('') +
-      '<section class="rv-qd"><h4>' + ic('ok') + 'Qanday qilinadi — amaliy qadamlar</h4><ol>' + d.qadam.map(t => '<li>' + esc(t) + '</li>').join('') + '</ol></section>' +
-      '<div class="rv-nav"><span></span><button type="button" class="kn-btn kn-btn-a" data-rvq="vaziyat">Vaziyatlarga o‘tish' + ic('arrow') + '</button></div>';
-    if(D.qadam === 'vaziyat') tana =
-      '<p class="rv-izoh rv-lead">Hayotiy vaziyatlar: ko‘pchilik qanday qiladi va kodeksingiz bo‘yicha qanday qilish kerak.</p>' +
-      d.vaz.map((v, i) => '<section class="rv-vz" style="--d:' + (i * 90) + 'ms"><span class="rv-vz-l">Vaziyat ' + (i + 1) + '</span><h4>' + esc(v.v) + '</h4><div class="rv-vz-g"><div class="yomon"><small>' + ic('x') + 'Noto‘g‘ri</small><p>' + esc(v.yomon) + '</p></div><div class="yaxshi"><small>' + ic('ok') + 'Kodeks bo‘yicha</small><p>' + esc(v.yaxshi) + '</p></div></div></section>').join('') +
-      '<div class="rv-nav"><button type="button" class="kn-btn" data-rvq="oqish">' + ic('left') + 'Orqaga</button><button type="button" class="kn-btn kn-btn-a" data-rvq="test">Testni boshlash' + ic('arrow') + '</button></div>';
+    const nav = (chap, ong) => '<div class="rv-nav">' + (chap || '<span></span>') + (ong || '') + '</div>';
+    const orqa = (k) => '<button type="button" class="kn-btn" data-rvq="' + k + '">' + ic('left') + 'Orqaga</button>';
+    let tana = '', sarl = '';
+    if(D.qadam === 'oqish'){
+      sarl = 'O‘qish';
+      const nq = Object.values(D.qch).filter(Boolean).length;
+      tana = '<section class="rv-hero2 rv-goya">' + ic(y.ik) + '<span class="rv-h2-k">' + ic('quote') + 'Asosiy g‘oya</span><p>' + esc(d.goya) + '</p><div class="rv-h2-m"><span>' + ic('book') + d.matn.length + ' bo‘lim</span><span>' + ic('fire') + d.daq + ' daqiqa</span><span>' + ic('star') + '+' + K().XP.dars + ' XP</span></div></section>' +
+        d.matn.map((p, i) => '<section class="rv-sek" style="--d:' + (i * 80) + 'ms"><span class="rv-sek-n">' + String(i + 1).padStart(2, '0') + '</span><p class="rv-p">' + belgila(p) + '</p></section>').join('') +
+        '<section class="rv-qd"><header><h4>' + ic('target') + 'Amaliy qadamlar</h4><small>Bugun qaysilarini qilasiz? Belgilang — <b id="rvQn">' + nq + ' / ' + d.qadam.length + '</b></small></header><div class="rv-qd-g">' +
+          d.qadam.map((t, i) => '<button type="button" class="rv-qdi' + (D.qch[i] ? ' on' : '') + '" data-rvqch="' + i + '"><span>' + (D.qch[i] ? ic('ok') : i + 1) + '</span><p>' + esc(t) + '</p></button>').join('') + '</div></section>' +
+        nav('', '<button type="button" class="kn-btn kn-btn-a kn-btn-l" data-rvq="vaziyat">Vaziyatlarga o‘tish' + ic('arrow') + '</button>');
+    }
+    if(D.qadam === 'vaziyat'){
+      sarl = 'Vaziyatlar';
+      const tayyor = d.vaz.every((_, i) => D.vt[i]);
+      tana = '<div class="rv-lead2"><b>Siz qanday yo‘l tutasiz?</b><span>Har bir vaziyatda o‘zingizga eng to‘g‘ri tuyulgan javobni tanlang.</span></div>' +
+        d.vaz.map((v, i) => {
+          const tan = D.vt[i], var2 = (i % 2 ? [['yaxshi', v.yaxshi], ['yomon', v.yomon]] : [['yomon', v.yomon], ['yaxshi', v.yaxshi]]);
+          return '<section class="rv-vz' + (tan ? ' javob ' + (tan === 'yaxshi' ? 'tog' : 'xat') : '') + '" style="--d:' + (i * 90) + 'ms"><span class="rv-vz-l">' + ic('users') + 'Vaziyat ' + (i + 1) + ' / ' + d.vaz.length + '</span><h4>' + esc(v.v) + '</h4>' +
+            '<div class="rv-vz-g">' + var2.map(([k, t], j) => '<button type="button" class="rv-vo ' + k + (tan === k ? ' tanl' : '') + '" data-rvvt="' + i + '|' + k + '"' + (tan ? ' disabled' : '') + '><span class="rv-vo-h">' + 'AB'[j] + '</span><p>' + esc(t) + '</p>' + (tan ? '<small>' + (k === 'yaxshi' ? ic('ok') + 'Kodeks bo‘yicha' : ic('x') + 'Ko‘pchilik shunday qiladi') + '</small>' : '') + '</button>').join('') + '</div>' +
+            (tan ? '<p class="rv-vz-f">' + (tan === 'yaxshi' ? '<b>To‘g‘ri tanlov!</b> Aynan shu kodeksingizga mos.' : '<b>Bu odatiy reaksiya.</b> Kodeksingiz boshqa yo‘lni tanlaydi — B ni eslab qoling.').replace('B ni', (var2[0][0] === 'yaxshi' ? 'A' : 'B') + ' ni') + '</p>' : '') + '</section>';
+        }).join('') +
+        nav(orqa('oqish'), '<button type="button" class="kn-btn kn-btn-a kn-btn-l' + (tayyor ? '' : ' xira') + '" data-rvq="test">Testni boshlash' + ic('arrow') + '</button>');
+    }
     if(D.qadam === 'test'){
+      sarl = 'Test';
       if(D.natija){
         const n = D.natija;
-        tana = '<section class="rv-nat ' + (n.otdi ? 'ok' : 'yoq') + '"><div class="rv-nat-r">' + halqa(n.foiz, 120, n.otdi ? '#22C58B' : '#F5A524') + '</div>' +
+        tana = '<section class="rv-nat ' + (n.otdi ? 'ok' : 'yoq') + '">' + (n.otdi ? konfetti() : '') + '<div class="rv-nat-r">' + halqa(n.foiz, 150, n.otdi ? '#22C58B' : '#F5A524') + '</div>' +
           '<h3>' + (n.otdi ? (n.foiz === 100 ? 'A’lo! Barcha javoblar to‘g‘ri' : 'Testdan o‘tdingiz!') : 'Hali o‘tmadingiz') + '</h3>' +
-          '<p>' + n.togri + ' / ' + n.jami + ' to‘g‘ri javob' + (n.otdi ? (D.qoshXp ? ' · <b>+' + D.qoshXp + ' XP</b>' : '') : ' · o‘tish uchun kamida ' + K().OTISH + '% kerak') + '</p>' +
-          '<div class="rv-nav c">' + (n.otdi ? '<button type="button" class="kn-btn kn-btn-a" data-rvq="amal">Amaliy vazifaga' + ic('arrow') + '</button>' : '<button type="button" class="kn-btn" data-rvq="oqish">' + ic('book') + 'Qayta o‘qish</button><button type="button" class="kn-btn kn-btn-a" data-rvqayt>Qayta topshirish</button>') + '</div></section>';
+          '<p>' + n.togri + ' / ' + n.jami + ' to‘g‘ri javob' + (n.otdi ? '' : ' · o‘tish uchun kamida ' + K().OTISH + '% kerak') + '</p>' +
+          (n.otdi && D.qoshXp ? '<div class="rv-xpb">' + ic('star') + '<b>+' + D.qoshXp + ' XP</b></div>' : '') +
+          '<div class="rv-nat-q">' + n.tafsil.map((t, i) => '<span class="' + (t.ok ? 'ha' : 'yoq') + '">' + (t.ok ? ic('ok') : ic('x')) + (i + 1) + '-savol</span>').join('') + '</div>' +
+          '<div class="rv-nav c">' + (n.otdi ? '<button type="button" class="kn-btn kn-btn-a kn-btn-l" data-rvq="amal">Amaliy vazifaga' + ic('arrow') + '</button>' : '<button type="button" class="kn-btn kn-btn-l" data-rvq="oqish">' + ic('book') + 'Qayta o‘qish</button><button type="button" class="kn-btn kn-btn-a kn-btn-l" data-rvqayt>Qayta topshirish</button>') + '</div></section>';
       } else {
         const q = d.test[D.ti], tan = D.jav[D.ti];
-        tana = '<div class="rv-tq"><div class="rv-tq-p">' + d.test.map((_, i) => '<i class="' + (i < D.ti ? (D.jav[i] === d.test[i].t ? 'ha' : 'yoq') : i === D.ti ? 'joriy' : '') + '"></i>').join('') + '</div>' +
-          '<span class="rv-vz-l">Savol ' + (D.ti + 1) + ' / ' + d.test.length + '</span><h3>' + esc(q.s) + '</h3>' +
-          '<div class="rv-vr">' + q.v.map((v, i) => { const kl = tan == null ? '' : i === q.t ? 'togri' : i === tan ? 'xato' : 'xira'; return '<button type="button" data-rvj="' + i + '" class="' + kl + '"' + (tan != null ? ' disabled' : '') + '><span>' + 'ABCD'[i] + '</span>' + esc(v) + '</button>'; }).join('') + '</div>' +
-          (tan != null ? '<div class="rv-iz ' + (tan === q.t ? 'ha' : 'yoq') + '"><b>' + (tan === q.t ? 'To‘g‘ri!' : 'Noto‘g‘ri.') + '</b> ' + esc(q.iz) + '</div><div class="rv-nav"><span></span><button type="button" class="kn-btn kn-btn-a" data-rvkey>' + (D.ti < d.test.length - 1 ? 'Keyingi savol' : 'Natijani ko‘rish') + ic('arrow') + '</button></div>' : '') + '</div>';
+        tana = '<div class="rv-tq" data-n="' + (D.ti + 1) + '"><div class="rv-tq-p">' + d.test.map((_, i) => '<i class="' + (i < D.ti ? (D.jav[i] === d.test[i].t ? 'ha' : 'yoq') : i === D.ti ? 'joriy' : '') + '"></i>').join('') + '</div>' +
+          '<span class="rv-vz-l">' + ic('target') + 'Savol ' + (D.ti + 1) + ' / ' + d.test.length + '</span><h3>' + esc(q.s) + '</h3>' +
+          '<div class="rv-vr">' + q.v.map((v, i) => { const kl = tan == null ? '' : i === q.t ? 'togri' : i === tan ? 'xato' : 'xira'; return '<button type="button" data-rvj="' + i + '" class="' + kl + '"' + (tan != null ? ' disabled' : '') + ' style="--d:' + (i * 50) + 'ms"><span>' + (tan != null && i === q.t ? ic('ok') : tan === i ? ic('x') : 'ABCD'[i]) + '</span><em>' + esc(v) + '</em></button>'; }).join('') + '</div>' +
+          (tan != null ? '<div class="rv-iz ' + (tan === q.t ? 'ha' : 'yoq') + '">' + ic(tan === q.t ? 'ok' : 'book') + '<p><b>' + (tan === q.t ? 'To‘g‘ri!' : 'Noto‘g‘ri.') + '</b> ' + esc(q.iz) + '</p></div>' + nav('', '<button type="button" class="kn-btn kn-btn-a kn-btn-l" data-rvkey>' + (D.ti < d.test.length - 1 ? 'Keyingi savol' : 'Natijani ko‘rish') + ic('arrow') + '</button>') : '<p class="rv-klav">Klaviaturada A–D yoki 1–4 tugmalarini bosishingiz mumkin</p>') + '</div>';
       }
     }
     if(D.qadam === 'amal'){
-      const h = (S.H.darslar || {})[d.id] || {};
-      tana = '<section class="rv-am"><span class="rv-vz-l">Amaliy vazifa</span><h3>' + esc(d.vazifa) + '</h3>' +
-        '<textarea id="rvVz" rows="7" maxlength="3000" placeholder="Shu yerga yozing — bu faqat sizga ko‘rinadi.">' + esc(h.vazifa || '') + '</textarea><div class="rv-am-f"><small id="rvVzN">' + (h.vazifa || '').length + ' belgi</small><small>Kamida 20 belgi yozsangiz +' + K().XP.vazifa + ' XP</small></div></section>' +
-        '<div class="rv-nav"><button type="button" class="kn-btn" data-rvq="test">' + ic('left') + 'Orqaga</button><button type="button" class="kn-btn kn-btn-a" data-rvvz>Saqlash va davom' + ic('arrow') + '</button></div>';
+      sarl = 'Amaliyot';
+      const n = (h.vazifa || '').length;
+      tana = '<section class="rv-am rv-daf"><span class="rv-vz-l">' + ic('edit') + 'Amaliy vazifa</span><h3>' + esc(d.vazifa) + '</h3>' +
+        '<div class="rv-daf-q"><textarea id="rvVz" rows="8" maxlength="3000" placeholder="Shu yerga yozing — bu faqat sizga ko‘rinadi. Rost yozing: bu sizning shaxsiy kundaligingiz.">' + esc(h.vazifa || '') + '</textarea></div>' +
+        '<div class="rv-am-f"><small id="rvVzN">' + n + ' belgi</small><div class="rv-am-b"><i id="rvVzB" style="width:' + Math.min(100, n / 20 * 100) + '%"></i></div><small>20 belgidan keyin +' + K().XP.vazifa + ' XP</small></div></section>' +
+        nav(orqa('test'), '<button type="button" class="kn-btn kn-btn-a kn-btn-l" data-rvvz>Saqlash va davom' + ic('arrow') + '</button>');
     }
     if(D.qadam === 'kodeks'){
+      sarl = 'Kodeksim';
       const b = K().KODEKS.find(x => x.id === d.kodeks), oz = (S.H.qoidalar || []).filter(x => x.darsId === d.id);
-      const kd = K().DARSLAR[d.tartib + 1];
-      tana = '<section class="rv-am"><span class="rv-vz-l">Kodeksingizga qoida · «' + esc(b.n) + '» bo‘limi</span><h3>Bu darsdan o‘zingiz uchun 1–3 ta aniq qoida yozing</h3>' +
-        '<p class="rv-izoh">Yaxshi qoida aniq va tekshiriladigan bo‘ladi: har kuni «amal qildimmi?» deb so‘ray olasiz. Namunani bosib, o‘zingizcha o‘zgartiring.</p>' +
+      tana = '<section class="rv-am"><span class="rv-vz-l">' + ic('scroll') + 'Kodeksingizga qoida</span><h3>Bu darsdan o‘zingiz uchun 1–3 ta aniq qoida yozing</h3>' +
+        '<p class="rv-izoh">Yaxshi qoida aniq va tekshiriladigan bo‘ladi — har kuni «amal qildimmi?» deb so‘ray olasiz. Namunani bosing va o‘zingizcha o‘zgartiring.</p>' +
         '<div class="rv-nam">' + d.namuna.map(t => '<button type="button" data-rvnam="' + esc(t) + '">' + ic('plus') + esc(t) + '</button>').join('') + '</div>' +
-        '<div class="rv-kq"><input id="rvKq" maxlength="300" placeholder="Men …"><button type="button" class="kn-btn kn-btn-a" data-rvkq>' + ic('plus') + 'Kodeksga qo‘shish</button></div>' +
-        (oz.length ? '<ul class="rv-ozq">' + oz.map(x => '<li>' + ic('scroll') + esc(x.t) + '</li>').join('') + '</ul>' : '') + '</section>' +
-        '<div class="rv-nav"><button type="button" class="kn-btn" data-rvq="amal">' + ic('left') + 'Orqaga</button>' +
-        (kd && ochiq()[kd.id] ? '<button type="button" class="kn-btn kn-btn-a" data-rvdars2="' + kd.id + '">Keyingi dars: ' + esc(kd.n) + ic('arrow') + '</button>' : '<button type="button" class="kn-btn kn-btn-a" data-rvyop>Darsni yakunlash' + ic('ok') + '</button>') + '</div>';
+        '<div class="rv-kq"><input id="rvKq" maxlength="300" placeholder="Men …"><button type="button" class="kn-btn kn-btn-a" data-rvkq>' + ic('plus') + 'Kodeksga qo‘shish</button></div></section>' +
+        '<section class="rv-hujjat"><header>' + ic('scroll') + '<div><small>Shaxsiy hayot kodeksim</small><b>' + esc(b.n) + '</b></div><em>' + (b.q.length + (S.H.qoidalar || []).filter(x => x.bolim === b.id).length) + ' qoida</em></header>' +
+          '<ol>' + b.q.slice(-2).map(t => '<li>' + esc(t) + '</li>').join('') + oz.map(x => '<li class="yangi">' + esc(x.t) + '<span>yangi</span></li>').join('') + (oz.length ? '' : '<li class="bosh">Sizning qoidangiz shu yerda paydo bo‘ladi…</li>') + '</ol></section>' +
+        nav(orqa('amal'), '<button type="button" class="kn-btn kn-btn-a kn-btn-l" data-rvq="tugadi">Darsni yakunlash' + ic('ok') + '</button>');
     }
-    ov.innerHTML = '<div class="rv-dw' + (D.kir ? ' kir' : '') + '" style="--c:' + y.rang + '"><header class="rv-dh"><button type="button" class="kn-x" data-rvyop aria-label="Yopish">' + ic('x') + '</button>' +
-      '<div class="rv-dh-t"><small>' + ic(y.ik) + esc(y.n) + ' · ' + (d.di + 1) + '-dars</small><h2>' + esc(d.n) + '</h2></div>' +
-      '<ol class="rv-st5">' + QADAMLAR.map(([k, n], i) => '<li class="' + (i < qi ? 'otd' : i === qi ? 'on' : '') + (ruxsat(k) ? '' : ' yop') + '"><button type="button" data-rvq="' + k + '"' + (ruxsat(k) ? '' : ' disabled') + '><span>' + (i < qi || (o && i !== qi) ? ic('ok') : (i + 1)) + '</span>' + n + '</button></li>').join('') + '</ol></header>' +
-      '<div class="rv-db" id="rvDb">' + tana + '</div></div>';
+    if(D.qadam === 'tugadi'){
+      sarl = 'Dars yakunlandi';
+      const kd = K().DARSLAR[d.tartib + 1], oz = (S.H.qoidalar || []).filter(x => x.darsId === d.id).length;
+      tana = '<section class="rv-tug">' + konfetti(60) + '<div class="rv-tug-i">' + ic('star') + '</div><h2>Dars yakunlandi!</h2><p>«' + esc(d.n) + '» — siz bir qadam oldinga yurdingiz.</p>' +
+        '<div class="rv-tug-g"><div><b>' + (h.ball || 0) + '%</b><small>test natijasi</small></div><div><b>' + (h.vazifa ? ic('ok') : '—') + '</b><small>amaliy vazifa</small></div><div><b>' + oz + '</b><small>yangi qoida</small></div><div><b>' + S.H.xp + '</b><small>jami XP</small></div></div>' +
+        (kd && ochiq()[kd.id] ? '<button type="button" class="rv-kel" data-rvdars2="' + kd.id + '" style="--c:' + K().YOLLAR[kd.yi].rang + '"><span>' + ic(K().YOLLAR[kd.yi].ik) + '</span><div><small>Keyingi dars · ' + esc(K().YOLLAR[kd.yi].n) + '</small><b>' + esc(kd.n) + '</b></div>' + ic('arrow') + '</button>' : '') +
+        '<button type="button" class="kn-btn kn-btn-l" data-rvyop>Akademiyaga qaytish</button></section>';
+    }
+    const yd = y.darslar;
+    ov.innerHTML = '<div class="rv-dw' + (D.kir ? ' kir' : '') + '" style="--c:' + y.rang + '">' +
+      '<aside class="rv-ds"><button type="button" class="rv-ds-x" data-rvyop aria-label="Yopish">' + ic('x') + '</button><div class="rv-ds-fon">' + ic(y.ik) + '</div><div class="rv-ds-t"><span class="rv-ds-y">' + ic(y.ik) + esc(y.n) + '</span><small>' + (d.di + 1) + '-dars · ' + yd.length + ' tadan</small><h2>' + esc(d.n) + '</h2><p>' + esc(d.qisqa) + '</p>' +
+        '<div class="rv-ds-m"><span>' + ic('fire') + d.daq + ' daq</span><span>' + ic('star') + '+' + K().XP.dars + ' XP</span>' + (o ? '<span class="ok">' + ic('ok') + h.ball + '%</span>' : '') + '</div></div>' +
+        '<ol class="rv-st5">' + QADAMLAR.map(([k, n], i) => '<li class="' + (i < qi ? 'otd' : i === qi ? 'on' : '') + (ruxsat(k) ? '' : ' yop') + '"><button type="button" data-rvq="' + k + '"' + (ruxsat(k) ? '' : ' disabled') + '><span>' + (i < qi || (o && i !== qi) ? ic('ok') : ruxsat(k) ? (i + 1) : ic('lock')) + '</span><div><b>' + n + '</b><small>' + QIZOH[k] + '</small></div></button></li>').join('') + '</ol>' +
+        '<div class="rv-ds-yd"><small>Yo‘l bo‘yicha</small><div>' + yd.map(x => '<i class="' + (otdi(x.id) ? 'ok' : '') + (x.id === d.id ? ' bu' : '') + '"></i>').join('') + '</div></div></aside>' +
+      '<main class="rv-dm"><div class="rv-dm-t"><span>' + esc(sarl) + '</span><button type="button" class="kn-x" data-rvyop aria-label="Yopish">' + ic('x') + '</button><div class="rv-prog"><i id="rvProg"></i></div></div>' +
+      '<div class="rv-db" id="rvDb"><div class="rv-db-i" data-q="' + D.qadam + '">' + tana + '</div></div></main></div>';
     D.kir = false;
     const db = $('#rvDb', ov); if(db) db.scrollTop = 0;
   }
@@ -346,6 +390,8 @@
     const d = K().darsOl(D.id);
     let x;
     if(e.target === e.currentTarget || a('[data-rvyop]')){ darsYop(); return; }
+    if((x = a('[data-rvqch]'))){ const i = +x.dataset.rvqch; D.qch[i] = !D.qch[i]; x.classList.toggle('on', D.qch[i]); x.firstChild.innerHTML = D.qch[i] ? ic('ok') : i + 1; const n = $('#rvQn'); if(n) n.textContent = Object.values(D.qch).filter(Boolean).length + ' / ' + d.qadam.length; return; }
+    if((x = a('[data-rvvt]')) && !x.disabled){ const [i, k] = x.dataset.rvvt.split('|'); D.vt[i] = k; const db = $('#rvDb'), st = db ? db.scrollTop : 0; darsChiz(); const db2 = $('#rvDb'); if(db2) db2.scrollTop = st; return; }
     if((x = a('[data-rvq]')) && !x.disabled){ const k = x.dataset.rvq; if(k === 'test' && D.qadam !== 'test'){ D.ti = 0; D.jav = []; D.natija = null; } D.qadam = k; darsChiz(); return; }
     if((x = a('[data-rvj]')) && !x.disabled){ D.jav[D.ti] = +x.dataset.rvj; darsChiz(); return; }
     if(a('[data-rvkey]')){

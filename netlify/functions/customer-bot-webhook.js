@@ -372,7 +372,7 @@ async function withTyping(chatId, fn){
     clearInterval(timer);
   }
 }
-function replyKb(rows){ return { keyboard: rows, resize_keyboard: true }; }
+function replyKb(rows){ return { keyboard: rows.filter(r => r && r.length), resize_keyboard: true }; }
 function inlineKb(rows){ return { inline_keyboard: rows }; }
 
 /* ==================================================================
@@ -393,19 +393,27 @@ function inlineKb(rows){ return { inline_keyboard: rows }; }
 
    Manzildagi `?r=` ni ilova o'qiydi: `assets/app.js` dagi
    `botdanRaqamOch()` funksiyasiga qarang. */
+/* V324: mini ilova yoqilgan. Kerak bo'lsa vaqtincha o'chirish:
+   Netlify → Environment variables: MINI_ILOVA = 0 (kod o'zgartirmasdan). */
+const MINI_ILOVA = process.env.MINI_ILOVA !== '0';
 function ilovaTugmasi(item){
+  if(!MINI_ILOVA) return null;
   const sayt = (process.env.SITE_URL || 'https://vipraqamlar.uz').replace(/\/+$/, '');
   const id = String((item && item.id) || '').trim();
   if(!id) return null;
-  return { text: '📱 Ilovada ochish', web_app: { url: sayt + '/?r=' + encodeURIComponent(id) } };
+  /* V325: og'ir to'liq sayt emas — yengil mini ilova (tg.html) aynan shu raqam oynasi bilan ochiladi */
+  const d9 = String((item && item.number) || '').replace(/\D/g, '').slice(-9);
+  return { text: '📱 Ilovada ochish', web_app: { url: sayt + '/tg?r=' + encodeURIComponent(id) + (d9.length === 9 ? '&n=' + d9 : '') } };
 }
 
 /* V286: tezkor mini-ilova (tg.html) — katalog, qidiruv, buyurtma va
    auksion Telegram ICHIDA, bot orqali xabar almashmasdan (oddiy
    telefonda ham bir zumda). */
 function miniIlovaTugmalari(){
+  if(!MINI_ILOVA) return [];
   const sayt = (process.env.SITE_URL || 'https://vipraqamlar.uz').replace(/\/+$/, '');
-  return [{ text: '⚡ Tezkor katalog', web_app: { url: sayt + '/tg' } }, { text: '🔨 VIP Auksion', web_app: { url: sayt + '/tg?v=auk' } }];
+  /* V324: VIP Auksion tugmasi olib tashlandi */
+  return [{ text: '⚡ Tezkor katalog', web_app: { url: sayt + '/tg' } }];
 }
 function mainMenuKeyboard(){
   return replyKb([

@@ -118,12 +118,14 @@ exports.handler = async function (event) {
   try { kirish = JSON.parse(event.body || '{}'); } catch (e) {}
 
   const botToken = process.env.CUSTOMER_BOT_TOKEN;
-  if (!botToken) {
+  /* V326: yangi «faqat ilova» boti (MINI_BOT_TOKEN) ham qabul qilinadi */
+  const miniToken = process.env.MINI_BOT_TOKEN;
+  if (!botToken && !miniToken) {
     console.error('API-KABINET-TG: CUSTOMER_BOT_TOKEN sozlanmagan');
     return javob(503, { ok: false, error: "Sozlama to'liq emas" });
   }
 
-  const user = initDataTekshir(kirish.initData, botToken);
+  const user = initDataTekshir(kirish.initData, botToken) || initDataTekshir(kirish.initData, miniToken);
   if (!user) {
     /* Imzo noto'g'ri yoki eskirgan — hech narsa aytmaymiz, mijoz
        oddiy (kod bilan) yo'ldan kiradi. */

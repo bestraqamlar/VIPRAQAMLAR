@@ -1487,7 +1487,8 @@ function ekranIshiniBajar(){
   if(r === 'catalog'){ reshuffle(); catShown = PAGE_SIZE; renderCatalog(); }
   if(r === 'aksiya'){ akShown = PAGE_SIZE; renderAksiya(); }
   if(r === 'avto') avtoOch();
-  if(r === 'auksion') auksionOch();
+  /* V324: VIP Auksion saytdan olib tashlandi — eski havolalar bosh sahifaga */
+  if(r === 'auksion'){ location.replace('#/'); return; }
   if(r === 'home') pickHome();
   if(r === 'ishonch') renderIshonch();
 }
@@ -1496,8 +1497,8 @@ let AUKSION_YUK = null;
 function auksionOch(){
   if(window.Auksion){ window.Auksion.och(); return; }
   if(AUKSION_YUK) return;
-  const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = '/assets/auksion.css?v=301'; document.head.appendChild(css);
-  AUKSION_YUK = new Promise(function(ok, xato){ const s = document.createElement('script'); s.src = '/assets/auksion.js?v=301'; s.defer = true; s.onload = ok; s.onerror = xato; document.head.appendChild(s); })
+  const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = '/assets/auksion.css?v=302'; document.head.appendChild(css);
+  AUKSION_YUK = new Promise(function(ok, xato){ const s = document.createElement('script'); s.src = '/assets/auksion.js?v=302'; s.defer = true; s.onload = ok; s.onerror = xato; document.head.appendChild(s); })
     .then(function(){ window.Auksion && window.Auksion.och(); })
     .catch(function(){ AUKSION_YUK = null; const b = document.getElementById('akIlova'); if(b) b.innerHTML = '<div class="pad" style="padding:40px 16px;text-align:center">Yuklab bo\u2018lmadi. Internetni tekshirib, sahifani yangilang.</div>'; });
 }

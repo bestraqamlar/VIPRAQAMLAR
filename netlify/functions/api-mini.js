@@ -1,0 +1,156 @@
+/* ==================================================================
+   V343 — YANGI TELEGRAM ILOVA (/mini) uchun ommaviy API — alohida baza
+   ------------------------------------------------------------------
+   GET  ?a=narxlar             — sotuvdagi narxlar (+ ver). 1 ta hujjat o'qiladi.
+   GET  ?a=narx&p=NARX&v=VER   — shu narxdagi sotuvdagi raqamlar (aksiyadagilari oldin).
+                                 v har o'zgarishda yangilanadi → CDN keshi darhol eskiradi.
+   GET  ?a=q&k=___4444&v=VER   — 7 katak bo'yicha qidiruv (barcha narxlarda; «_» — bo'sh katak)
+   POST {a:'men', initData}    — bot orqali ro'yxatdan o'tgan mijoz: ism, telefon, viloyat
+   POST {a:'buyurtma', ...}    — buyurtma: api-buyurtma orqali yoziladi (admin xabari ham),
+                                 raqam shu zahoti «band» bo'ladi va ilovadan yo'qoladi.
+   ================================================================== */
+const admin = require('firebase-admin');
+const B = require('./lib/miniBaza');
+
+if (!admin.apps.length) {
+  try {
+    admin.initializeApp({ credential: admin.credential.cert({
+      projectId: process.env.FIREBASE_PROJECT_ID, clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
+      privateKey: (process.env.FIREBASE_PRIVATE_KEY || '').replace(/\\n/g, '\n') }) });
+  } catch (e) {}
+}
+const db = admin.apps.length ? admin.firestore() : null;
+try { if (db) db.settings({ preferRest: true }); } catch (e) {}
+
+const JSONH = { 'Content-Type': 'application/json; charset=utf-8' };
+const yoq = Object.assign({ 'Cache-Control': 'no-store', 'Netlify-CDN-Cache-Control': 'no-store' }, JSONH);
+const javob = (k, o, h) => ({ statusCode: k, headers: h || yoq, body: JSON.stringify(o) });
+const kesh = (s, swr) => Object.assign({}, JSONH, { 'Cache-Control': 'public, max-age=0, must-revalidate', 'Netlify-CDN-Cache-Control': 'public, durable, s-maxage=' + s + ', stale-while-revalidate=' + swr });
+
+const metaRef = () => db.collection(B.META).doc('asosiy');
+const paketRef = (k) => db.collection(B.PAKET).doc(k);
+
+/* issiq nusxada qisqa xotira (bir xil so'rovlar Firestore'ga bormasin) */
+let META_X = { t: 0, v: null };
+async function meta(yangi) {
+  if (!yangi && META_X.v && Date.now() - META_X.t < 1500) return META_X.v;
+  const s = await metaRef().get();
+  META_X = { t: Date.now(), v: s.exists ? s.data() : { ver: 0, narxlar: {} } };
+  return META_X.v;
+}
+let HAMMA = { ver: -1, list: [] };
+async function hammasi() {
+  const m = await meta();
+  if (HAMMA.ver === m.ver) return HAMMA;
+  const keys = Object.keys(m.narxlar || {}).filter((p) => (m.narxlar[p].n || 0) > 0).map(B.pkey);
+  const snaps = keys.length ? await db.getAll(...keys.map(paketRef)) : [];
+  const list = [];
+  snaps.forEach((s) => { if (!s.exists) return; const p = s.data().price; for (const x of B.och(s.data().rows)) if (!(x.f & 1)) list.push([x.d, x.o, x.f, p]); });
+  HAMMA = { ver: m.ver, list };
+  return HAMMA;
+}
+const saralash = (arr) => arr.filter((x) => !(x.f & 1)).sort((a, b) => (b.f & 2) - (a.f & 2));
+
+async function buyurtma(event, b) {
+  const d = B.d9Ol(b.d9), price = Math.round(+b.price || 0);
+  if (!d || !price) return javob(400, { ok: false, error: 'Raqam noto‘g‘ri' });
+  const ism = String(b.name || '').replace(/[<>]/g, '').trim().slice(0, 100);
+  const tel = B.d9Ol(b.phone);
+  const vil = B.VIL.indexOf(b.region) > -1 ? b.region : '';
+  if (ism.length < 2) return javob(400, { ok: false, error: 'Ismingizni yozing' });
+  if (!tel) return javob(400, { ok: false, error: 'Telefon raqamini to‘liq yozing' });
+  const k = B.pkey(price);
+  const ps = await paketRef(k).get();
+  const x = ps.exists ? B.och(ps.data().rows).find((y) => y.d === d) : null;
+  if (!x) return javob(409, { ok: false, band: true, error: 'Bu raqam endi sotuvda yo‘q' });
+  if (x.f & 1) return javob(409, { ok: false, band: true, error: 'Bu raqam allaqachon band qilindi' });
+
+  const payload = {
+    number: '+998 ' + d.slice(0, 2) + ' ' + d.slice(2, 5) + '-' + d.slice(5, 7) + '-' + d.slice(7),
+    price, name: ism, region: vil || 'Ko‘rsatilmagan', phone: '+998 ' + tel.slice(0, 2) + ' ' + tel.slice(2, 5) + '-' + tel.slice(5, 7) + '-' + tel.slice(7),
+    phoneNormalized: tel, source: 'Sayt', paymentType: 'cash', operator: B.OPS[x.o] || '', catalogType: 'Telegram ilova'
+  };
+  const sorovId = String(b.sorovId || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40);
+  const r = await require('./api-buyurtma').handler({
+    httpMethod: 'POST', headers: event.headers || {},
+    body: JSON.stringify({ payload, live: true, bildir: true, sorovId })
+  });
+  let j = {}; try { j = JSON.parse(r.body || '{}'); } catch (e) {}
+  if (r.statusCode === 200 && j.ok) {
+    /* raqam band — ilovadagi hamma uchun darhol yo'qoladi */
+    try {
+      await db.runTransaction(async (tx) => {
+        const ms = await tx.get(metaRef()), s = await tx.get(paketRef(k));
+        if (!s.exists) return;
+        const arr = B.och(s.data().rows); const y = arr.find((z) => z.d === d); if (!y || (y.f & 1)) return;
+        y.f |= 1; const sq = B.sanoq(arr);
+        const m = ms.exists ? ms.data() : { ver: 0, narxlar: {} }; m.narxlar = m.narxlar || {};
+        m.narxlar[String(price)] = Object.assign({}, m.narxlar[String(price)] || {}, sq); m.ver = (+m.ver || 0) + 1; m.updatedAt = Date.now();
+        tx.set(paketRef(k), Object.assign({ price, rows: B.yop(arr), updatedAt: Date.now() }, sq));
+        tx.set(metaRef(), m);
+      });
+      META_X.t = 0;
+    } catch (e) { console.error('MINI band', e && e.message); }
+    /* mijoz ma'lumotini eslab qolamiz (keyingi safar yana to'ldirilgan bo'ladi) */
+    const u = B.initData(b.initData, process.env.MINI_BOT_TOKEN);
+    if (u) { try { await db.collection(B.MIJOZ).doc(u.id).set({ ism, tel, vil: vil || null, yangilandi: Date.now() }, { merge: true }); } catch (e) {} }
+  }
+  return { statusCode: r.statusCode, headers: yoq, body: JSON.stringify(j) };
+}
+
+exports.handler = async function (event) {
+  if (!db) return javob(503, { ok: false, error: 'Hozir ochib bo‘lmadi' });
+  try {
+    if (event.httpMethod === 'GET') {
+      const q = event.queryStringParameters || {};
+      if (q.a === 'narxlar' || !q.a) {
+        const m = await meta();
+        const nx = m.narxlar || {};
+        const narxlar = Object.keys(nx).filter((p) => (nx[p].n || 0) > 0).map((p) => ({ p: +p, a: (nx[p].a || 0) > 0 ? 1 : 0, e: +nx[p].e || 0 })).sort((a, b) => a.p - b.p);
+        return javob(200, { ok: true, ver: m.ver || 0, narxlar }, kesh(2, 20));
+      }
+      if (q.a === 'narx') {
+        const p = Math.round(+q.p || 0); if (!p) return javob(400, { ok: false, error: 'Narx yo‘q' });
+        const s = await paketRef(B.pkey(p)).get();
+        const rows = s.exists ? B.yop(saralash(B.och(s.data().rows))) : '';
+        return javob(200, { ok: true, p, v: +q.v || 0, rows }, kesh(600, 3600));
+      }
+      if (q.a === 'q') {
+        const k = String(q.k || '').slice(0, 9);
+        if (!/^[\d_]{1,9}$/.test(k) || !/\d/.test(k)) return javob(400, { ok: false, error: 'Qidiruv noto‘g‘ri' });
+        const naq = k.padStart(9, '_'); /* oxiriga tekislanadi: 7 katak → d9 ning 3..9 o'rinlari */
+        const pf = Math.round(+q.p || 0);
+        const { list } = await hammasi();
+        const top = [], ak = [];
+        for (const x of list) {
+          let mos = true; for (let i = 0; i < 9; i++) { const c = naq.charCodeAt(i); if (c !== 95 && x[0].charCodeAt(i) !== c) { mos = false; break; } }
+          if (!mos || (pf && x[3] !== pf)) continue; (x[2] & 2 ? ak : top).push(x);
+          if (ak.length + top.length >= 400) break;
+        }
+        return javob(200, { ok: true, natija: ak.concat(top).slice(0, 200) }, kesh(600, 3600));
+      }
+      if (q.a === 'bir') {
+        /* kanal postidagi «Raqam tanlash» tugmasi: bitta raqam (sotuvda bo'lsa) */
+        const d = B.d9Ol(q.d); if (!d) return javob(400, { ok: false, error: 'Raqam noto‘g‘ri' });
+        const { list } = await hammasi();
+        const x = list.find((y) => y[0] === d);
+        return javob(200, { ok: true, raqam: x || null }, kesh(2, 10));
+      }
+      return javob(400, { ok: false, error: 'Noma’lum so‘rov' });
+    }
+    if (event.httpMethod !== 'POST') return javob(405, { ok: false });
+    let b = {}; try { b = JSON.parse(event.body || '{}'); } catch (e) {}
+    if (b.a === 'men') {
+      const u = B.initData(b.initData, process.env.MINI_BOT_TOKEN);
+      if (!u) return javob(200, { ok: false });
+      const s = await db.collection(B.MIJOZ).doc(u.id).get();
+      const d = s.exists ? s.data() : {};
+      return javob(200, { ok: true, ism: d.ism || u.ism || '', tel: d.tel || '', vil: d.vil || '' });
+    }
+    if (b.a === 'buyurtma') return await buyurtma(event, b);
+    return javob(400, { ok: false, error: 'Noma’lum amal' });
+  } catch (e) {
+    console.error('API-MINI', e);
+    return javob(500, { ok: false, error: 'Server xatosi — qayta urinib ko‘ring' });
+  }
+};

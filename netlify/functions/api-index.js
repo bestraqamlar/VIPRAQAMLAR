@@ -426,6 +426,9 @@ exports.handler = async function (event) {
         headers: {
           'Content-Type': 'application/json; charset=utf-8',
           'Cache-Control': 'public, max-age=0, s-maxage=30, stale-while-revalidate=300',
+          /* V325: Netlify CDN (barcha hududlar uchun umumiy, «durable») keshlaydi —
+             mijoz funksiya va Firestore'ni kutmaydi */
+          'Netlify-CDN-Cache-Control': 'public, durable, s-maxage=30, stale-while-revalidate=300',
           'Access-Control-Allow-Origin': '*'
         },
         body
@@ -447,6 +450,9 @@ exports.handler = async function (event) {
        (avval 1 kun edi — sotilgan raqam kam tashrifli paytda uzoq
        qolib ketardi). Tezlik o'zgarmaydi: funksiya tayyor indeksni beradi. */
     'Cache-Control': 'public, max-age=0, s-maxage=30, stale-while-revalidate=60',
+    /* V325: CDN'da «durable» kesh — sovuq start va Firestore kutilmaydi;
+       eski nusxa 120 s gacha darhol beriladi, yangisi fonda olinadi */
+    'Netlify-CDN-Cache-Control': 'public, durable, s-maxage=30, stale-while-revalidate=120',
     'Access-Control-Allow-Origin': '*'
   };
 
@@ -502,7 +508,7 @@ exports.handler = async function (event) {
     // ishlashda davom etadi — shu sabab bu yerda yiqilish xavfsiz.
     return {
       statusCode: 500,
-      headers: Object.assign({}, headers, { 'Cache-Control': 'no-store' }),
+      headers: Object.assign({}, headers, { 'Cache-Control': 'no-store', 'Netlify-CDN-Cache-Control': 'no-store' }),
       body: JSON.stringify({ ok: false, error: String((e && e.message) || e) })
     };
   }

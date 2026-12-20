@@ -3602,6 +3602,8 @@ const TAB_PERM_MAP = {
   reja: 'dashboard',
   /* V319: Kun tartibi — har bir admin o'zinikini ko'radi */
   kun: 'dashboard',
+  /* V343: Yangi Telegram ilova (alohida baza) — raqam qo'shish ruxsati */
+  mini: 'numbers',
   /* V320: Shaxsiy rivojlanish */
   rivoj: 'dashboard',
   /* V305: Umumiy statistika — Kirim-chiqim ruxsati bilan */
@@ -4521,7 +4523,7 @@ setTimeout(()=>{
   groups.forEach(group => setTabGroupOpen(group, true, false));
 })();
 
-const TAB_PANE_MAP = { dashboard:'Dashboard', bazaraqam:'Bazaraqam', management:'Management', numbers:'Numbers', aksiya:'Aksiya', avto:'Avto', kuntavsiyasi:'Kuntavsiyasi', xabarlar:'Xabarlar', tolov:'Tolov', ai:'Ai', instagram:'Instagram', telegramai:'Telegramai', videos:'Videos', orders:'Orders', zakaz:'Zakaz', credit:'Credit', kreditstat:'Kreditstat', undiruv:'Undiruv', arxiv:'Arxiv', auksion:'Auksion', reja:'Reja', kun:'Kun', rivoj:'Rivoj', personalbase:'Personalbase', vazifalar:'Vazifalar', finance:'Finance', moliya:'Moliya', sessions:'Sessions', jurnal:'Jurnal', stats:'Stats', sellers:'Sellers', styles:'Styles', operators:'Operators', watch:'Watch', uzex:'Uzex', vakansiya:'Vakansiya', settings:'Settings', stories:'Stories', kanalpost:'Kanalpost' };
+const TAB_PANE_MAP = { dashboard:'Dashboard', bazaraqam:'Bazaraqam', management:'Management', numbers:'Numbers', aksiya:'Aksiya', avto:'Avto', kuntavsiyasi:'Kuntavsiyasi', xabarlar:'Xabarlar', tolov:'Tolov', ai:'Ai', instagram:'Instagram', telegramai:'Telegramai', videos:'Videos', orders:'Orders', zakaz:'Zakaz', credit:'Credit', kreditstat:'Kreditstat', undiruv:'Undiruv', arxiv:'Arxiv', auksion:'Auksion', reja:'Reja', kun:'Kun', mini:'Mini', rivoj:'Rivoj', personalbase:'Personalbase', vazifalar:'Vazifalar', finance:'Finance', moliya:'Moliya', sessions:'Sessions', jurnal:'Jurnal', stats:'Stats', sellers:'Sellers', styles:'Styles', operators:'Operators', watch:'Watch', uzex:'Uzex', vakansiya:'Vakansiya', settings:'Settings', stories:'Stories', kanalpost:'Kanalpost' };
 /* ==================================================================
    YUQORIDAGI YO'L KO'RSATKICHI
    Avval tepada doim "Boshqaruv paneli" deb turardi — ya'ni qayerda
@@ -4599,6 +4601,7 @@ document.querySelectorAll('.tab').forEach(tab=>{
     if(tab.dataset.tab === 'auksion'){ if(window.AuksionPanel) window.AuksionPanel.yukla(); }
     if(tab.dataset.tab === 'reja'){ if(window.RejaPanel) window.RejaPanel.yukla(); }
     if(tab.dataset.tab === 'kun'){ if(window.KunPanel) window.KunPanel.yukla(); }
+    if(tab.dataset.tab === 'mini'){ if(window.MiniPanel) window.MiniPanel.yukla(); }
     if(tab.dataset.tab === 'rivoj'){ if(window.RivojPanel) window.RivojPanel.yukla(); }
     if(tab.dataset.tab === 'moliya'){ if(window.MoliyaPanel) window.MoliyaPanel.yukla(); }
     if(tab.dataset.tab === 'finance'){ loadFinanceSummary(); }
@@ -12808,7 +12811,7 @@ function renderAdminOrders(orders){
 
   const MOBIL_GURUH = [
     { id:'asosiy',   nom:'Asosiy',      yorliq:'Asosiy',   izoh:'Kundalik ish: raqamlar va kuzatuv',
-      tabs:['dashboard','kun','rivoj','numbers','bazaraqam','uzex','watch','kuntavsiyasi','aksiya','avto'] },
+      tabs:['dashboard','kun','rivoj','numbers','mini','bazaraqam','uzex','watch','kuntavsiyasi','aksiya','avto'] },
     { id:'tolov',    nom:"To'lovlar",   yorliq:"To'lov",   izoh:"Pul bilan bog'liq barcha bo'limlar",
       tabs:['moliya','finance','tolov','credit','personalbase'] },
     { id:'buyurtma', nom:'Buyurtmalar', yorliq:'Buyurtma', izoh:'Mijoz va hamkorlar bilan ish',
@@ -12823,7 +12826,7 @@ function renderAdminOrders(orders){
      yoziladi. Katta kompaniyalarning panellarida menyu faqat nom
      emas, NIMA QILISHINI ham aytadi: yangi xodim ham adashmaydi. */
   const BOLIM_IZOH = {
-    dashboard:'Kunlik ko\u2018rsatkichlar', kun:'Soatma-soat kunlik reja', rivoj:'Akademiya va shaxsiy kodeks', numbers:'Sotuvdagi raqamlar',
+    dashboard:'Kunlik ko\u2018rsatkichlar', kun:'Soatma-soat kunlik reja', rivoj:'Akademiya va shaxsiy kodeks', numbers:'Sotuvdagi raqamlar', mini:'Alohida baza: faqat Telegram ilovada',
     bazaraqam:'O‘zimizning raqamlar: egasi, tarif, kredit', uzex:'Auksion raqamlari',
     watch:'Raqamni kuzatib borish', kuntavsiyasi:'Bosh sahifadagi taklif',
     aksiya:'Chegirmalar va muddat',

@@ -102,7 +102,7 @@ async function mijozga(tel9, matn) {
     const s = await db.collection('kabinet_chatids').doc(String(tel9)).get();
     const chat = s.exists && s.data().chatId;
     const sayt = process.env.URL || 'https://vipraqamlar.uz';
-    return chat ? tgYubor(process.env.CUSTOMER_BOT_TOKEN, chat, matn, { inline_keyboard: [[{ text: '🔨 Auksionni ochish', web_app: { url: sayt + '/#/auksion' } }]] }) : false;
+    return chat ? tgYubor(process.env.CUSTOMER_BOT_TOKEN, chat, matn, { inline_keyboard: [[process.env.MINI_ILOVA !== '0' ? { text: '🔨 Auksionni ochish', web_app: { url: sayt + '/#/auksion' } } : { text: '🔨 Auksionni ochish', url: sayt + '/#/auksion' }]] }) : false;
   } catch (e) { return false; }
 }
 

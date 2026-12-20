@@ -340,3 +340,5 @@ exports.handler = async function (event) {
       error: 'Rasm chizilmadi' + (SHRIFT_SOZ ? '' : ' (shrift muammosi: ' + SHRIFT_TASHXIS + ')') }) };
   }
 };
+/* V344: «Yangi Telegram ilova» kanal posti ham shu kartochkani ishlatadi */
+exports._ichki = { svgPost, chiz };

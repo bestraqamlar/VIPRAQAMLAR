@@ -1,0 +1,83 @@
+/* ==================================================================
+   V343 — YANGI TELEGRAM ILOVA: ALOHIDA BAZA (umumiy yordamchilar)
+   ------------------------------------------------------------------
+   Bu baza saytdagi «numbers» dan butunlay alohida: bu yerga qo'shilgan
+   raqamlar FAQAT yangi Telegram ilovada (/mini) ko'rinadi.
+
+   Tuzilishi (tez va arzon — 20 000+ raqamda ham bitta-ikkita o'qish):
+     mini_paket/p{narx}  — shu narxdagi barcha raqamlar BITTA hujjatda:
+         { price, rows, n, b, a, updatedAt }
+         rows — har bir raqam 11 belgi: 9 ta raqam + operator (0..6) + belgi (0..3)
+                belgi: 1 = band, 2 = aksiya (3 = ikkalasi)
+     mini_meta/asosiy    — { ver, narxlar: { "4700000": { n, b, a } }, updatedAt }
+         ver har o'zgarishda +1 — ilova shu bilan yangi ma'lumotni darhol oladi.
+     mini_mijoz/{tgId}   — bot orqali ro'yxatdan o'tgan mijoz (telefon, viloyat)
+   Hammasi faqat serverda (Firestore qoidalariga kiritilmaydi).
+   ================================================================== */
+const OPS = ['Beeline', 'Ucell', 'Mobiuz', 'Uzmobile', 'Humans', 'Perfectum', 'Boshqa'];
+const PREFIKS = {
+  '90': 0, '91': 0,
+  '93': 1, '94': 1, '50': 1,
+  '97': 2, '88': 2, '87': 2,
+  '95': 3, '99': 3, '77': 3,
+  '33': 4,
+  '98': 5
+};
+const L = 11;
+const PAKET = 'mini_paket', META = 'mini_meta', MIJOZ = 'mini_mijoz';
+const VIL = ['Toshkent shahri', 'Toshkent viloyati', 'Andijon', 'Buxoro', 'Farg‘ona', 'Jizzax', 'Xorazm', 'Namangan', 'Navoiy', 'Qashqadaryo', 'Qoraqalpog‘iston', 'Samarqand', 'Sirdaryo', 'Surxondaryo'];
+
+const opAniqla = (d9) => { const i = PREFIKS[String(d9).slice(0, 2)]; return i == null ? 6 : i; };
+const pkey = (narx) => 'p' + Math.round(+narx || 0);
+
+/* matndan 9 xonali raqam: «+998 90 123-45-67», «901234567», «998901234567» */
+function d9Ol(s) {
+  let d = String(s == null ? '' : s).replace(/\D/g, '');
+  if (d.length === 12 && d.indexOf('998') === 0) d = d.slice(3);
+  return /^\d{9}$/.test(d) ? d : '';
+}
+/* «bir nechta» matnidan raqamlar ro'yxati (qator, vergul, nuqta-vergul bilan) */
+function royxatOl(matn) {
+  const togri = [], xato = [];
+  String(matn || '').split(/[\n,;]+/).forEach((q) => {
+    const t = q.trim(); if (!t) return;
+    const d = d9Ol(t);
+    if (d) togri.push(d); else xato.push(t.slice(0, 40));
+  });
+  return { togri, xato };
+}
+/* rows → [{d, o, f}] */
+function och(rows) {
+  const r = String(rows || ''), out = [];
+  for (let i = 0; i + L <= r.length; i += L) out.push({ d: r.substr(i, 9), o: +r[i + 9] || 0, f: +r[i + 10] || 0 });
+  return out;
+}
+const yop = (arr) => arr.map((x) => x.d + String(x.o) + String(x.f & 3)).join('');
+function sanoq(arr) {
+  let n = 0, b = 0, a = 0;
+  for (const x of arr) { if (x.f & 1) b++; else n++; if (x.f & 2) a++; }
+  return { n, b, a };
+}
+const fmt = (d) => d.slice(0, 2) + ' ' + d.slice(2, 5) + '-' + d.slice(5, 7) + '-' + d.slice(7);
+const son = (n) => Math.round(+n || 0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+
+module.exports = { OPS, PREFIKS, L, PAKET, META, MIJOZ, VIL, opAniqla, pkey, d9Ol, royxatOl, och, yop, sanoq, fmt, son };
+
+/* Telegram WebApp initData imzosini tekshirish (MINI_BOT_TOKEN bilan) */
+const crypto = require('crypto');
+function initData(initData, botToken, maxYosh) {
+  if (!initData || !botToken) return null;
+  let p; try { p = new URLSearchParams(String(initData)); } catch (e) { return null; }
+  const hash = p.get('hash'); if (!hash || !/^[a-f0-9]{64}$/i.test(hash)) return null;
+  p.delete('hash'); p.delete('signature');
+  const q = []; for (const [k, v] of p.entries()) q.push(k + '=' + v); q.sort();
+  const sir = crypto.createHmac('sha256', 'WebAppData').update(botToken).digest();
+  const kut = crypto.createHmac('sha256', sir).update(q.join('\n')).digest('hex');
+  const a = Buffer.from(kut), b = Buffer.from(String(hash).toLowerCase());
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+  const ad = +p.get('auth_date') || 0; if (!ad || Date.now() - ad * 1000 > (maxYosh || 7 * 86400000)) return null;
+  let u = null; try { u = JSON.parse(p.get('user') || 'null'); } catch (e) {}
+  if (!u || !/^\d{3,20}$/.test(String(u.id || ''))) return null;
+  return { id: String(u.id), ism: [u.first_name, u.last_name].filter(Boolean).join(' ').slice(0, 80), username: String(u.username || '').slice(0, 64) };
+}
+module.exports.initData = initData;
