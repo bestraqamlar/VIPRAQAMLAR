@@ -11,6 +11,9 @@
      qidir   {k}                 — raqam ichida qidirish (barcha narxlarda)
      eski    {price, eski}       — V344: shu narxning «eski narxi» (ilovada ustidan chizilgan)
      kanal   {price, d9s, matn}  — V344: kanalga post (kartochka rasmi + «Raqam tanlash» tugmasi)
+     qosh/belgi … manba:'diler' | diler:true/false — V380: raqam qayerdan olingan (diler bazasi yoki o'zimizniki)
+     stat                        — V380: statistika: mijozlar (bot/ilova), buyurtmalar va holatlari
+     mijoz   {id}                — V380: bitta mijoz to'liq: Telegram'dan username/ism yangilanadi + buyurtmalari
    Kanal: Netlify → MINI_KANAL = @kanal_nomi (yoki -100…); bot kanalda admin bo'lishi kerak.
    Har o'zgarishda mini_meta.ver +1 → ilova yangi raqamni darhol ko'radi.
    ================================================================== */
@@ -34,7 +37,10 @@ const xato = (m, k) => Object.assign(new Error(m), { statusCode: k || 400 });
 const ENG_KOP = 80000;               /* bitta narxda (hujjat 1 MB chegarasi ostida) */
 
 function narxOl(v) {
-  const n = Math.round(+String(v == null ? '' : v).replace(/[^\d.]/g, '') || 0);
+  /* V379: manfiy — dollar narx (masalan -1500 = $1 500) */
+  const t = String(v == null ? '' : v).trim(), man = /^-/.test(t);
+  const n = Math.round(+t.replace(/[^\d.]/g, '') || 0);
+  if (man) { if (!(n >= 1 && n <= 10000000)) throw xato('Dollar narxni to‘g‘ri yozing'); return -n; }
   if (!(n >= 1000 && n <= 10000000000)) throw xato('Narxni to‘g‘ri yozing (kamida 1 000 so‘m)');
   return n;
 }
@@ -44,7 +50,7 @@ const paketRef = (k) => db.collection(B.PAKET).doc(k);
 function royxat(meta) {
   const nx = (meta && meta.narxlar) || {};
   return Object.keys(nx).map((p) => Object.assign({ price: +p }, nx[p]))
-    .filter((x) => (x.n || 0) + (x.b || 0) > 0).sort((a, b) => a.price - b.price);
+    .filter((x) => (x.n || 0) + (x.b || 0) > 0).sort((a, b) => B.somga(a.price, (meta.sozlama || {}).kurs) - B.somga(b.price, (meta.sozlama || {}).kurs));
 }
 
 /* Umumiy o'zgartirish: meta + kerakli paketlarni o'qiydi, `ish` ularni o'zgartiradi,
@@ -75,14 +81,14 @@ async function ozgartir(kalitlar, hammasi, ish) {
 }
 
 async function qosh(b) {
-  const price = narxOl(b.price), k = B.pkey(price);
+  const price = narxOl(b.cur === 'usd' ? '-' + String(b.price).replace(/^-/, '') : b.price), k = B.pkey(price);
   let roy = [], xatolar = [];
   if (b.d9 != null) { const d = B.d9Ol(b.d9); if (!d) throw xato('Raqamni to‘liq yozing: 9 ta raqam'); roy = [d]; }
   else { const r = B.royxatOl(b.matn); roy = r.togri; xatolar = r.xato; }
   if (!roy.length) throw xato(xatolar.length ? 'Bitta ham to‘g‘ri raqam topilmadi' : 'Raqam yozing');
   if (roy.length > 20000) throw xato('Bir martada 20 000 tagacha raqam qo‘shiladi');
   const opQol = b.op != null && Number.isInteger(+b.op) && +b.op >= 0 && +b.op < B.OPS.length && String(b.op) !== '' ? +b.op : -1;
-  const ak = b.aksiya ? 2 : 0;
+  const ak = (b.aksiya ? 2 : 0) | (b.manba === 'diler' ? 4 : 0);
   return ozgartir([k], true, async (P) => {
     const bor = new Map();
     for (const kk of Object.keys(P)) for (const x of P[kk].arr) bor.set(x.d, +kk.slice(1));
@@ -122,7 +128,7 @@ const havola = (nom, d) => 'https://t.me/' + nom + (process.env.MINI_STARTAPP ==
 function postMatn(x, price, eski, op, qosh) {
   return '📱 <b>+998 ' + B.fmt(x.d) + '</b>\n' +
     '📶 ' + op + (x.f & 2 ? '  ·  🔥 <b>AKSIYA</b>' : '') + '\n' +
-    '💰 <b>' + B.son(price) + ' so‘m</b>' + (eski > price ? '  <s>' + B.son(eski) + '</s>' : '') + '\n' +
+    '💰 <b>' + B.narxMatn(price) + '</b>' + (eski > Math.abs(price) ? '  <s>' + (B.usdmi(price) ? '$' + B.son(eski) : B.son(eski)) + '</s>' : '') + '\n' +
     (qosh ? '\n' + qosh.replace(/[<>&]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c])) + '\n' : '') +
     '\n👇 Raqamni tanlash va buyurtma berish uchun tugmani bosing';
 }
@@ -148,7 +154,7 @@ async function kanal(b) {
     let j = null;
     if (R) {
       try {
-        const png = R.chiz(R.svgPost({ raqam: x.d, fon: x.f & 2 ? 'yashil' : 'kok', toifa: (x.f & 2 ? 'AKSIYA' : op).toUpperCase().slice(0, 18), narx: price, eskiNarx: eski > price ? eski : 0, valyuta: "so'm", oylik: 0, oylar: 24, telefon: '' }));
+        const png = R.chiz(R.svgPost({ raqam: x.d, fon: x.f & 2 ? 'yashil' : 'kok', toifa: (x.f & 2 ? 'AKSIYA' : op).toUpperCase().slice(0, 18), narx: Math.abs(price), eskiNarx: eski > Math.abs(price) ? eski : 0, valyuta: B.usdmi(price) ? '$' : "so'm", oylik: 0, oylar: 24, telefon: '' }));
         const f = new FormData();
         f.append('chat_id', chat); f.append('caption', caption); f.append('parse_mode', 'HTML'); f.append('reply_markup', kb);
         f.append('photo', new Blob([png], { type: 'image/png' }), 'raqam-' + x.d + '.png');
@@ -200,6 +206,65 @@ async function botHolat(ulash) {
   return { tekshiruv: q, tayyor: q.every((x) => x.ok), bot: BOT_NOMI, natija: natija ? Object.keys(natija).reduce((o, k) => (o[k] = !!(natija[k] && natija[k].ok), o), {}) : null };
 }
 
+/* ---------- V380: statistika ---------- */
+const ms0 = (v) => { if (!v) return 0; if (typeof v === 'number') return v; if (v.toMillis) return v.toMillis(); if (v._seconds) return v._seconds * 1000; const t = Date.parse(v); return isNaN(t) ? 0 : t; };
+function mijozQisqa(sn) {
+  const d = sn.data() || {};
+  const ct = sn.createTime && sn.createTime.toMillis ? sn.createTime.toMillis() : 0;
+  return { id: sn.id, ism: d.ism || d.tgIsm || '', tgIsm: d.tgIsm || '', username: d.username || '', tel: d.tel || '', telTasdiq: !!d.telTasdiq, vil: d.vil || '',
+    yaratildi: ms0(d.yaratildi) || ct || ms0(d.yangilandi), oxirgi: ms0(d.oxirgi) || ms0(d.yangilandi), ochdi: +d.ochdi || 0, manba: d.manba || '', til: d.til || '', premium: !!d.premium, bio: d.bio || '' };
+}
+function buyQisqa(sn) {
+  const o = sn.data() || {};
+  return { id: sn.id, number: o.number || '', d9: o.miniD9 || String(o.number || '').replace(/\D/g, '').slice(-9), price: +o.price || 0, usd: o.currency === 'USD', name: o.name || '', phone: o.phone || '',
+    tel: o.phoneNormalized || '', region: o.region || '', status: o.status || 'Yangi', vaqt: +o.createdAtSort || ms0(o.createdAt), tg: o.miniTg || '', tolov: o.paymentType || 'cash',
+    oy: +o.installmentMonths || 0, oylik: +o.monthlyPayment || 0, operator: o.operator || '' };
+}
+async function stat() {
+  let mq = db.collection(B.MIJOZ);
+  if (typeof mq.select === 'function') mq = mq.select('ism', 'tgIsm', 'username', 'tel', 'telTasdiq', 'vil', 'yaratildi', 'yangilandi', 'oxirgi', 'ochdi', 'manba', 'til', 'premium');
+  const [msn, osn] = await Promise.all([
+    mq.limit(20000).get(),
+    db.collection('orders').where('catalogType', '==', 'Telegram ilova').limit(5000).get()
+  ]);
+  const mijozlar = msn.docs.map(mijozQisqa);
+  const buyurtmalar = osn.docs.map(buyQisqa).sort((x, y) => y.vaqt - x.vaqt);
+  /* har mijozning buyurtma soni (Telegram ID yoki telefon bo'yicha) */
+  const tgS = {}, telS = {};
+  buyurtmalar.forEach((o) => { if (o.tg) tgS[o.tg] = (tgS[o.tg] || 0) + 1; else if (o.tel) telS[o.tel] = (telS[o.tel] || 0) + 1; });
+  mijozlar.forEach((m) => { m.bs = (tgS[m.id] || 0) + (m.tel ? telS[m.tel] || 0 : 0); });
+  mijozlar.sort((x, y) => (y.yaratildi || 0) - (x.yaratildi || 0));
+  return { mijozlar, buyurtmalar, vaqt: Date.now() };
+}
+async function mijoz(b) {
+  const id = String(b.id || '').replace(/\D/g, '').slice(0, 20);
+  if (!id) throw xato('Mijoz tanlanmagan');
+  const ref = db.collection(B.MIJOZ).doc(id);
+  const sn = await ref.get();
+  if (!sn.exists) throw xato('Mijoz topilmadi', 404);
+  let tgx = null;
+  /* Telegram'dan eng yangi ma'lumot (username, ism, bio) — avtomatik */
+  if (process.env.MINI_BOT_TOKEN) {
+    try {
+      const j = await tgApi('getChat', { chat_id: id });
+      if (j && j.ok && j.result) {
+        const r = j.result;
+        tgx = { username: r.username || '', tgIsm: [r.first_name, r.last_name].filter(Boolean).join(' ').slice(0, 80), bio: String(r.bio || '').slice(0, 300) };
+        const d = sn.data() || {};
+        if (d.username !== tgx.username || d.tgIsm !== tgx.tgIsm || (d.bio || '') !== tgx.bio) { try { await ref.set(tgx, { merge: true }); } catch (e) {} }
+      }
+    } catch (e) {}
+  }
+  const m = Object.assign(mijozQisqa(sn), tgx || {});
+  const qs = [db.collection('orders').where('miniTg', '==', id).limit(50).get()];
+  if (m.tel) qs.push(db.collection('orders').where('phoneNormalized', '==', m.tel).limit(50).get());
+  const res = await Promise.all(qs.map((q) => q.catch(() => null)));
+  const bor = {}, buyurtmalar = [];
+  res.forEach((r) => r && r.docs.forEach((d) => { if (bor[d.id]) return; const o = d.data() || {}; if (o.catalogType !== 'Telegram ilova' && !o.miniTg) return; bor[d.id] = 1; buyurtmalar.push(buyQisqa(d)); }));
+  buyurtmalar.sort((x, y) => y.vaqt - x.vaqt);
+  return { mijoz: m, buyurtmalar, tgYangilandi: !!tgx };
+}
+
 async function lockOchir(d9s) {
   /* band → sotuvda qaytsa, eski buyurtma qulfi ham olinadi (qayta buyurtma berish mumkin bo'lsin) */
   try { const bt = db.batch(); d9s.forEach((d) => bt.delete(db.collection('live_reservations').doc('998' + d))); await bt.commit(); } catch (e) {}
@@ -215,7 +280,7 @@ exports.handler = async function (event) {
   try {
     if (a === 'royxat') {
       const ms = await metaRef().get(); const meta = ms.exists ? ms.data() : {};
-      return javob(200, { ok: true, ver: meta.ver || 0, narxlar: royxat(meta), ops: B.OPS, kanal: String(process.env.MINI_KANAL || '') });
+      return javob(200, { ok: true, ver: meta.ver || 0, narxlar: royxat(meta), ops: B.OPS, kanal: String(process.env.MINI_KANAL || ''), sozlama: meta.sozlama || { foiz: { 6: 0, 12: 0, 24: 0 }, kurs: 12800 } });
     }
     if (a === 'narx') {
       const price = narxOl(b.price); const s = await paketRef(B.pkey(price)).get();
@@ -231,6 +296,7 @@ exports.handler = async function (event) {
           if (!s.has(x.d)) continue; soni++;
           if (typeof b.band === 'boolean') { if (!b.band && (x.f & 1)) qayt.push(x.d); x.f = b.band ? (x.f | 1) : (x.f & ~1); }
           if (typeof b.aksiya === 'boolean') x.f = b.aksiya ? (x.f | 2) : (x.f & ~2);
+          if (typeof b.diler === 'boolean') x.f = b.diler ? (x.f | 4) : (x.f & ~4);
         }
         if (soni) P[k].ozg = true;
         return { soni };
@@ -252,7 +318,7 @@ exports.handler = async function (event) {
     }
     if (a === 'eski') {
       const price = narxOl(b.price), e = Math.round(+String(b.eski || 0).replace(/\D/g, '') || 0);
-      if (e && e <= price) throw xato('Eski narx hozirgi narxdan katta bo‘lishi kerak');
+      if (e && e <= Math.abs(price)) throw xato('Eski narx hozirgi narxdan katta bo‘lishi kerak');
       const r = await db.runTransaction(async (tx) => {
         const ms = await tx.get(metaRef()); const meta = ms.exists ? ms.data() : { ver: 0, narxlar: {} };
         meta.narxlar = meta.narxlar || {}; const k = String(price);
@@ -264,6 +330,34 @@ exports.handler = async function (event) {
       return javob(200, Object.assign({ ok: true }, r));
     }
     if (a === 'kanal') return javob(200, Object.assign({ ok: true }, await kanal(b)));
+    /* V379: bo'lib to'lash — narx guruhiga 24 oylik oylik summa (0 — o'chirish) */
+    if (a === 'bolib') {
+      const price = narxOl(b.price), m = Math.round(+String(b.m24 || 0).replace(/[^\d.]/g, '') || 0);
+      if (m && m * 24 < Math.abs(price) * 0.5) throw xato('24 oylik summa juda kichik — tekshiring');
+      const r = await db.runTransaction(async (tx) => {
+        const ms = await tx.get(metaRef()); const meta = ms.exists ? ms.data() : { ver: 0, narxlar: {} };
+        meta.narxlar = meta.narxlar || {}; const k = String(price);
+        if (!meta.narxlar[k]) throw xato('Bu narxda raqam yo‘q');
+        if (m) meta.narxlar[k].m = m; else delete meta.narxlar[k].m;
+        meta.ver = (+meta.ver || 0) + 1; meta.updatedAt = Date.now(); tx.set(metaRef(), meta);
+        return { ver: meta.ver, narxlar: royxat(meta) };
+      });
+      return javob(200, Object.assign({ ok: true }, r));
+    }
+    /* V379: sozlama — bo'lib to'lash foizlari (6/12/24 oy) va dollar kursi */
+    if (a === 'sozlama') {
+      const f = b.foiz || {}, kurs = Math.round(+b.kurs || 0);
+      const toza = (v) => { const n = +String(v == null ? 0 : v).replace(',', '.'); if (!(n >= 0 && n <= 300)) throw xato('Foiz 0–300 oralig‘ida bo‘lsin'); return Math.round(n * 100) / 100; };
+      const sz = { foiz: { 6: toza(f[6]), 12: toza(f[12]), 24: toza(f[24]) }, kurs: kurs >= 1000 && kurs <= 100000 ? kurs : 12800 };
+      const r = await db.runTransaction(async (tx) => {
+        const ms = await tx.get(metaRef()); const meta = ms.exists ? ms.data() : { ver: 0, narxlar: {} };
+        meta.sozlama = sz; meta.ver = (+meta.ver || 0) + 1; meta.updatedAt = Date.now(); tx.set(metaRef(), meta);
+        return { ver: meta.ver, sozlama: sz };
+      });
+      return javob(200, Object.assign({ ok: true }, r));
+    }
+    if (a === 'stat') return javob(200, Object.assign({ ok: true }, await stat()));
+    if (a === 'mijoz') return javob(200, Object.assign({ ok: true }, await mijoz(b)));
     if (a === 'holat' || a === 'ulash') return javob(200, Object.assign({ ok: true }, await botHolat(a === 'ulash')));
     if (a === 'qidir') {
       const q = String(b.k || '').replace(/\D/g, '').slice(0, 9);

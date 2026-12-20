@@ -8,7 +8,7 @@
      mini_paket/p{narx}  — shu narxdagi barcha raqamlar BITTA hujjatda:
          { price, rows, n, b, a, updatedAt }
          rows — har bir raqam 11 belgi: 9 ta raqam + operator (0..6) + belgi (0..3)
-                belgi: 1 = band, 2 = aksiya (3 = ikkalasi)
+                belgi (bitlar): 1 = band, 2 = aksiya, 4 = diler bazasidan (V380; aks holda o'z bazamiz)
      mini_meta/asosiy    — { ver, narxlar: { "4700000": { n, b, a } }, updatedAt }
          ver har o'zgarishda +1 — ilova shu bilan yangi ma'lumotni darhol oladi.
      mini_mijoz/{tgId}   — bot orqali ro'yxatdan o'tgan mijoz (telefon, viloyat)
@@ -52,11 +52,11 @@ function och(rows) {
   for (let i = 0; i + L <= r.length; i += L) out.push({ d: r.substr(i, 9), o: +r[i + 9] || 0, f: +r[i + 10] || 0 });
   return out;
 }
-const yop = (arr) => arr.map((x) => x.d + String(x.o) + String(x.f & 3)).join('');
+const yop = (arr) => arr.map((x) => x.d + String(x.o) + String(x.f & 7)).join('');
 function sanoq(arr) {
-  let n = 0, b = 0, a = 0;
-  for (const x of arr) { if (x.f & 1) b++; else n++; if (x.f & 2) a++; }
-  return { n, b, a };
+  let n = 0, b = 0, a = 0, dl = 0;
+  for (const x of arr) { if (x.f & 1) b++; else n++; if (x.f & 2) a++; if (x.f & 4) dl++; }
+  return { n, b, a, dl };
 }
 const fmt = (d) => d.slice(0, 2) + ' ' + d.slice(2, 5) + '-' + d.slice(5, 7) + '-' + d.slice(7);
 const son = (n) => Math.round(+n || 0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
@@ -81,3 +81,20 @@ function initData(initData, botToken, maxYosh) {
   return { id: String(u.id), ism: [u.first_name, u.last_name].filter(Boolean).join(' ').slice(0, 80), username: String(u.username || '').slice(0, 64) };
 }
 module.exports.initData = initData;
+
+/* V379: valyuta va bo'lib to'lash
+   Narx manfiy bo'lsa — DOLLAR ($) narx (masalan -1500 = $1 500); musbat — so'm.
+   Bo'lib to'lash: admin narx guruhiga 24 oylik OYLIK summani (m) kiritadi; sozlamadagi
+   foizlar (foiz[6|12|24] — naqd narxga ustama, %) bo'yicha 6 va 12 oylik hisoblanadi:
+     jami24 = m*24;  asos = jami24 / (1 + f24/100);  jami(oy) = asos * (1 + f(oy)/100);  oylik = jami / oy */
+const usdmi = (p) => +p < 0;
+const narxMatn = (p) => usdmi(p) ? '$' + son(-p) : son(p) + ' so‘m';
+const somga = (p, kurs) => usdmi(p) ? -p * (+kurs || 12800) : +p;
+function oylikHisob(g, sz, oy, usd) {
+  if (!g || !(+g.m > 0)) return 0;
+  const f = (sz && sz.foiz) || {}, f24 = +f[24] || 0, fm = +f[oy] || 0;
+  const asos = (+g.m * 24) / (1 + f24 / 100), jami = asos * (1 + fm / 100), v = jami / oy;
+  if (oy === 24) return +g.m;
+  return usd ? Math.ceil(v - 1e-6) : Math.ceil(v / 1000 - 1e-6) * 1000;
+}
+module.exports.usdmi = usdmi; module.exports.narxMatn = narxMatn; module.exports.somga = somga; module.exports.oylikHisob = oylikHisob;

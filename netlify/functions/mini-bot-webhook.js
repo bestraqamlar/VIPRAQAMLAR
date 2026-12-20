@@ -113,8 +113,19 @@ exports.handler = async function (event) {
   const uid = String((m.from && m.from.id) || chat);
   const ref = db ? db.collection(MB.MIJOZ).doc(uid) : null;
   let mj = {};
-  if (ref) { try { const sn = await ref.get(); mj = sn.exists ? sn.data() : {}; } catch (e) {} }
+  let yangiMj = false;
+  if (ref) { try { const sn = await ref.get(); mj = sn.exists ? sn.data() : {}; yangiMj = !sn.exists; } catch (e) {} }
   const saqla = async (o) => { Object.assign(mj, o); if (ref) { try { await ref.set(Object.assign({ yangilandi: Date.now() }, o), { merge: true }); } catch (e) {} } };
+  /* V380: admin statistikasi — Telegram username/ism o'zgarsa yoki 1 soatdan beri yozilmagan bo'lsa avtomatik yangilanadi */
+  if (ref && m.from) {
+    const un = String(m.from.username || ''), ti = [m.from.first_name, m.from.last_name].filter(Boolean).join(' ').slice(0, 80);
+    if (yangiMj || mj.username !== un || mj.tgIsm !== ti || !(Date.now() - (+mj.oxirgi || 0) < 3600000)) {
+      const o = { username: un, tgIsm: ti, oxirgi: Date.now(), til: String(m.from.language_code || '').slice(0, 8) };
+      if (yangiMj) Object.assign(o, { yaratildi: Date.now(), manba: 'bot' });
+      if (m.from.is_premium) o.premium = true;
+      await saqla(o);
+    }
+  }
   const telSora = (izoh) => tg('sendMessage', { chat_id: chat, parse_mode: 'HTML',
     text: (izoh ? izoh + '\n\n' : '') + '📱 <b>Telefon raqamingizni yuboring</b>\nTugmani bosing yoki yozing: 90 123 45 67',
     reply_markup: { keyboard: [[{ text: '📱 Telefon raqamni yuborish', request_contact: true }]], resize_keyboard: true, one_time_keyboard: true, input_field_placeholder: '90 123 45 67' } });
