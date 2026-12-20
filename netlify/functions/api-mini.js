@@ -74,6 +74,7 @@ function aralash(list, seed, n) {
 const saralash = (arr) => arr.filter((x) => !(x.f & 1)).sort((a, b) => (b.f & 2) - (a.f & 2));
 
 async function buyurtma(event, b) {
+  let MOYU = false;
   const d = B.d9Ol(b.d9), price = Math.round(+b.price || 0);
   if (!d || !price) return javob(400, { ok: false, error: 'Raqam noto‘g‘ri' });
   const ism = String(b.name || '').replace(/[<>]/g, '').trim().slice(0, 100);
@@ -97,13 +98,16 @@ async function buyurtma(event, b) {
   if (b.tolov === 'installment') {
     const oy = [6, 12, 24].indexOf(+b.oylar) > -1 ? +b.oylar : 24;
     const mt = await meta(); const g = ((mt.narxlar || {})[String(price)]) || {};
-    const oylik = B.oylikHisob(g, mt.sozlama, oy, B.usdmi(price)) || (B.usdmi(price) ? Math.ceil(-price / oy) : Math.ceil(price / oy / 1000) * 1000);
+    /* V381: bo'lib to'lash oylik summasining valyutasi asosiy narxdan alohida (g.mu = dollar) */
+    const ouz = +g.m > 0 ? !!g.mu : B.usdmi(price);
+    const oylik = B.oylikHisob(g, mt.sozlama, oy, ouz) || (B.usdmi(price) ? Math.ceil(-price / oy) : Math.ceil(price / oy / 1000) * 1000);
     Object.assign(payload, { paymentType: 'installment', installmentMonths: oy, monthlyPayment: oylik });
+    MOYU = ouz;
   }
   const sorovId = String(b.sorovId || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40);
   const r = await require('./api-buyurtma').handler({
     httpMethod: 'POST', headers: event.headers || {},
-    body: JSON.stringify({ payload, live: true, bildir: true, sorovId })
+    body: JSON.stringify({ payload, live: true, bildir: true, sorovId, oyUsd: MOYU })
   });
   let j = {}; try { j = JSON.parse(r.body || '{}'); } catch (e) {}
   if (r.statusCode === 200 && j.ok) {
@@ -128,6 +132,7 @@ async function buyurtma(event, b) {
       let tgId = u ? u.id : null;
       if (!tgId) { try { const q = await db.collection(B.MIJOZ).where('tel', '==', tel).limit(1).get(); if (!q.empty) tgId = q.docs[0].id; } catch (e) {} }
       const yoz = { miniD9: d, miniNarx: price };
+      if (b.tolov === 'installment') yoz.miniOyUsd = !!MOYU;
       if (tgId) Object.assign(yoz, { miniTg: tgId, miniKuzat: true, miniHolat: 'Yangi' });
       try { await db.collection('orders').doc(j.orderId).update(yoz); } catch (e) { console.error('MINI bog‘lash', e.message); }
     })());
@@ -146,7 +151,7 @@ exports.handler = async function (event) {
         const nx = m.narxlar || {};
         const sz = m.sozlama || { foiz: { 6: 0, 12: 0, 24: 0 }, kurs: 12800 };
         /* V379: m — 24 oylik oylik summa (bo'lib to'lash); manfiy p — dollar narx; so'mdagi qiymati bo'yicha saralanadi */
-        const narxlar = Object.keys(nx).filter((p) => (nx[p].n || 0) > 0).map((p) => ({ p: +p, a: (nx[p].a || 0) > 0 ? 1 : 0, e: +nx[p].e || 0, m: +nx[p].m || 0 }))
+        const narxlar = Object.keys(nx).filter((p) => (nx[p].n || 0) > 0).map((p) => ({ p: +p, a: (nx[p].a || 0) > 0 ? 1 : 0, e: +nx[p].e || 0, m: +nx[p].m || 0, mu: nx[p].mu ? 1 : 0 }))
           .sort((a, b) => B.somga(a.p, sz.kurs) - B.somga(b.p, sz.kurs));
         /* V365: birinchi ekran uchun aralash ro'yxat ham shu javobda (bitta so'rov — tezroq) */
         const out = { ok: true, ver: m.ver || 0, narxlar, sz };
@@ -211,6 +216,16 @@ exports.handler = async function (event) {
       if (!s.exists) Object.assign(yan, { yaratildi: Date.now(), manba: 'ilova' });
       try { await ref.set(yan, { merge: true }); } catch (e) {}
       return javob(200, { ok: true, ism: d.ism || u.ism || '', tel: d.tel || '', vil: d.vil || '' });
+    }
+    /* V382: profil — mijoz o'z ma'lumotini tahrirlaydi (faqat Telegram imzosi bilan) */
+    if (b.a === 'menSaqla') {
+      const u = B.initData(b.initData, process.env.MINI_BOT_TOKEN);
+      if (!u) return javob(200, { ok: false });
+      const ism = String(b.ism || '').replace(/[<>]/g, '').trim().slice(0, 80), tel = B.d9Ol(b.tel), vil = B.VIL.indexOf(b.vil) > -1 ? b.vil : '';
+      if (ism.length < 2 || !tel || !vil) return javob(400, { ok: false, error: 'Ma’lumot to‘liq emas' });
+      const ref = db.collection(B.MIJOZ).doc(u.id), eski = await ref.get(), ed = eski.exists ? eski.data() : {};
+      await ref.set({ ism, tel, vil, telTasdiq: ed.tel === tel ? !!ed.telTasdiq : false, username: u.username || '', tgIsm: u.ism || '', oxirgi: Date.now(), yangilandi: Date.now() }, { merge: true });
+      return javob(200, { ok: true });
     }
     if (b.a === 'buyurtma') return await buyurtma(event, b);
     if (b.a === 'mening') {

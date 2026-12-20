@@ -221,7 +221,7 @@ exports.handler = async function (event) {
     const token = process.env.TELEGRAM_BOT_TOKEN, chatId = process.env.TELEGRAM_CHAT_ID;
     if (!token || !chatId) return javob;
     const tolov = p.paymentType === 'installment'
-      ? "💳 To'lov turi: Bo'lib to'lash — " + p.installmentMonths + ' oyga'
+      ? "💳 To'lov turi: Bo'lib to'lash — " + p.installmentMonths + ' oyga' + (p.monthlyPayment ? ', oyiga ' + (k.oyUsd === true ? '$' + String(p.monthlyPayment).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') : String(p.monthlyPayment).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + " so'm") : '')
       : "💵 To'lov turi: Naqt to'lov" + (p.currency === 'USD' ? '\n💲 Summa: ' + p.price + ' $' : '');
     const text = '🔔 Yangi buyurtma\n\n📱 Buyurtma raqami: ' + p.number + '\n👤 Mijoz ismi: ' + p.name + '\n☎️ Ishlab turgan raqami: ' + p.phone +
       '\n📍 Manzil: ' + p.region + '\n' + tolov + '\n🕐 Vaqti: ' + sanaVaqtUz(new Date()) + '\n🌐 Qayerdan: Telegram mini-ilova';

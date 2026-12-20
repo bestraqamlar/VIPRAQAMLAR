@@ -111,7 +111,7 @@
           (ML.length > S.sko ? '<button type="button" class="mn-btn mn-btn-w" data-mn="syana">Yana ko‘rsatish (' + son(ML.length - S.sko) + ')</button>' : '')
         : '<div class="mn-tl"><div class="mn-tr mn-tr-h mn-tr-o"><span>Raqam</span><span>Mijoz</span><span>To‘lov</span><span>Holat</span><span>Sana</span></div>' +
           (OL.length ? OL.slice(0, S.sko).map((o) => '<button type="button" class="mn-tr mn-tr-o" data-bid="' + esc(o.id) + '"><span><b class="mn-tt">' + (o.d9 ? fmt(o.d9) : esc(o.number)) + '</b><small>' + narxB(o) + '</small></span>' +
-            '<span><b>' + esc(o.name || '—') + '</b><small>' + esc(o.phone || '') + '</small></span><span>' + (o.tolov === 'installment' ? '🗓 ' + o.oy + ' oy<small>' + (o.usd ? '$' + son(o.oylik) : son(o.oylik) + ' so‘m') + 'dan</small>' : 'Naqd') + '</span>' +
+            '<span><b>' + esc(o.name || '—') + '</b><small>' + esc(o.phone || '') + '</small></span><span>' + (o.tolov === 'installment' ? '🗓 ' + o.oy + ' oy<small>' + (o.ousd ? '$' + son(o.oylik) : son(o.oylik) + ' so‘m') + 'dan</small>' : 'Naqd') + '</span>' +
             '<span>' + holPill(o.status) + '</span><span title="' + sana(o.vaqt) + '">' + qachon(o.vaqt) + '</span></button>').join('')
           : '<div class="mn-bosh"><small>' + (O.length ? 'Bu filtrda buyurtma yo‘q' : 'Hali buyurtma yo‘q') + '</small></div>') + '</div>' +
           (OL.length > S.sko ? '<button type="button" class="mn-btn mn-btn-w" data-mn="syana">Yana ko‘rsatish (' + son(OL.length - S.sko) + ')</button>' : '')) +
@@ -127,7 +127,7 @@
     return ov;
   }
   const qator2 = (k, v) => '<div class="mn-dk"><small>' + k + '</small><b>' + v + '</b></div>';
-  const buyKart = (o) => '<div class="mn-bk"><div><b class="mn-tt">' + (o.d9 ? '+998 ' + fmt(o.d9) : esc(o.number)) + '</b><small>' + narxB(o) + ' · ' + (o.tolov === 'installment' ? o.oy + ' oy, ' + (o.usd ? '$' + son(o.oylik) : son(o.oylik) + ' so‘m') + 'dan' : 'naqd') + ' · ' + sana(o.vaqt) + '</small></div>' + holPill(o.status) + '</div>';
+  const buyKart = (o) => '<div class="mn-bk"><div><b class="mn-tt">' + (o.d9 ? '+998 ' + fmt(o.d9) : esc(o.number)) + '</b><small>' + narxB(o) + ' · ' + (o.tolov === 'installment' ? o.oy + ' oy, ' + (o.ousd ? '$' + son(o.oylik) : son(o.oylik) + ' so‘m') + 'dan' : 'naqd') + ' · ' + sana(o.vaqt) + '</small></div>' + holPill(o.status) + '</div>';
   async function mijozOyna(id){
     const ov = oynaYasa();
     const ram = (m, l, kut) => {
@@ -156,7 +156,7 @@
     const mj = S.st.mijozlar.find((m) => (o.tg && m.id === o.tg) || (o.tel && m.tel === o.tel));
     const ov = oynaYasa();
     ov.innerHTML = '<div class="mn-m mn-mj" role="dialog" aria-modal="true"><header class="mn-m-h"><div><span>Buyurtma</span><h3 class="mn-tt">' + (o.d9 ? '+998 ' + fmt(o.d9) : esc(o.number)) + '</h3></div><button type="button" class="mn-ikb" data-y aria-label="Yopish">' + ic('x') + '</button></header>' +
-      '<div class="mn-dg">' + qator2('Holat', holPill(o.status)) + qator2('Narx', narxB(o)) + qator2('To‘lov', o.tolov === 'installment' ? 'Bo‘lib to‘lash · ' + o.oy + ' oy · ' + (o.usd ? '$' + son(o.oylik) : son(o.oylik) + ' so‘m') + 'dan' : 'Naqd') +
+      '<div class="mn-dg">' + qator2('Holat', holPill(o.status)) + qator2('Narx', narxB(o)) + qator2('To‘lov', o.tolov === 'installment' ? 'Bo‘lib to‘lash · ' + o.oy + ' oy · ' + (o.ousd ? '$' + son(o.oylik) : son(o.oylik) + ' so‘m') + 'dan' : 'Naqd') +
         qator2('Operator', esc(o.operator || '—')) + qator2('Mijoz', esc(o.name || '—')) + qator2('Telefon', esc(o.phone || '—')) + qator2('Viloyat', esc(o.region || '—')) + qator2('Sana', sana(o.vaqt)) + '</div>' +
       '<div class="mn-izoh2">Holat asosiy «Buyurtmalar» bo‘limida o‘zgartiriladi — mijozga bot orqali avtomatik xabar boradi.</div>' +
       '<div class="mn-m-f"><button type="button" class="mn-btn" data-y>Yopish</button>' + (mj ? '<button type="button" class="mn-btn mn-btn-a" data-mj2="' + mj.id + '">Mijoz ma’lumoti' + (mj.username ? ' · @' + esc(mj.username) : '') + '</button>' : '') + '</div></div>';
@@ -179,7 +179,7 @@
         '<button type="button" data-gf="' + t[0] + '" class="' + (S.gf === t[0] ? 'on' : '') + '">' + t[1] + ' <i>' + t[2] + '</i></button>').join('') + '</div>' +
       '<div class="mn-grid">' + (S.narxlar.length ? S.narxlar.filter((x) => gfMos(x, S.gf)).map((x) =>
         '<button type="button" class="mn-pc" data-narx="' + x.price + '">' + (x.e ? '<s class="mn-pc-e">' + nq(x.price < 0 ? -x.e : x.e) + '</s>' : '') + '<span class="mn-pc-p">' + nq(x.price) + (x.price < 0 ? '' : ' <small>so‘m</small>') + '</span>' +
-        (x.m ? '<span class="mn-pc-m">🗓 24 oy: ' + nq(x.price < 0 ? -x.m : x.m) + ' dan</span>' : '') +
+        (x.m ? '<span class="mn-pc-m">🗓 24 oy: ' + oyN(x.m, x.mu) + 'dan</span>' : '') +
         '<span class="mn-pc-s"><b>' + son(x.n || 0) + '</b> sotuvda' + (x.b ? ' · <i>' + son(x.b) + ' band</i>' : '') + (x.a ? ' · <em>' + son(x.a) + ' aksiya</em>' : '') + '</span>' +
         ((S.gf === 'baza' || S.gf === 'diler' || x.dl) ? '<span class="mn-pc-mb"><span class="mn-mb">🏢 ' + son((x.n || 0) + (x.b || 0) - (x.dl || 0)) + ' baza</span>' + (x.dl ? '<span class="mn-mb dl">🤝 ' + son(x.dl) + ' diler</span>' : '') + '</span>' : '') +
         '<span class="mn-pc-ar">' + ic('ar') + '</span></button>').join('') :
@@ -220,7 +220,7 @@
       '<div class="mn-nh"><button type="button" class="mn-ikb" data-mn="orqa" aria-label="Orqaga">' + ic('l') + '</button>' +
         '<div class="mn-nh-t"><small>Narx</small><h2>' + nq(S.joriy) + (S.joriy < 0 ? '' : ' <span>so‘m</span>') + '</h2></div>' +
         '<div class="mn-nh-r"><button type="button" class="mn-btn" data-mn="eski" title="Ilovada narx ustida chizilgan holda ko‘rinadi">' + ic('tag') + (eskiOl() ? 'Eski narx: <s>' + son(eskiOl()) + '</s>' : 'Eski narx qo‘yish') + '</button>' +
-        '<button type="button" class="mn-btn" data-mn="bolib" title="24 oylik bo‘lib to‘lash — oylik summa">🗓 ' + (bolibOl() ? '24 oy: ' + nq(S.joriy < 0 ? -bolibOl() : bolibOl()) + ' dan' : 'Bo‘lib to‘lash qo‘shish') + '</button>' +
+        '<button type="button" class="mn-btn" data-mn="bolib" title="24 oylik bo‘lib to‘lash — oylik summa">🗓 ' + (bolibOl() ? '24 oy: ' + oyN(bolibOl(), bolibU()) + 'dan' : 'Bo‘lib to‘lash qo‘shish') + '</button>' +
         '<button type="button" class="mn-btn mn-btn-a" data-mn="qosh">' + ic('plus') + 'Raqam qo‘shish</button></div></div>' +
       '<div class="mn-bar"><div class="mn-seg">' + [['hammasi', 'Hammasi', L.length], ['sotuvda', 'Sotuvda', n], ['band', 'Band', b], ['aksiya', 'Aksiya', a], ['baza', '🏢 Baza', L.length - dl], ['diler', '🤝 Diler', dl]].map((t) =>
         '<button type="button" data-flt="' + t[0] + '" class="' + (S.filtr === t[0] ? 'on' : '') + '">' + t[1] + ' <i>' + son(t[2]) + '</i></button>').join('') + '</div>' +
@@ -246,6 +246,9 @@
 
   const eskiOl = () => { const x = S.narxlar.find((n) => n.price === S.joriy); return x && x.e ? x.e : 0; };
   const bolibOl = () => { const x = S.narxlar.find((n) => n.price === S.joriy); return x && x.m ? x.m : 0; };
+  /* V381: oylik summa valyutasi alohida (x.mu = dollar) */
+  const bolibU = () => { const x = S.narxlar.find((n) => n.price === S.joriy); return x && x.m ? !!x.mu : S.joriy < 0; };
+  const oyN = (v, u) => u ? '$' + son(v) : son(v) + ' so‘m';
 
   /* ---------- V344: kanalga yuborish oynasi ---------- */
   function kanalOyna(d9s){
@@ -302,6 +305,25 @@
     }catch(e){ toast(e.message, 'err'); }
   }
 
+  /* V381: bo'lib to'lash oynasi — oylik summa va uning valyutasi (asosiy narxdan alohida) */
+  function bolibOyna(){
+    const ov = document.createElement('div'); ov.className = 'mn-ov'; document.body.appendChild(ov);
+    const yop = () => ov.remove(); ov.addEventListener('mousedown', (e) => { if(e.target === ov) yop(); });
+    ov.innerHTML = '<div class="mn-m" role="dialog" aria-modal="true"><header class="mn-m-h"><div><span>Narx: ' + nm(S.joriy) + ' (katalogda)</span><h3>Bo‘lib to‘lash — 24 oylik oylik summa</h3></div><button type="button" class="mn-ikb" data-y aria-label="Yopish">' + ic('x') + '</button></header>' +
+      '<div class="mn-2 mn-2v"><label class="mn-f"><span>Oylik summa (24 oy)</span><input id="mnBo" inputmode="numeric" placeholder="392 000" value="' + (bolibOl() ? son(bolibOl()) : '') + '"></label>' +
+      '<label class="mn-f"><span>Valyuta</span><select id="mnBv"><option value="som"' + (bolibU() ? '' : ' selected') + '>so‘m</option><option value="usd"' + (bolibU() ? ' selected' : '') + '>$ dollar</option></select></label></div>' +
+      '<small class="mn-izoh" id="mnBs"></small>' +
+      '<div class="mn-izoh2">Asosiy narx katalogda o‘z valyutasida chiqadi. Oylik to‘lov esa faqat «Bo‘lib to‘lash» bo‘limida shu yerda tanlangan valyutada ko‘rinadi.</div>' +
+      '<div class="mn-m-f">' + (bolibOl() ? '<button type="button" class="mn-btn mn-btn-q" id="mnBx">Olib tashlash</button>' : '') + '<button type="button" class="mn-btn" data-y>Bekor</button><button type="button" class="mn-btn mn-btn-a" id="mnBk">Saqlash</button></div></div>';
+    const i = $('#mnBo', ov), vv = $('#mnBv', ov);
+    const kor = () => { const v = +i.value.replace(/\D/g, ''); i.value = v ? son(v) : ''; const u = vv.value === 'usd'; $('#mnBs', ov).textContent = v ? '6 oy: ' + oyN(oyH(v, 6, u), u) + ' · 12 oy: ' + oyN(oyH(v, 12, u), u) + ' · 24 oy: ' + oyN(v, u) + ' (oyiga)' : ''; };
+    i.addEventListener('input', kor); vv.addEventListener('change', kor); kor(); i.focus();
+    $$('[data-y]', ov).forEach((b) => b.addEventListener('click', yop));
+    const saq = async (m24) => { try{ const j = await api('bolib', { price: S.joriy, m24, mcur: vv.value }); S.narxlar = j.narxlar || S.narxlar; narxChiz(); toast(m24 ? 'Bo‘lib to‘lash saqlandi' : 'Bo‘lib to‘lash olib tashlandi', 'ok'); yop(); } catch(e){ toast(e.message, 'err'); } };
+    $('#mnBk', ov).addEventListener('click', () => { const v = +i.value.replace(/\D/g, ''); if(!v){ toast('Oylik summani yozing', 'err'); i.focus(); return; } saq(v); });
+    const x = $('#mnBx', ov); if(x) x.addEventListener('click', () => saq(0));
+  }
+
   /* V379: bo'lib to'lash hisobi — ilova va server bilan bir xil */
   function oyH(m24, oy, usd){ const f = (S.sozlama && S.sozlama.foiz) || {}, f24 = +f[24] || 0, fm = +f[oy] || 0; if(oy === 24) return m24; const v = (m24 * 24) / (1 + f24 / 100) * (1 + fm / 100) / oy; return usd ? Math.ceil(v - 1e-6) : Math.ceil(v / 1000 - 1e-6) * 1000; }
 
@@ -348,17 +370,22 @@
         '<label class="mn-ck"><input type="checkbox" id="mnA"><span>Aksiya</span></label></div>' +
         '<label class="mn-f" id="mnEw" hidden><span>Aksiya: eski narx (ilovada ustidan chizilgan holda chiqadi)</span><input id="mnE" inputmode="numeric" placeholder="5 500 000" value="' + (eskiOl() ? son(eskiOl()) : '') + '"></label>' +
         '<label class="mn-ck mn-ck-w"><input type="checkbox" id="mnB"' + (bolibOl() ? ' checked' : '') + '><span>Bo‘lib to‘lashga ham beriladi</span></label>' +
-        '<label class="mn-f" id="mnBw"' + (bolibOl() ? '' : ' hidden') + '><span>24 oylik bo‘lib to‘lash — OYLIK summa (6 va 12 oy foiz bo‘yicha o‘zi hisoblanadi)</span><input id="mnM" inputmode="numeric" placeholder="392 000" value="' + (bolibOl() ? son(bolibOl()) : '') + '"><small class="mn-izoh" id="mnMs"></small></label>' +
+        '<label class="mn-f" id="mnBw"' + (bolibOl() ? '' : ' hidden') + '><span>24 oylik bo‘lib to‘lash — OYLIK summa (6 va 12 oy foiz bo‘yicha o‘zi hisoblanadi)</span><div class="mn-2 mn-2v"><input id="mnM" inputmode="numeric" placeholder="392 000" value="' + (bolibOl() ? son(bolibOl()) : '') + '"><select id="mnMv" aria-label="Oylik summa valyutasi"><option value="som"' + (bolibU() ? '' : ' selected') + '>so‘m</option><option value="usd"' + (bolibU() ? ' selected' : '') + '>$ dollar</option></select></div><small class="mn-izoh" id="mnMs"></small><small class="mn-izoh">Asosiy narx katalogda o‘z valyutasida, oylik to‘lov esa «Bo‘lib to‘lash»da shu valyutada ko‘rinadi.</small></label>' +
         '<div class="mn-m-f"><button type="button" class="mn-btn" data-y>Bekor</button><button type="button" class="mn-btn mn-btn-a" id="mnSaq">' + ic('plus') + 'Qo‘shish</button></div></div>';
       $$('[data-y]', ov).forEach((b) => b.addEventListener('click', yop));
       $$('[data-rj]', ov).forEach((b) => b.addEventListener('click', () => { rejim = b.dataset.rj; chiz(); }));
       $$('[data-ms]', ov).forEach((b) => b.addEventListener('click', () => { S.manba = b.dataset.ms; $$('[data-ms]', ov).forEach((y) => y.classList.toggle('on', y === b)); }));
-      $$('[data-pp]', ov).forEach((b) => b.addEventListener('click', () => { $('#mnP', ov).value = son(Math.abs(b.dataset.pp)); $('#mnV', ov).value = +b.dataset.pp < 0 ? 'usd' : 'som'; }));
+      $$('[data-pp]', ov).forEach((b) => b.addEventListener('click', () => { $('#mnP', ov).value = son(Math.abs(b.dataset.pp)); $('#mnV', ov).value = +b.dataset.pp < 0 ? 'usd' : 'som'; $('#mnV', ov).dispatchEvent(new Event('change')); }));
       const ak = $('#mnA', ov); ak.addEventListener('change', () => { $('#mnEw', ov).hidden = !ak.checked; });
       const bb = $('#mnB', ov); bb.addEventListener('change', () => { $('#mnBw', ov).hidden = !bb.checked; hisobKor(); });
-      const mi = $('#mnM', ov), hisobKor = () => { const v = +mi.value.replace(/\D/g, ''); mi.value = v ? son(v) : ''; const u = $('#mnV', ov).value === 'usd' ? '$' : '';
+      const mi = $('#mnM', ov), hisobKor = () => { const v = +mi.value.replace(/\D/g, ''); mi.value = v ? son(v) : ''; const u = $('#mnMv', ov).value === 'usd' ? '$' : '';
         $('#mnMs', ov).textContent = v ? '6 oy: ' + u + son(oyH(v, 6, !!u)) + ' · 12 oy: ' + u + son(oyH(v, 12, !!u)) + ' · 24 oy: ' + u + son(v) + (u ? '' : ' so‘m') + ' (oyiga)' : ''; };
       mi.addEventListener('input', hisobKor); hisobKor();
+      /* V381: oylik valyutasi — qo'lda tanlanmaguncha narx valyutasiga ergashadi; tanlansa alohida qoladi */
+      const mv = $('#mnMv', ov); let mvQol = !!bolibOl();
+      mv.addEventListener('change', () => { mvQol = true; hisobKor(); });
+      const ergash = () => { if(!mvQol){ mv.value = $('#mnV', ov).value; hisobKor(); } };
+      $('#mnV', ov).addEventListener('change', ergash); ergash();
       const ei = $('#mnE', ov); ei.addEventListener('input', () => { const v = ei.value.replace(/\D/g, ''); ei.value = v ? son(v) : ''; });
       const p = $('#mnP', ov); p.addEventListener('input', () => { const v = p.value.replace(/\D/g, ''); p.value = v ? son(v) : ''; });
       const k = $('#mnK', ov); if(k) k.addEventListener('input', () => { const n = k.value.split(/[\n,;]+/).filter((t) => { let d = t.replace(/\D/g, ''); if(d.length === 12 && d.indexOf('998') === 0) d = d.slice(3); return d.length === 9; }).length; $('#mnKs', ov).textContent = son(n) + ' ta raqam aniqlandi'; });
@@ -382,10 +409,12 @@
         /* aksiya eski narxi va bo'lib to'lash summasi — shu narx guruhiga */
         if(j.qoshildi || S.narxlar.some((x) => x.price === price)){
           if(eski){ try{ const e2 = await api('eski', { price, eski }); S.narxlar = e2.narxlar || S.narxlar; }catch(er){ toast(er.message, 'err'); } }
-          if(m24){ try{ const b2 = await api('bolib', { price, m24 }); S.narxlar = b2.narxlar || S.narxlar; }catch(er){ toast(er.message, 'err'); } }
+          if(m24){ try{ const b2 = await api('bolib', { price, m24, mcur: $('#mnMv', ov).value }); S.narxlar = b2.narxlar || S.narxlar; }catch(er){ toast(er.message, 'err'); } }
         }
         let m = son(j.qoshildi) + ' ta raqam qo‘shildi';
-        if(j.takrorSoni) m += ' · ' + son(j.takrorSoni) + ' tasi bazada bor edi' + (j.takror[0] ? ' (' + fmt(j.takror[0].d) + ' — ' + nm(j.takror[0].price) + ')' : '');
+        if(j.takrorSoni) m += ' · ' + son(j.takrorSoni) + ' tasi bazada bor — tashlab ketildi' + (j.takror[0] ? ' (' + fmt(j.takror[0].d) + ' — ' + nm(j.takror[0].price) + (j.takrorSoni > 1 ? ' va boshqalar' : '') + ')' : '');
+        if(j.ichkiSoni) m += ' · ro‘yxatda ' + son(j.ichkiSoni) + ' ta qayta yozilgan — bittasi olindi';
+        if(j.tozalandi) m += ' · bazadagi ' + son(j.tozalandi) + ' ta takror tozalandi';
         if(j.xatoSoni) m += ' · ' + son(j.xatoSoni) + ' qator tushunilmadi';
         toast(m, j.qoshildi ? 'ok' : 'err');
         if(rejim === 'dona' && j.qoshildi){ $('#mnD', ov).value = ''; $('#mnD', ov).focus(); btn.disabled = false; btn.innerHTML = ic('plus') + 'Qo‘shish'; }
@@ -418,11 +447,7 @@
       if(x.dataset.mn === 'bot'){ botOyna(); return; }
       if(x.dataset.mn === 'soz'){ sozOyna(); return; }
       if(x.dataset.mn === 'bolib'){
-        const v = prompt('24 oylik bo‘lib to‘lash — OYLIK summa' + (S.joriy < 0 ? ' ($)' : ' (so‘m)') + '.\n6 va 12 oy foiz bo‘yicha o‘zi hisoblanadi. O‘chirish uchun bo‘sh qoldiring:', bolibOl() ? son(bolibOl()) : '');
-        if(v === null) return;
-        try{ const j = await api('bolib', { price: S.joriy, m24: String(v).replace(/\D/g, '') }); S.narxlar = j.narxlar || S.narxlar; narxChiz(); toast(+String(v).replace(/\D/g, '') ? 'Bo‘lib to‘lash qo‘shildi' : 'Bo‘lib to‘lash olib tashlandi', 'ok'); }
-        catch(e2){ toast(e2.message, 'err'); }
-        return;
+        bolibOyna(); return;
       }
       if(x.dataset.mn === 'yana'){ S.ko += 300; narxChiz(); return; }
       if(x.dataset.mn === 'eski'){

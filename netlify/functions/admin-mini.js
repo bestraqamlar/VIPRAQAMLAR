@@ -67,6 +67,16 @@ async function ozgartir(kalitlar, hammasi, ish) {
     const P = {};
     snaps.forEach((s, i) => { P[keys[i]] = { arr: s.exists ? B.och(s.data().rows) : [], ozg: false }; });
     const natija = await ish(P);
+    /* V381: bitta raqam bazada ikki marta turmaydi — barcha narxlar o'qilgan bo'lsa, takrorlar o'chiriladi (birinchisi qoladi) */
+    if (hammasi) {
+      const kor = new Set(); let toz = 0;
+      for (const k of keys) {
+        const eski = P[k].arr.length;
+        P[k].arr = P[k].arr.filter((x) => { if (kor.has(x.d)) return false; kor.add(x.d); return true; });
+        if (P[k].arr.length !== eski) { toz += eski - P[k].arr.length; P[k].ozg = true; }
+      }
+      if (natija && toz) natija.tozalandi = toz;
+    }
     for (const k of keys) {
       if (!P[k].ozg) continue;
       const arr = P[k].arr, price = +k.slice(1), sq = B.sanoq(arr);
@@ -92,14 +102,14 @@ async function qosh(b) {
   return ozgartir([k], true, async (P) => {
     const bor = new Map();
     for (const kk of Object.keys(P)) for (const x of P[kk].arr) bor.set(x.d, +kk.slice(1));
-    const takror = [], ichki = new Set(); let qoshildi = 0;
+    const takror = [], ichki = new Set(); let qoshildi = 0, ichkiSoni = 0;
     for (const d of roy) {
-      if (ichki.has(d)) continue; ichki.add(d);
+      if (ichki.has(d)) { ichkiSoni++; continue; } ichki.add(d);
       if (bor.has(d)) { takror.push({ d, price: bor.get(d) }); continue; }
       P[k].arr.unshift({ d, o: opQol >= 0 ? opQol : B.opAniqla(d), f: ak }); qoshildi++;
     }
     if (qoshildi) P[k].ozg = true;
-    return { qoshildi, takror: takror.slice(0, 200), takrorSoni: takror.length, xato: xatolar.slice(0, 50), xatoSoni: xatolar.length, price };
+    return { qoshildi, ichkiSoni, takror: takror.slice(0, 200), takrorSoni: takror.length, xato: xatolar.slice(0, 50), xatoSoni: xatolar.length, price };
   });
 }
 
@@ -218,7 +228,7 @@ function buyQisqa(sn) {
   const o = sn.data() || {};
   return { id: sn.id, number: o.number || '', d9: o.miniD9 || String(o.number || '').replace(/\D/g, '').slice(-9), price: +o.price || 0, usd: o.currency === 'USD', name: o.name || '', phone: o.phone || '',
     tel: o.phoneNormalized || '', region: o.region || '', status: o.status || 'Yangi', vaqt: +o.createdAtSort || ms0(o.createdAt), tg: o.miniTg || '', tolov: o.paymentType || 'cash',
-    oy: +o.installmentMonths || 0, oylik: +o.monthlyPayment || 0, operator: o.operator || '' };
+    oy: +o.installmentMonths || 0, oylik: +o.monthlyPayment || 0, ousd: typeof o.miniOyUsd === 'boolean' ? o.miniOyUsd : (o.monthlyCurrency ? o.monthlyCurrency === 'USD' : o.currency === 'USD'), operator: o.operator || '' };
 }
 async function stat() {
   let mq = db.collection(B.MIJOZ);
@@ -307,7 +317,7 @@ exports.handler = async function (event) {
     if (a === 'kochir') {
       const price = narxOl(b.price), yangi = narxOl(b.yangi), k = B.pkey(price), k2 = B.pkey(yangi), s = d9lar(b);
       if (k === k2) throw xato('Yangi narx avvalgisi bilan bir xil');
-      const r = await ozgartir([k, k2], false, async (P) => {
+      const r = await ozgartir([k, k2], true, async (P) => {
         const ol = P[k].arr.filter((x) => s.has(x.d));
         P[k].arr = P[k].arr.filter((x) => !s.has(x.d));
         P[k2].arr = ol.concat(P[k2].arr);
@@ -333,12 +343,16 @@ exports.handler = async function (event) {
     /* V379: bo'lib to'lash — narx guruhiga 24 oylik oylik summa (0 — o'chirish) */
     if (a === 'bolib') {
       const price = narxOl(b.price), m = Math.round(+String(b.m24 || 0).replace(/[^\d.]/g, '') || 0);
-      if (m && m * 24 < Math.abs(price) * 0.5) throw xato('24 oylik summa juda kichik — tekshiring');
+      /* V381: oylik summa valyutasi alohida — b.mcur: 'usd' | 'som' (berilmasa narx valyutasi) */
+      const mu = b.mcur ? b.mcur === 'usd' : B.usdmi(price);
       const r = await db.runTransaction(async (tx) => {
         const ms = await tx.get(metaRef()); const meta = ms.exists ? ms.data() : { ver: 0, narxlar: {} };
         meta.narxlar = meta.narxlar || {}; const k = String(price);
         if (!meta.narxlar[k]) throw xato('Bu narxda raqam yo‘q');
-        if (m) meta.narxlar[k].m = m; else delete meta.narxlar[k].m;
+        const kurs = +((meta.sozlama || {}).kurs) || 12800;
+        if (m && (mu ? m * kurs : m) * 24 < B.somga(price, kurs) * 0.5) throw xato('24 oylik summa juda kichik — valyutani tekshiring');
+        if (mu && m > 1000000) throw xato('Dollar oylik summa juda katta — valyutani tekshiring');
+        if (m) { meta.narxlar[k].m = m; if (mu) meta.narxlar[k].mu = true; else delete meta.narxlar[k].mu; } else { delete meta.narxlar[k].m; delete meta.narxlar[k].mu; }
         meta.ver = (+meta.ver || 0) + 1; meta.updatedAt = Date.now(); tx.set(metaRef(), meta);
         return { ver: meta.ver, narxlar: royxat(meta) };
       });
