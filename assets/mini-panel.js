@@ -92,7 +92,7 @@
       '<section class="mn-hero mn-sh"><div class="mn-hero-t"><div><span class="mn-kick">' + ic('tg') + 'Yangi Telegram ilova · statistika</span><h2>Mijozlar va buyurtmalar</h2>' +
         '<p>Bot va ilova orqali kirgan har bir odam, Telegram username’i bilan. Ustiga bosing — to‘liq ma’lumot.</p></div>' +
         '<div class="mn-hero-b"><span class="mn-upd">Yangilangan: ' + sana(S.st.vaqt).slice(11) + '</span><button type="button" class="mn-btn mn-btn-g" data-mn="syangi"><svg viewBox="0 0 24 24" aria-hidden="true">' + IC2.rf + '</svg>Yangilash</button></div></div>' +
-        '<div class="mn-sks">' + kpi(IC2.us, son(M.length), 'Botga kirgan', 'bugun +' + son(mBug) + ' · 7 kun +' + son(m7)) + kpi(IC2.ok, son(royx), 'Ro‘yxatdan o‘tgan', 'telefon + viloyat') +
+        '<div class="mn-sks">' + kpi(IC2.us, son(M.length), 'Botga kirgan', 'bugun +' + son(mBug) + ' · 7 kun +' + son(m7)) + kpi(IC2.ok, son(royx), 'Ro‘yxatdan o‘tgan', 'telefon + viloyat · 📲 ' + son(M.filter((m) => m.bes).length) + ' bosh ekranda') +
           kpi(IC2.bag, son(O.length), 'Buyurtmalar', 'bugun ' + son(oBug) + ' · faol ' + son(faolB)) + kpi(IC2.sum, son(sumS) + (sumU ? ' <small>+ $' + son(sumU) + '</small>' : ''), 'Yakunlangan savdo, so‘m', son(yak.length) + ' ta yakunlandi') + '</div></section>' +
       '<div class="mn-s2">' +
         '<section class="mn-pn"><header><h3>Buyurtma holatlari</h3><small>bosing — shu holatdagilar</small></header><div class="mn-hl2">' + holat.map((h) =>
@@ -138,7 +138,7 @@
         (m.bio ? '<div class="mn-bio">' + esc(m.bio) + '</div>' : '') +
         '<div class="mn-dg">' + qator2('Telefon', telK(m.tel) + (m.tel ? (m.telTasdiq ? ' <em class="ok">✓ tasdiqlangan</em>' : ' <em>qo‘lda yozilgan</em>') : '')) + qator2('Viloyat', esc(m.vil || '—')) +
           qator2('Telegram’dagi ismi', esc(m.tgIsm || '—')) + qator2('Holati', m.tel && m.vil ? '<em class="ok">Ro‘yxatdan o‘tgan</em>' : '<em>Ro‘yxatdan to‘liq o‘tmagan</em>') +
-          qator2('Birinchi kirgan', sana(m.yaratildi)) + qator2('Oxirgi faollik', qachon(m.oxirgi)) + qator2('Ilovani ochgan', m.ochdi ? son(m.ochdi) + ' marta' : '—') + qator2('Qayerdan', m.manba === 'ilova' ? 'Ilova' : 'Bot') + '</div>' +
+          qator2('Birinchi kirgan', sana(m.yaratildi)) + qator2('Oxirgi faollik', qachon(m.oxirgi)) + qator2('Ilovani ochgan', m.ochdi ? son(m.ochdi) + ' marta' : '—') + qator2('Qayerdan', m.manba === 'ilova' ? 'Ilova' : 'Bot') + qator2('Bosh ekranda', m.bes ? '<em class="ok">📲 Ha, ikonka qo‘shgan</em>' : 'Yo‘q') + '</div>' +
         '<div class="mn-dh"><h4>Buyurtmalari</h4><span>' + (l ? son(l.length) + ' ta' : '…') + '</span></div>' +
         '<div class="mn-bkl">' + (l ? (l.length ? l.map(buyKart).join('') : '<div class="mn-bosh"><small>Buyurtma bermagan</small></div>') : '<div class="mn-yukl"><span></span><span></span><span></span></div>') + '</div>' +
         '<div class="mn-m-f">' + (m.tel ? '<a class="mn-btn" href="tel:+998' + m.tel + '">📞 Qo‘ng‘iroq</a>' : '') +

@@ -222,7 +222,7 @@ function mijozQisqa(sn) {
   const d = sn.data() || {};
   const ct = sn.createTime && sn.createTime.toMillis ? sn.createTime.toMillis() : 0;
   return { id: sn.id, ism: d.ism || d.tgIsm || '', tgIsm: d.tgIsm || '', username: d.username || '', tel: d.tel || '', telTasdiq: !!d.telTasdiq, vil: d.vil || '',
-    yaratildi: ms0(d.yaratildi) || ct || ms0(d.yangilandi), oxirgi: ms0(d.oxirgi) || ms0(d.yangilandi), ochdi: +d.ochdi || 0, manba: d.manba || '', til: d.til || '', premium: !!d.premium, bio: d.bio || '' };
+    yaratildi: ms0(d.yaratildi) || ct || ms0(d.yangilandi), oxirgi: ms0(d.oxirgi) || ms0(d.yangilandi), ochdi: +d.ochdi || 0, manba: d.manba || '', til: d.til || '', premium: !!d.premium, bes: !!d.bes, bio: d.bio || '' };
 }
 function buyQisqa(sn) {
   const o = sn.data() || {};
@@ -232,7 +232,7 @@ function buyQisqa(sn) {
 }
 async function stat() {
   let mq = db.collection(B.MIJOZ);
-  if (typeof mq.select === 'function') mq = mq.select('ism', 'tgIsm', 'username', 'tel', 'telTasdiq', 'vil', 'yaratildi', 'yangilandi', 'oxirgi', 'ochdi', 'manba', 'til', 'premium');
+  if (typeof mq.select === 'function') mq = mq.select('ism', 'tgIsm', 'username', 'tel', 'telTasdiq', 'vil', 'yaratildi', 'yangilandi', 'oxirgi', 'ochdi', 'manba', 'til', 'premium', 'bes');
   const [msn, osn] = await Promise.all([
     mq.limit(20000).get(),
     db.collection('orders').where('catalogType', '==', 'Telegram ilova').limit(5000).get()

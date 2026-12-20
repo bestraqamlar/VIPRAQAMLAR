@@ -156,7 +156,7 @@ exports.handler = async function (event) {
         /* V365: birinchi ekran uchun aralash ro'yxat ham shu javobda (bitta so'rov — tezroq) */
         const out = { ok: true, ver: m.ver || 0, narxlar, sz };
         if (q.ar != null && q.ar !== '') { const { list } = await hammasi(); out.aralash = aralash(list, Math.max(0, Math.min(23, Math.round(+q.ar || 0))), 360); }
-        return javob(200, out, kesh(2, 20));
+        return javob(200, out, kesh(5, 120));
       }
       if (q.a === 'narx') {
         const p = Math.round(+q.p || 0); if (!p) return javob(400, { ok: false, error: 'Narx yo‘q' });
@@ -218,6 +218,13 @@ exports.handler = async function (event) {
       return javob(200, { ok: true, ism: d.ism || u.ism || '', tel: d.tel || '', vil: d.vil || '' });
     }
     /* V382: profil — mijoz o'z ma'lumotini tahrirlaydi (faqat Telegram imzosi bilan) */
+    /* V386: mijoz ilovani telefon bosh ekraniga qo'shdi (statistika uchun) */
+    if (b.a === 'bes') {
+      const u = B.initData(b.initData, process.env.MINI_BOT_TOKEN);
+      if (!u) return javob(200, { ok: false });
+      await db.collection(B.MIJOZ).doc(u.id).set({ bes: true, besVaqt: Date.now() }, { merge: true });
+      return javob(200, { ok: true });
+    }
     if (b.a === 'menSaqla') {
       const u = B.initData(b.initData, process.env.MINI_BOT_TOKEN);
       if (!u) return javob(200, { ok: false });
