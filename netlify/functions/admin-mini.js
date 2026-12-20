@@ -192,6 +192,11 @@ async function botHolat(ulash) {
       qosh('Kanal: ' + (c.result.title || chat), admin, admin ? 'bot admin, post joylay oladi' : 'Botni kanalga admin qiling va «Xabar joylash» huquqini yoqing');
     }
   }
+  /* V358: majburiy obuna kanali — bot admin bo'lmasa obunani tekshira olmaydi */
+  const ob = String(process.env.MINI_OBUNA_KANAL || '@vip_raqamlar_uz').trim();
+  const om = await tgApi('getChatMember', { chat_id: ob, user_id: me.result.id });
+  const oa = om && om.ok && om.result.status === 'administrator';
+  qosh('Majburiy obuna: ' + ob, oa, oa ? 'bot admin — obuna tekshiriladi' : 'Botni ' + ob + ' kanaliga admin qiling (aks holda obuna tekshirilmaydi)');
   return { tekshiruv: q, tayyor: q.every((x) => x.ok), bot: BOT_NOMI, natija: natija ? Object.keys(natija).reduce((o, k) => (o[k] = !!(natija[k] && natija[k].ok), o), {}) : null };
 }
 

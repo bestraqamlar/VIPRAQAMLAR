@@ -31,6 +31,7 @@ if (!admin.apps.length) {
   } catch (e) {}
 }
 const db = admin.apps.length ? admin.firestore() : null;
+let MENYU_OK = false, WH_OK = false;
 try { if (db) db.settings({ preferRest: true }); } catch (e) {}
 const TG = 'https://api.telegram.org/bot';
 const sayt = () => (process.env.URL || process.env.SITE_URL || 'https://vipraqamlar.uz').replace(/\/+$/, '');
@@ -51,27 +52,33 @@ async function tg(metod, body) {
 
 /* kir: 'q7777' (qidiruv) yoki 'n901234567' (kanal postidagi raqam); eski chaqiriqlarda faqat raqamlar */
 const ilova = (q) => { q = String(q || ''); if (/^n\d{9}$/.test(q)) return sayt() + '/mini?n=' + q.slice(1); q = q.replace(/^q/, ''); return sayt() + '/mini' + (q ? '?q=' + q : ''); };
-const yorliq = (q) => /^n\d{9}$/.test(String(q || '')) ? '📱 +998 ' + MB.fmt(q.slice(1)) + ' — ko‘rish' : (q ? '🔎 «' + String(q).replace(/^q/, '') + '» raqamlarini ko‘rish' : '📱 Ilovani ochish');
+const yorliq = (q) => /^n\d{9}$/.test(String(q || '')) ? '📱 +998 ' + MB.fmt(q.slice(1)) : (q ? '🔎 «' + String(q).replace(/^q/, '') + '» — ko‘rish' : '📱 Raqam tanlash');
 const tugma = (matn, q) => ({ inline_keyboard: [[{ text: matn, web_app: { url: ilova(q) } }]] });
 
 function salom(ism) {
   return '👋 Assalomu alaykum' + (ism ? ', <b>' + esc(ism) + '</b>' : '') + '!\n\n' +
-    '<b>VIP RAQAMLAR</b> — chiroyli va oson eslab qolinadigan raqamlar.\n\n' +
-    '🔎 Raqamni istalgan raqamlari bo‘yicha toping\n' +
-    '✨ Chiroyli naqshlar: 7777, 4545, 1234…\n' +
-    '💰 Narx va operator bo‘yicha tanlang\n' +
-    '⚡ 1 daqiqada buyurtma bering — menejer o‘zi qo‘ng‘iroq qiladi\n\n' +
-    'Pastdagi tugmani bosing 👇';
+    'Chiroyli raqamni tanlang va bir zumda buyurtma bering — menejer o‘zi qo‘ng‘iroq qiladi.';
 }
+
+/* V358: majburiy obuna — kanal (bot kanalda admin bo'lishi kerak) */
+const OBUNA = () => String(process.env.MINI_OBUNA_KANAL || '@vip_raqamlar_uz').trim();
+const obunaHavola = () => 'https://t.me/' + OBUNA().replace(/^@/, '');
+async function obunami(userId) {
+  const r = await tg('getChatMember', { chat_id: OBUNA(), user_id: Number(userId) });
+  if (!r || !r.ok || !r.result) { console.error('OBUNA tekshirilmadi:', r && r.description); return true; } /* tekshirib bo'lmasa — to'smaymiz */
+  return ['creator', 'administrator', 'member'].indexOf(r.result.status) > -1 || (r.result.status === 'restricted' && r.result.is_member);
+}
+const obunaTugma = () => ({ inline_keyboard: [[{ text: '📢 Kanalga obuna bo‘lish', url: obunaHavola() }], [{ text: '✅ Obuna bo‘ldim', callback_data: 'obuna' }]] });
 
 async function sozlash() {
   const url = sayt() + '/.netlify/functions/mini-bot-webhook';
   const r = {};
-  r.webhook = await tg('setWebhook', { url, secret_token: process.env.MINI_BOT_SECRET, allowed_updates: ['message'], drop_pending_updates: true });
-  r.menyu = await tg('setChatMenuButton', { menu_button: { type: 'web_app', text: 'Raqamlar', web_app: { url: ilova() } } });
-  r.buyruqlar = await tg('setMyCommands', { commands: [{ command: 'start', description: 'Raqamlarni ochish' }] });
-  r.qisqa = await tg('setMyShortDescription', { short_description: 'Chiroyli raqamlar katalogi — qidiring, tanlang, 1 daqiqada buyurtma bering.' });
-  r.tavsif = await tg('setMyDescription', { description: 'VIP RAQAMLAR — chiroyli va oson eslab qolinadigan telefon raqamlari.\n\n🔎 Istalgan raqamlari bo‘yicha qidiruv\n✨ Chiroyli naqshlar\n💰 Narx va operator bo‘yicha tanlash\n⚡ 1 daqiqada buyurtma\n\n«Start» ni bosing.' });
+  r.webhook = await tg('setWebhook', { url, secret_token: process.env.MINI_BOT_SECRET, allowed_updates: ['message', 'callback_query'], drop_pending_updates: true });
+  /* V354: doimiy «Raqamlar» menyu tugmasi kerak emas — ilova ro'yxatdan o'tgach xabar tugmasi bilan beriladi */
+  r.menyu = await tg('setChatMenuButton', { menu_button: { type: 'default' } });
+  r.buyruqlar = await tg('setMyCommands', { commands: [{ command: 'start', description: 'Raqam tanlash' }] });
+  r.qisqa = await tg('setMyShortDescription', { short_description: 'Chiroyli raqamlar — tanlang va bir zumda buyurtma bering.' });
+  r.tavsif = await tg('setMyDescription', { description: 'VIP RAQAMLAR — chiroyli telefon raqamlari.\n\nRaqam tanlang, buyurtma bering — menejer o‘zi qo‘ng‘iroq qiladi.\n\n«Start» ni bosing.' });
   return r;
 }
 
@@ -92,6 +99,13 @@ exports.handler = async function (event) {
   if (!SECRET || kelgan !== SECRET) return javob(200, { ok: true });
 
   let u = {}; try { u = JSON.parse(event.body || '{}'); } catch (e) {}
+  /* V358: eski webhook faqat 'message' olardi — «Obuna bo'ldim» tugmasi uchun callback_query ham kerak (bir marta o'zi tuzatiladi) */
+  if (!WH_OK) {
+    WH_OK = true;
+    try { const w = await tg('getWebhookInfo', {}); const au = (w && w.ok && w.result.allowed_updates) || [];
+      if (w && w.ok && w.result.url && au.indexOf('callback_query') < 0) await tg('setWebhook', { url: w.result.url, secret_token: SECRET, allowed_updates: ['message', 'callback_query'] }); } catch (e) {}
+  }
+  if (u.callback_query) return javob(200, await tugmaBosildi(u.callback_query));
   const m = u.message;
   if (!m || !m.chat || m.chat.type !== 'private') return javob(200, { ok: true });
   const chat = m.chat.id, ism = (m.from && m.from.first_name) || '', matn = String(m.text || '').trim();
@@ -102,25 +116,37 @@ exports.handler = async function (event) {
   if (ref) { try { const sn = await ref.get(); mj = sn.exists ? sn.data() : {}; } catch (e) {} }
   const saqla = async (o) => { Object.assign(mj, o); if (ref) { try { await ref.set(Object.assign({ yangilandi: Date.now() }, o), { merge: true }); } catch (e) {} } };
   const telSora = (izoh) => tg('sendMessage', { chat_id: chat, parse_mode: 'HTML',
-    text: (izoh ? izoh + '\n\n' : '') + '📱 <b>Telefon raqamingizni yuboring</b>\n\nPastdagi tugmani bosing yoki raqamni yozing (masalan: 90 123 45 67). Buyurtma berganingizda menejer shu raqamga qo‘ng‘iroq qiladi.',
+    text: (izoh ? izoh + '\n\n' : '') + '📱 <b>Telefon raqamingizni yuboring</b>\nTugmani bosing yoki yozing: 90 123 45 67',
     reply_markup: { keyboard: [[{ text: '📱 Telefon raqamni yuborish', request_contact: true }]], resize_keyboard: true, one_time_keyboard: true, input_field_placeholder: '90 123 45 67' } });
   const vilSora = () => {
     const kb = []; for (let i = 0; i < MB.VIL.length; i += 2) kb.push(MB.VIL.slice(i, i + 2).map((t) => ({ text: t })));
     return tg('sendMessage', { chat_id: chat, parse_mode: 'HTML', text: '📍 <b>Viloyatingizni tanlang</b>', reply_markup: { keyboard: kb, resize_keyboard: true, one_time_keyboard: true } });
   };
-  const tayyor = async (q) => {
-    await tg('sendMessage', { chat_id: chat, parse_mode: 'HTML', text: '✅ <b>Rahmat, ro‘yxatdan o‘tdingiz!</b>\n📱 +998 ' + esc(MB.fmt(mj.tel || '')) + ' · 📍 ' + esc(mj.vil || ''), reply_markup: { remove_keyboard: true } });
+  /* ilova tugmasini berishdan oldin — kanalga obunani tekshiramiz */
+  const ber = async (q) => {
+    if (!(await obunami(uid))) {
+      await saqla({ q: q || null });
+      return tg('sendMessage', { chat_id: chat, parse_mode: 'HTML', text: '📢 <b>Kanalimizga obuna bo‘ling</b>\nYangi raqamlar va aksiyalar shu yerda. Obuna bo‘lgach «✅ Obuna bo‘ldim» ni bosing.', reply_markup: obunaTugma() });
+    }
+    if (mj.q) await saqla({ q: null });
     return tg('sendMessage', { chat_id: chat, text: salom(mj.ism || ism), parse_mode: 'HTML', reply_markup: tugma(yorliq(q), q) });
   };
+  const tayyor = async (q) => {
+    await tg('sendMessage', { chat_id: chat, parse_mode: 'HTML', text: '✅ Ro‘yxatdan o‘tdingiz', reply_markup: { remove_keyboard: true } });
+    return ber(q);
+  };
   const toliq = () => !!(mj.tel && mj.vil);
+
+  /* V354: eski doimiy «Raqamlar» menyu tugmasini (bir marta) olib tashlaymiz — webhookni qayta sozlash shart emas */
+  if (!MENYU_OK) { MENYU_OK = true; await tg('setChatMenuButton', { menu_button: { type: 'default' } }); }
 
   /* 1) /start */
   if (/^\/start/.test(matn)) {
     const p = matn.split(/\s+/)[1] || '';
     const q = /^q\d{1,9}$/.test(p) || /^n\d{9}$/.test(p) ? p : '';
-    if (!ref || toliq()) { await tg('sendMessage', { chat_id: chat, text: salom(mj.ism || ism), parse_mode: 'HTML', reply_markup: tugma(yorliq(q), q) }); return javob(200, { ok: true }); }
+    if (!ref || toliq()) { await ber(q); return javob(200, { ok: true }); }
     await saqla({ ism: mj.ism || [m.from && m.from.first_name, m.from && m.from.last_name].filter(Boolean).join(' ').slice(0, 80), username: (m.from && m.from.username) || '', q: q || null });
-    if (!mj.tel) await telSora('👋 Assalomu alaykum' + (ism ? ', <b>' + esc(ism) + '</b>' : '') + '!\n<b>VIP RAQAMLAR</b> ga xush kelibsiz.');
+    if (!mj.tel) await telSora('👋 Assalomu alaykum' + (ism ? ', <b>' + esc(ism) + '</b>' : '') + '!');
     else await vilSora();
     return javob(200, { ok: true });
   }
@@ -136,14 +162,14 @@ exports.handler = async function (event) {
   /* 3) viloyat tanlandi */
   if (ref && MB.VIL.indexOf(matn) > -1 && mj.tel) {
     await saqla({ vil: matn });
-    await tayyor(mj.q); await saqla({ q: null });
+    await tayyor(mj.q);
     return javob(200, { ok: true });
   }
   /* 4) telefon hali yo'q — yozilgan raqamni telefon sifatida qabul qilamiz */
   if (ref && !mj.tel) {
     const t = MB.d9Ol(matn);
     if (t) { await saqla({ tel: t, telTasdiq: false }); await vilSora(); }
-    else await telSora('⚠️ Raqamni to‘liq yozing: 9 ta raqam.');
+    else await telSora('⚠️ 9 ta raqam yozing.');
     return javob(200, { ok: true });
   }
   if (ref && !mj.vil) { await vilSora(); return javob(200, { ok: true }); }
@@ -151,10 +177,25 @@ exports.handler = async function (event) {
   const d = matn.replace(/\D/g, '');
   if (d.length >= 2 && d.length <= 12 && /^[\d\s+\-()]+$/.test(matn)) {
     const q = d.replace(/^998/, '').slice(-7);
-    await tg('sendMessage', { chat_id: chat, text: '🔎 <b>' + esc(q) + '</b> bilan tugaydigan raqamlarni ilovada ko‘ring:', parse_mode: 'HTML', reply_markup: tugma('🔎 «' + q + '» ni qidirish', q) });
+    if (!(await obunami(uid))) { await ber('q' + q); return javob(200, { ok: true }); }
+    await tg('sendMessage', { chat_id: chat, text: '🔎 <b>' + esc(q) + '</b> bilan tugaydigan raqamlar:', parse_mode: 'HTML', reply_markup: tugma('🔎 «' + q + '» — ko‘rish', q) });
     return javob(200, { ok: true });
   }
-  await tg('sendMessage', { chat_id: chat, text: 'Raqamlarni ko‘rish va buyurtma berish uchun ilovani oching 👇\n\n<i>Maslahat: oxirgi raqamlarni yozib yuborsangiz (masalan, 7777), ilova shu qidiruv bilan ochiladi.</i>', parse_mode: 'HTML', reply_markup: tugma('📱 Ilovani ochish') });
+  await ber('');
   return javob(200, { ok: true });
 };
+/* «✅ Obuna bo'ldim» */
+async function tugmaBosildi(c) {
+  if (c.data !== 'obuna' || !c.from) { await tg('answerCallbackQuery', { callback_query_id: c.id }); return { ok: true }; }
+  const uid = String(c.from.id), chat = (c.message && c.message.chat && c.message.chat.id) || c.from.id;
+  if (!(await obunami(uid))) { await tg('answerCallbackQuery', { callback_query_id: c.id, text: 'Siz hali obuna bo‘lmagansiz. Avval kanalga obuna bo‘ling.', show_alert: true }); return { ok: true }; }
+  await tg('answerCallbackQuery', { callback_query_id: c.id, text: 'Rahmat! ✅' });
+  let mj = {}; const ref = db ? db.collection(MB.MIJOZ).doc(uid) : null;
+  if (ref) { try { const sn = await ref.get(); mj = sn.exists ? sn.data() : {}; } catch (e) {} }
+  if (c.message) await tg('editMessageText', { chat_id: chat, message_id: c.message.message_id, text: '✅ Obuna tasdiqlandi' });
+  const q = mj.q || '';
+  await tg('sendMessage', { chat_id: chat, text: salom(mj.ism || c.from.first_name || ''), parse_mode: 'HTML', reply_markup: tugma(yorliq(q), q) });
+  if (ref && q) { try { await ref.set({ q: null }, { merge: true }); } catch (e) {} }
+  return { ok: true };
+}
 exports._ichki = { salom, ilova, sozlash };

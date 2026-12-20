@@ -49,6 +49,28 @@ async function hammasi() {
   HAMMA = { ver: m.ver, list };
   return HAMMA;
 }
+/* urug'li tasodif (mulberry32) — bir xil urug' har doim bir xil tartib beradi */
+function tasodif(seed) { let t = (seed * 2654435761 + 1013904223) >>> 0; return () => { t = (t + 0x6D2B79F5) >>> 0; let r = Math.imul(t ^ (t >>> 15), 1 | t); r ^= r + Math.imul(r ^ (r >>> 7), 61 | r); return ((r ^ (r >>> 14)) >>> 0) / 4294967296; }; }
+function aralash(list, seed, n) {
+  const nx = Array.from(new Set(list.map((x) => x[3]))).sort((a, b) => a - b);
+  const rnd = tasodif(seed + 1);
+  const ar = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; } return a; };
+  if (nx.length < 3) return ar(list.slice()).slice(0, n);
+  /* narx bo'yicha 3 guruh: arzon (pastki 40%), qimmat (yuqori 30%), o'rta (qolgani) */
+  const ai = Math.max(1, Math.round(nx.length * 0.4)), qi = Math.max(1, Math.round(nx.length * 0.3));
+  const arzonP = new Set(nx.slice(0, ai)), qimmatP = new Set(nx.slice(nx.length - qi));
+  const G = { Q: [], A: [], O: [] };
+  for (const x of list) (qimmatP.has(x[3]) ? G.Q : arzonP.has(x[3]) ? G.A : G.O).push(x);
+  /* har guruh ichida tasodifiy tartib */
+  for (const k of ['Q', 'A', 'O']) ar(G[k]);
+  const naqsh = ['Q', 'Q', 'A', 'A', 'A', 'O'], ix = { Q: 0, A: 0, O: 0 }, out = [];
+  let i = 0, bosh = 0;
+  while (out.length < n && bosh < 6) {
+    const k = naqsh[i++ % naqsh.length];
+    if (ix[k] < G[k].length) { out.push(G[k][ix[k]++]); bosh = 0; } else bosh++;
+  }
+  return out;
+}
 const saralash = (arr) => arr.filter((x) => !(x.f & 1)).sort((a, b) => (b.f & 2) - (a.f & 2));
 
 async function buyurtma(event, b) {
@@ -93,7 +115,12 @@ async function buyurtma(event, b) {
     } catch (e) { console.error('MINI band', e && e.message); }
     /* mijoz ma'lumotini eslab qolamiz (keyingi safar yana to'ldirilgan bo'ladi) */
     const u = B.initData(b.initData, process.env.MINI_BOT_TOKEN);
-    if (u) { try { await db.collection(B.MIJOZ).doc(u.id).set({ ism, tel, vil: vil || null, yangilandi: Date.now() }, { merge: true }); } catch (e) {} }
+    if (u) {
+      try { await db.collection(B.MIJOZ).doc(u.id).set({ ism, tel, vil: vil || null, yangilandi: Date.now() }, { merge: true }); } catch (e) {}
+      /* V357: «Mening buyurtmalarim» — buyurtma shu Telegram foydalanuvchisiga bog'lanadi,
+         holati o'zgarsa mini-holat.js bot orqali xabar beradi */
+      if (j.orderId && !j.takror) { try { await db.collection('orders').doc(j.orderId).update({ miniTg: u.id, miniKuzat: true, miniHolat: 'Yangi', miniD9: d, miniNarx: price }); } catch (e) {} }
+    }
   }
   return { statusCode: r.statusCode, headers: yoq, body: JSON.stringify(j) };
 }
@@ -129,6 +156,13 @@ exports.handler = async function (event) {
         }
         return javob(200, { ok: true, natija: ak.concat(top).slice(0, 200) }, kesh(600, 3600));
       }
+      if (q.a === 'aralash') {
+        /* V355: «Barchasi» — har ochilishda aralash: 2 ta qimmat, 3 ta arzon, 1 ta o'rta… (tasodifiy).
+           s — tasodif urug'i (0..23): bir xil urug' → bir xil tartib, shuning uchun CDN keshida turadi. */
+        const seed = Math.max(0, Math.min(23, Math.round(+q.s || 0)));
+        const { list } = await hammasi();
+        return javob(200, { ok: true, natija: aralash(list, seed, 360) }, kesh(300, 3600));
+      }
       if (q.a === 'bir') {
         /* kanal postidagi «Raqam tanlash» tugmasi: bitta raqam (sotuvda bo'lsa) */
         const d = B.d9Ol(q.d); if (!d) return javob(400, { ok: false, error: 'Raqam noto‘g‘ri' });
@@ -148,6 +182,14 @@ exports.handler = async function (event) {
       return javob(200, { ok: true, ism: d.ism || u.ism || '', tel: d.tel || '', vil: d.vil || '' });
     }
     if (b.a === 'buyurtma') return await buyurtma(event, b);
+    if (b.a === 'mening') {
+      const u = B.initData(b.initData, process.env.MINI_BOT_TOKEN);
+      if (!u) return javob(200, { ok: false, error: 'Telegram orqali oching' });
+      const sn = await db.collection('orders').where('miniTg', '==', u.id).limit(40).get();
+      const list = sn.docs.map((x) => { const o = x.data(); return { id: x.id, d9: o.miniD9 || String(o.number || '').replace(/\D/g, '').slice(-9), narx: +o.miniNarx || +o.price || 0, holat: o.status || 'Yangi', vaqt: +o.createdAtSort || 0 }; })
+        .sort((a, b) => b.vaqt - a.vaqt).slice(0, 30);
+      return javob(200, { ok: true, buyurtmalar: list });
+    }
     return javob(400, { ok: false, error: 'Noma’lum amal' });
   } catch (e) {
     console.error('API-MINI', e);
