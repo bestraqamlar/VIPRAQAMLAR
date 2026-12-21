@@ -272,6 +272,22 @@
   [headers.values]
     Cache-Control = "no-cache, must-revalidate"
 
+# V397: Telegram ilova — QATTIQ xavfsizlik siyosati (umumiy "/*" CSP bilan birga ishlaydi, ikkalasi ham bajariladi).
+#   Sahifaga begona skript qo'shib bo'lmaydi (faqat o'zimiz va telegram.org), ma'lumot FAQAT o'z serverimizga
+#   yuboriladi (connect-src 'self' — o'g'irlangan ma'lumotni tashqariga jo'natib bo'lmaydi), forma/iframe yo'q,
+#   sahifani faqat Telegram o'z oynasida ocha oladi (frame-ancestors).
+[[headers]]
+  for = "/mini"
+  [headers.values]
+    Content-Security-Policy = "default-src 'self'; script-src 'self' 'unsafe-inline' https://telegram.org; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https://t.me https://*.t.me https://*.telegram.org; connect-src 'self'; worker-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self' https://web.telegram.org https://*.telegram.org"
+    Cross-Origin-Opener-Policy = "same-origin-allow-popups"
+    X-Robots-Tag = "noindex"
+[[headers]]
+  for = "/mini.html"
+  [headers.values]
+    Content-Security-Policy = "default-src 'self'; script-src 'self' 'unsafe-inline' https://telegram.org; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https://t.me https://*.t.me https://*.telegram.org; connect-src 'self'; worker-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self' https://web.telegram.org https://*.telegram.org"
+    X-Robots-Tag = "noindex"
+
 # V387: ilova uchun tezkor ochilish (service worker) — har doim yangi nusxasi tekshiriladi
 [[headers]]
   for = "/mini-sw.js"

@@ -22,6 +22,9 @@
      ================================================================== -->
 <script>
   window.__urug = Math.floor(Math.random()*8);
+  /* V397: kuchsiz telefon yoki sekin internet — og'ir bezaklar (qor, aylanuvchi nur, shisha xiralashtirish) o'chadi, ilova tezroq ishlaydi */
+  (function(){ try{ var n=navigator, c=n.connection||{}, m=+n.deviceMemory||8, h=+n.hardwareConcurrency||8;
+    if(m<=3||h<=4||c.saveData||/(^|-)2g|3g/.test(c.effectiveType||'')) document.documentElement.classList.add('past'); }catch(e){} })();
   window.__nx = fetch('/.netlify/functions/api-mini?a=narxlar&ar='+window.__urug).then(function(r){ return r.json(); });
   (function(){ try{ var t = localStorage.getItem('mini_tema'); var d = t ? t === 'dark' : (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches); document.documentElement.setAttribute('data-t', d ? 'dark' : 'light'); }catch(e){} })();
 </script>
@@ -480,6 +483,18 @@ html,body{-webkit-font-smoothing:auto;text-rendering:optimizeLegibility}
 .kyn{justify-content:center;gap:12px;padding:0 9px}
 .kyn-t{display:block}.kyn-t b{font-size:16.5px}
 .kyn-i{width:38px;height:38px;border-radius:13px}
+/* ==== V397: «past» rejim — kuchsiz telefonlar uchun yengil ko'rinish (ma'no o'zgarmaydi) ==== */
+.past .bb:before{display:none!important;animation:none!important}
+.past .tb2{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:var(--card)!important}
+.past .obD{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(6,10,20,.78)}
+.past .kyn:after,.past .kyn-i svg,.past .lg{animation:none!important}
+.past .n.kc{animation-duration:.32s}
+.past .n{content-visibility:auto}
+/* ==== V398: chegirmadagi raqam — avvalgidek oddiy kartochka (qizil fon/hoshiya yo'q): faqat eski narx ustidan chizilgan ==== */
+.n.akn{border-color:rgba(16,24,40,.2)!important;background:var(--card)!important}
+[data-t="dark"] .n.akn{border-color:rgba(255,255,255,.16)!important;background:var(--card)!important}
+.n .pr.akp s{font-size:11px;font-weight:600;color:#D0434C;opacity:.8;text-decoration-color:currentColor;text-decoration-thickness:1.3px;margin-bottom:1px}
+.n .pr.akp b{font-size:13.5px;font-weight:650;color:#2F3643}[data-t="dark"] .n .pr.akp b{color:#DCE0E6}
 </style>
 </head>
 <body>
@@ -1026,8 +1041,8 @@ function obunaDarvoza(k){
 function obunaTekshir(){
   var x=$('#obX'), t=$('#obT'); if(!t) return; t.disabled=true; t.textContent='Tekshirilmoqda…';
   fetch(FN+'api-mini',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({a:'obuna',initData:(W&&W.initData)||''})}).then(function(r){return r.json();}).then(function(r){
-    if(r&&r.ok&&r.obuna!==false){ hap('ok'); var d=$('#obD'); if(d){ d.classList.add('yop'); setTimeout(function(){ d.remove(); document.body.style.overflow=''; },260); } return; }
-    hap('x'); x.textContent='Hali obuna ko‘rinmayapti. Kanalga o‘tib «Obuna bo‘lish» ni bosing.'; t.disabled=false; t.textContent='✅ Obuna bo‘ldim — tekshirish';
+    if(r&&r.ok&&r.obuna===true){ hap('ok'); var d=$('#obD'); if(d){ d.classList.add('yop'); setTimeout(function(){ d.remove(); document.body.style.overflow=''; },260); } return; }
+    hap('x'); x.textContent=r&&r.ok&&r.obuna===null?'Obunani hozir tekshirib bo‘lmadi. Birozdan keyin qayta bosing.':'Hali obuna ko‘rinmayapti. Kanalga o‘tib «Obuna bo‘lish» ni bosing.'; t.disabled=false; t.textContent='✅ Obuna bo‘ldim — tekshirish';
   }).catch(function(){ x.textContent='Internet bilan aloqa yo‘q. Qayta urinib ko‘ring.'; t.disabled=false; t.textContent='✅ Obuna bo‘ldim — tekshirish'; });
 }
 document.addEventListener('visibilitychange',function(){ if(!document.hidden&&$('#obD')) obunaTekshir(); });
@@ -1185,7 +1200,7 @@ function tgTayyor(){
   /* bot orqali ro'yxatdan o'tgan bo'lsa — ism, telefon, viloyat buyurtma oynasida tayyor turadi */
   if(W.initData) bosh(function(){
     fetch(FN+'api-mini',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({a:'men',initData:W.initData})})
-      .then(function(r){return r.json();}).then(function(r){ if(r&&r.ok){ MEN={ism:r.ism||'',tel:r.tel||'',vil:r.vil||''}; if(r.obuna===false) obunaDarvoza(r.kanal); } }).catch(function(){});
+      .then(function(r){return r.json();}).then(function(r){ if(r&&r.ok){ MEN={ism:r.ism||'',tel:r.tel||'',vil:r.vil||''}; if(r.obuna!==true) obunaDarvoza(r.kanal); } }).catch(function(){});
   });
   orqaTugma(); kirishParam();
   bosh(buyurtmalarOl);
@@ -1197,7 +1212,7 @@ yukla();
 if(mahalliy().length){ BYL=birlashtir([]); byBelgi(); }
 })();
 </script>
-<script src="/assets/qor.js?v=372" defer></script>
+<script src="/assets/qor.js?v=397" defer></script>
 <script>/* V387: sekin internetda ham tez ochilish */ if('serviceWorker' in navigator) window.addEventListener('load',function(){ setTimeout(function(){ navigator.serviceWorker.register('/mini-sw.js',{scope:'/mini'}).catch(function(){}); },3000); });</script>
 </body>
 </html>
