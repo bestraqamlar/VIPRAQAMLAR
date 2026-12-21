@@ -59,7 +59,7 @@ exports.handler = async function () {
     const d9 = o.miniD9 || String(o.number || '').replace(/\D/g, '').slice(-9);
     const r = await tg('sendMessage', {
       chat_id: o.miniTg, parse_mode: 'HTML',
-      text: t[0] + ' <b>' + t[1] + '</b>\n\n📱 +998 ' + B.fmt(d9) + '\n💰 ' + B.son(o.miniNarx || o.price) + ' so‘m\n📋 Holati: <b>' + st + '</b>',
+      text: t[0] + ' <b>' + t[1] + '</b>\n\n📱 +998 ' + B.fmt(d9) + '\n💰 ' + (o.miniNarx ? B.narxMatn(+o.miniNarx) : B.son(o.price) + (o.currency === 'USD' ? ' $' : ' so‘m')) + '\n📋 Holati: <b>' + st + '</b>',
       reply_markup: { inline_keyboard: [[{ text: '📋 Buyurtmalarim', web_app: { url: sayt() + '/mini?b=1' } }]] }
     });
     const yangi = { miniHolat: st };

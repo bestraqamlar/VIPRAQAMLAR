@@ -80,6 +80,10 @@ async function sozlash() {
 }
 
 exports.handler = async function (event) {
+  /* V401: kutilmagan xato bo'lsa ham Telegram'ga 200 — aks holda u xabarni qayta-qayta yuborib, mijozga takror javoblar ketadi */
+  try { return await asosiy(event); } catch (e) { console.error('MINI-BOT xato:', e && e.message); return javob(200, { ok: true }); }
+};
+async function asosiy(event) {
   const SECRET = process.env.MINI_BOT_SECRET || '';
   /* bir martalik sozlash */
   if (event.httpMethod === 'GET') {
@@ -132,7 +136,8 @@ exports.handler = async function (event) {
   };
   /* ilova tugmasini berishdan oldin — kanalga obunani tekshiramiz */
   const ber = async (q) => {
-    if ((await obunami(uid)) !== true) {
+    /* V400: false — aniq obuna emas: ilova berilmaydi. null — Telegram tekshirtirmadi (bot kanalda admin emas): mijozni yo'qotmaymiz, adminga ogohlantirish ketadi */
+    if ((await obunami(uid)) === false) {
       await saqla({ q: q || null });
       return tg('sendMessage', { chat_id: chat, parse_mode: 'HTML', text: '📢 <b>Kanalimizga obuna bo‘ling</b>\nYangi raqamlar va aksiyalar shu yerda. Obuna bo‘lgach «✅ Obuna bo‘ldim» ni bosing.', reply_markup: obunaTugma() });
     }
@@ -185,21 +190,20 @@ exports.handler = async function (event) {
   const d = matn.replace(/\D/g, '');
   if (d.length >= 2 && d.length <= 12 && /^[\d\s+\-()]+$/.test(matn)) {
     const q = d.replace(/^998/, '').slice(-7);
-    if ((await obunami(uid)) !== true) { await ber('q' + q); return javob(200, { ok: true }); }
+    if ((await obunami(uid)) === false) { await ber('q' + q); return javob(200, { ok: true }); }
     await tg('sendMessage', { chat_id: chat, text: '🔎 <b>' + esc(q) + '</b> bilan tugaydigan raqamlar:', parse_mode: 'HTML', reply_markup: tugma('🔎 «' + q + '» — ko‘rish', q) });
     return javob(200, { ok: true });
   }
   await ber('');
   return javob(200, { ok: true });
-};
+}
 /* «✅ Obuna bo'ldim» */
 async function tugmaBosildi(c) {
   if (c.data !== 'obuna' || !c.from) { await tg('answerCallbackQuery', { callback_query_id: c.id }); return { ok: true }; }
   const uid = String(c.from.id), chat = (c.message && c.message.chat && c.message.chat.id) || c.from.id;
   const ob = await obunami(uid);
-  /* V399: QAT'IY — obuna aniq tasdiqlanmaguncha ilova berilmaydi (tekshirib bo'lmasa ham) */
+  /* V400: obuna emasligi ANIQ bo'lsa — berilmaydi; tekshirib bo'lmasa (null) — mijoz to'xtatilmaydi, adminga ogohlantirish ketadi */
   if (ob === false) { await tg('answerCallbackQuery', { callback_query_id: c.id, text: 'Siz hali obuna bo‘lmagansiz. Avval kanalga obuna bo‘ling, keyin «✅ Obuna bo‘ldim» ni bosing.', show_alert: true }); return { ok: true }; }
-  if (ob !== true) { await tg('answerCallbackQuery', { callback_query_id: c.id, text: 'Obunani hozir tekshirib bo‘lmadi. Bir necha daqiqadan keyin qayta bosing.', show_alert: true }); return { ok: true }; }
   await tg('answerCallbackQuery', { callback_query_id: c.id, text: 'Rahmat! ✅' });
   let mj = {}; const ref = db ? db.collection(MB.MIJOZ).doc(uid) : null;
   if (ref) { try { const sn = await ref.get(); mj = sn.exists ? sn.data() : {}; } catch (e) {} }
