@@ -197,8 +197,9 @@ async function tugmaBosildi(c) {
   if (c.data !== 'obuna' || !c.from) { await tg('answerCallbackQuery', { callback_query_id: c.id }); return { ok: true }; }
   const uid = String(c.from.id), chat = (c.message && c.message.chat && c.message.chat.id) || c.from.id;
   const ob = await obunami(uid);
-  /* null — bot kanalda admin emas (tekshirib bo'lmaydi): mijozni to'xtatib qo'ymaymiz */
-  if (ob === false) { await tg('answerCallbackQuery', { callback_query_id: c.id, text: 'Siz hali obuna bo‘lmagansiz. Avval kanalga obuna bo‘ling.', show_alert: true }); return { ok: true }; }
+  /* V399: QAT'IY — obuna aniq tasdiqlanmaguncha ilova berilmaydi (tekshirib bo'lmasa ham) */
+  if (ob === false) { await tg('answerCallbackQuery', { callback_query_id: c.id, text: 'Siz hali obuna bo‘lmagansiz. Avval kanalga obuna bo‘ling, keyin «✅ Obuna bo‘ldim» ni bosing.', show_alert: true }); return { ok: true }; }
+  if (ob !== true) { await tg('answerCallbackQuery', { callback_query_id: c.id, text: 'Obunani hozir tekshirib bo‘lmadi. Bir necha daqiqadan keyin qayta bosing.', show_alert: true }); return { ok: true }; }
   await tg('answerCallbackQuery', { callback_query_id: c.id, text: 'Rahmat! ✅' });
   let mj = {}; const ref = db ? db.collection(MB.MIJOZ).doc(uid) : null;
   if (ref) { try { const sn = await ref.get(); mj = sn.exists ? sn.data() : {}; } catch (e) {} }

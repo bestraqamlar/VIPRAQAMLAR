@@ -410,8 +410,13 @@ exports.handler = async function (event) {
       });
       return javob(200, Object.assign({ ok: true }, r));
     }
-    if (a === 'stat') return javob(200, Object.assign({ ok: true }, await stat()));
-    if (a === 'mijoz') return javob(200, Object.assign({ ok: true }, await mijoz(b)));
+    /* V397: mijozlarning shaxsiy ma'lumoti — faqat «Buyurtmalar» ruxsati bor adminga */
+    if (a === 'stat' || a === 'mijoz') {
+      try { await requireAdmin(event, { feature: 'orders' }); }
+      catch (e) { return javob(e.statusCode || 403, { ok: false, error: e.message }); }
+      if (a === 'stat') return javob(200, Object.assign({ ok: true }, await stat()));
+      return javob(200, Object.assign({ ok: true }, await mijoz(b)));
+    }
     if (a === 'holat' || a === 'ulash') return javob(200, Object.assign({ ok: true }, await botHolat(a === 'ulash')));
     if (a === 'qidir') {
       const q = String(b.k || '').replace(/\D/g, '').slice(0, 9);

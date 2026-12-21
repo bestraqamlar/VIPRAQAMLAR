@@ -108,10 +108,20 @@ async function obunaTek(uid, token, yangi) {
   const k = String(uid), x = OB_KESH.get(k); if (!yangi && x && Date.now() - x < 300000) return true;
   try {
     const r = await fetch('https://api.telegram.org/bot' + token + '/getChatMember', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chat_id: obunaKanal(), user_id: Number(uid) }) }).then((q) => q.json());
-    if (!r || !r.ok || !r.result) { console.error('OBUNA tekshirilmadi:', r && r.description); return null; }
+    if (!r || !r.ok || !r.result) { console.error('OBUNA tekshirilmadi:', r && r.description); obunaOgohlantir(r && r.description); return null; }
     const ha = ['creator', 'administrator', 'member'].indexOf(r.result.status) > -1 || (r.result.status === 'restricted' && !!r.result.is_member);
     if (ha) { OB_KESH.set(k, Date.now()); if (OB_KESH.size > 5000) OB_KESH.clear(); } else OB_KESH.delete(k);
     return ha;
   } catch (e) { return null; }
+}
+/* V399: obunani tekshirib bo'lmasa (odatda — bot kanalda admin emas) — adminga ogohlantirish (soatiga ko'pi bilan 1 marta) */
+let OG_T = 0;
+function obunaOgohlantir(sabab) {
+  const t = process.env.TELEGRAM_BOT_TOKEN, c = process.env.TELEGRAM_CHAT_ID;
+  if (!t || !c || Date.now() - OG_T < 3600000) return; OG_T = Date.now();
+  const matn = '⚠️ Telegram ilova: kanalga obunani TEKSHIRIB BO‘LMAYAPTI — mijozlar ilovaga kira olmayapti.\n\n' +
+    'Sabab: ' + String(sabab || 'nomaʼlum').slice(0, 200) + '\n\n' +
+    'Tuzatish: mini ilova botini ' + obunaKanal() + ' kanaliga ADMIN qilib qo‘shing (Kanal → Administratorlar → Administrator qo‘shish).';
+  fetch('https://api.telegram.org/bot' + t + '/sendMessage', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chat_id: c, text: matn }) }).catch(() => {});
 }
 module.exports.obunaTek = obunaTek; module.exports.obunaKanal = obunaKanal;

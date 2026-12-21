@@ -9,6 +9,8 @@
   if (!(oy === 11 || oy < 2)) return;
   if (window.__qor) return; window.__qor = 1;
   try { if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return; } catch (e) {}
+  /* V397: kuchsiz telefonda qor yog'maydi (mini ilova «past» rejimi) */
+  if (document.documentElement.classList.contains('past')) return;
 
   function boshla() {
     var yorug = function () {

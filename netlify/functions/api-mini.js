@@ -82,6 +82,25 @@ async function buyurtma(event, b) {
   const vil = B.VIL.indexOf(b.region) > -1 ? b.region : '';
   if (ism.length < 2) return javob(400, { ok: false, error: 'Ismingizni yozing' });
   if (!tel) return javob(400, { ok: false, error: 'Telefon raqamini to‘liq yozing' });
+  /* V397: XAVFSIZLIK — buyurtma faqat haqiqiy Telegram foydalanuvchisidan (imzo 24 soatdan eski emas).
+     Bir kishi raqamlarni ommaviy «band» qilib tashlay olmasin: faol buyurtma ≤ 3 ta, sutkada ≤ 8 ta. */
+  if (process.env.MINI_BOT_TOKEN) {
+    const u0 = B.initData(b.initData, process.env.MINI_BOT_TOKEN, 86400000);
+    if (!u0) return javob(401, { ok: false, error: 'Buyurtma faqat Telegram ilovasi orqali beriladi. Ilovani bot orqali qayta oching.' });
+    const sid0 = String(b.sorovId || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40);
+    /* javob yo'lda yo'qolib, mijoz qayta bossa — o'sha buyurtmani qaytaramiz («band» xatosi emas) */
+    if (sid0) { try { const t0 = await db.collection('orders').where('sorovId', '==', sid0).limit(1).get(); if (!t0.empty) return javob(200, { ok: true, orderId: t0.docs[0].id, takror: true }); } catch (e) {} }
+    {
+      try {
+        const sn = await db.collection('orders').where('miniTg', '==', u0.id).limit(60).get();
+        const L = sn.docs.map((x) => x.data() || {});
+        const faol = L.filter((o) => ['Yakunlandi', 'Bekor qilindi'].indexOf(o.status || 'Yangi') < 0).length;
+        const sutka = L.filter((o) => +o.createdAtSort > Date.now() - 86400000).length;
+        if (faol >= 3) return javob(429, { ok: false, error: 'Sizda 3 ta faol buyurtma bor. Menejerimiz ular bo‘yicha bog‘langach, yana buyurtma bera olasiz.' });
+        if (sutka >= 8) return javob(429, { ok: false, error: 'Bugun juda ko‘p buyurtma berildi. Ertaga qayta urinib ko‘ring yoki Call center’ga qo‘ng‘iroq qiling.' });
+      } catch (e) {}
+    }
+  }
   const k = B.pkey(price);
   const ps = await paketRef(k).get();
   const x = ps.exists ? B.och(ps.data().rows).find((y) => y.d === d) : null;
@@ -234,7 +253,7 @@ exports.handler = async function (event) {
       return javob(200, { ok: true });
     }
     if (b.a === 'menSaqla') {
-      const u = B.initData(b.initData, process.env.MINI_BOT_TOKEN);
+      const u = B.initData(b.initData, process.env.MINI_BOT_TOKEN, 86400000);
       if (!u) return javob(200, { ok: false });
       const ism = String(b.ism || '').replace(/[<>]/g, '').trim().slice(0, 80), tel = B.d9Ol(b.tel), vil = B.VIL.indexOf(b.vil) > -1 ? b.vil : '';
       if (ism.length < 2 || !tel || !vil) return javob(400, { ok: false, error: 'Ma’lumot to‘liq emas' });
