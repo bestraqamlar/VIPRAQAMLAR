@@ -451,6 +451,35 @@ html,body{-webkit-font-smoothing:auto;text-rendering:optimizeLegibility}
 .cc-i svg{width:17px;height:17px}
 .cc-i i{display:none}
 .cc-t b{font-size:12.5px;font-weight:700;color:var(--tx);opacity:.85}.cc-t small{font-size:10.5px;color:var(--mu)}
+/* ==== V393: kanalga obuna darvozasi ==== */
+.obD{position:fixed;inset:0;z-index:200;display:grid;place-items:center;padding:20px;background:rgba(6,10,20,.62);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);animation:obK .25s ease-out both}
+.obD.yop{opacity:0;transition:opacity .25s}
+@keyframes obK{from{opacity:0}}
+.obK{width:min(380px,100%);display:grid;gap:12px;justify-items:center;text-align:center;padding:26px 20px 20px;border-radius:26px;background:var(--card);border:1px solid var(--line);box-shadow:0 30px 60px -20px rgba(0,0,0,.6);animation:obS .35s cubic-bezier(.2,.9,.25,1) both}
+@keyframes obS{from{transform:translateY(20px) scale(.96);opacity:0}}
+.obL{width:72px;height:72px;border-radius:50%;display:grid;place-items:center;background:#0B0C10;box-shadow:0 0 0 4px var(--cell),0 10px 22px -8px rgba(0,0,0,.5)}
+.obL img{width:46px;height:auto}
+.obK h2{margin:4px 0 0;font-size:21px;font-weight:800;letter-spacing:-.01em}
+.obK p{margin:0;color:var(--mu);font-size:14px;line-height:1.5}.obK p b{color:var(--tx)}
+.obB{display:flex;align-items:center;justify-content:center;gap:9px;margin-top:6px;background:linear-gradient(150deg,#45C3F5,#1A8FD8);box-shadow:0 12px 24px -12px #1A8FD8}
+.obB svg{width:20px;height:20px}
+.obT{width:100%;height:48px;border-radius:14px;border:1.5px solid var(--line);background:var(--cell);color:var(--tx);font-weight:700;font-size:15px}
+.obT:disabled{opacity:.7}
+.obK small{min-height:16px;font-size:12.5px;color:var(--q);font-weight:600}
+/* ==== V394: aksiya kartochkasi (chegirma foizi), aksiya sarlavhasi, «Keyingisi» markazda ==== */
+.n{position:relative}
+.n.akn{border-color:rgba(214,48,58,.35)!important;background:linear-gradient(100deg,rgba(229,48,58,.05),transparent 45%),var(--card)}
+[data-t="dark"] .n.akn{border-color:rgba(255,99,99,.32)!important;background:linear-gradient(100deg,rgba(255,80,80,.09),transparent 45%),var(--card)}
+.cgb{position:absolute;top:-1px;left:14px;height:20px;padding:0 8px;border-radius:0 0 8px 8px;display:inline-flex;align-items:center;font-size:11.5px;font-weight:800;letter-spacing:.01em;color:#fff;background:linear-gradient(160deg,#F0444F,#C8202C);box-shadow:0 4px 10px -4px rgba(200,32,44,.6);font-variant-numeric:tabular-nums}
+.n .pr.akp{display:grid;justify-items:end;line-height:1.15}
+.n .pr.akp s{display:block;font-size:11.5px;font-weight:600;color:var(--mu);opacity:.9;text-decoration-color:#D0434C;text-decoration-thickness:1.4px;margin:0}
+.n .pr.akp b{font-size:14.5px;font-weight:800;color:#D22C38}[data-t="dark"] .n .pr.akp b{color:#FF6B6B}
+.akH{display:flex;align-items:center;gap:12px;margin:0 0 12px;padding:13px 14px;border-radius:18px;background:var(--card);border:1px solid var(--line);box-shadow:var(--ksh)}
+.akH-i{flex:none;width:40px;height:40px;border-radius:13px;display:grid;place-items:center;font-size:20px;font-weight:900;color:#fff;background:linear-gradient(160deg,#F0444F,#C8202C);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 6px 14px -7px #C8202C}
+.akH b{display:block;font-size:16px;font-weight:800;letter-spacing:-.01em}.akH small{display:block;font-size:12.5px;color:var(--mu);margin-top:2px}
+.kyn{justify-content:center;gap:12px;padding:0 9px}
+.kyn-t{display:block}.kyn-t b{font-size:16.5px}
+.kyn-i{width:38px;height:38px;border-radius:13px}
 </style>
 </head>
 <body>
@@ -475,7 +504,7 @@ html,body{-webkit-font-smoothing:auto;text-rendering:optimizeLegibility}
   </section>
   <section class="cd" id="nrC"><div class="nr" id="nr"><div class="sk0"></div></div></section>
   <div class="ls" id="ls"><div class="sk"></div><div class="sk"></div><div class="sk"></div></div>
-  <button type="button" class="kyn" id="more" hidden aria-label="Yana raqamlar"></button>
+  <button type="button" class="kyn" id="more" hidden aria-label="Keyingisi"></button>
   <div id="vPro" hidden></div>
 </main>
 <nav class="tb2" id="tb2" aria-label="Bo‘limlar"><span class="tbp" id="tbp"></span>
@@ -587,12 +616,12 @@ function slUlash(){
 function narxlarQabul(j,keshdan){
   if(!j||!j.ok||!Array.isArray(j.narxlar)) return false;
   var eskiP=NX.length&&!toliq()?[NX[RA].p,NX[RB].p]:null, OLD_A=function(){return eskiP&&eskiP[0];}, OLD_B=function(){return eskiP&&eskiP[1];};
-  var eskiVer=VER; NX=j.narxlar; VER=+j.ver||0; if(j.sz) SZ=j.sz; if(j.aralash){ ARX={v:VER,l:j.aralash}; if(!keshdan){ var av=VER, al=j.aralash.slice(0,150); bosh(function(){ try{ localStorage.setItem('mini_ar',JSON.stringify({v:av,l:al})); }catch(e){} }); } }
+  var eskiVer=VER; NX=j.narxlar; VER=+j.ver||0; if(j.sz) SZ=j.sz; if(j.aks) AKS=j.aks; if(j.aralash){ ARX={v:VER,l:j.aralash}; if(!keshdan){ var av=VER, al=j.aralash.slice(0,150); bosh(function(){ try{ localStorage.setItem('mini_ar',JSON.stringify({v:av,l:al})); }catch(e){} }); } }
   /* V387: to'liq baza (qidiruv uchun) — birinchi kartochkalardan KEYIN, sekin internetda ularga xalaqit bermasin */
   if(!keshdan) setTimeout(function(){ bosh(hammaYukla); },2500);
   var eA=OLD_A(), eB=OLD_B(); RA=0; RB=NX.length-1; if(eA){ for(var q=0;q<NX.length;q++){ if(NX[q].p===eA) RA=q; if(NX[q].p===eB) RB=q; } if(RA>RB){ RA=0; RB=NX.length-1; } }
   narxlarChiz();
-  if(!keshdan) bosh(function(){ try{localStorage.setItem('mini_nx',JSON.stringify({ver:VER,narxlar:NX,sz:SZ}));}catch(e){} });
+  if(!keshdan) bosh(function(){ try{localStorage.setItem('mini_nx',JSON.stringify({ver:VER,narxlar:NX,sz:SZ,aks:AKS}));}catch(e){} });
   if(keshdan||eskiVer!==VER||!KOR.length) royxat();
   return true;
 }
@@ -604,7 +633,7 @@ function yukla(qayta){
   var kesh=null; try{kesh=JSON.parse(localStorage.getItem('mini_nx')||'null');}catch(e){}
   if(!qayta&&kesh&&kesh.narxlar){
     try{ var ar=JSON.parse(localStorage.getItem('mini_ar')||'null'); if(ar&&+ar.v===+kesh.ver&&ar.l&&ar.l.length) ARX={v:+kesh.ver,l:ar.l}; }catch(e){}
-    narxlarQabul({ok:true,ver:kesh.ver,narxlar:kesh.narxlar,sz:kesh.sz},true);
+    narxlarQabul({ok:true,ver:kesh.ver,narxlar:kesh.narxlar,sz:kesh.sz,aks:kesh.aks},true);
     bosh(hamKesh);
   }
   var tugadi=false, ol1=function(){ return ol('?a=narxlar&ar='+URUG); };
@@ -687,7 +716,7 @@ function keyingiNarx(n){
 }
 function tugmaHol(){
   var b=$('#more'), bor1=CH<KOR.length||(barchami()&&BI<=RB&&BI<NX.length);
-  b.hidden=!bor1||!KOR.length; b.disabled=KUTD; b.innerHTML='<span class="kyn-t"><b>'+(KUTD?'Yuklanmoqda…':'Yana raqamlar')+'</b><small>'+(KUTD?'bir lahza':'Ko‘proq chiroyli raqamlar')+'</small></span><span class="kyn-i">'+(KUTD?'<i class="kyn-s"></i>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>')+'</span>';
+  b.hidden=!bor1||!KOR.length; b.disabled=KUTD; b.innerHTML='<span class="kyn-t"><b>'+(KUTD?'Yuklanmoqda…':'Keyingisi')+'</b></span><span class="kyn-i">'+(KUTD?'<i class="kyn-s"></i>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>')+'</span>';
 }
 
 /* ---------- kartochkalar ---------- */
@@ -696,17 +725,27 @@ function raqamHtml(d){
   for(var g=0;g<4;g++){ if(g) h+='<span></span>'; for(var m=b[g];m<b[g+1];m++) h+=K[m]?'<em>'+d.charAt(m)+'</em>':d.charAt(m); }
   return h;
 }
+/* V394: aksiya — raqamning eski narxi: alohida (AKS[d9]) yoki narx guruhi bo'yicha (e) */
+var AKS={};
+function eskiOl(n){ var a=AKS[n.d9]; if(a&&Math.abs(a)>Math.abs(n.price)) return Math.abs(a); var x=guruh(n.price); return x&&x.e>Math.abs(n.price)?x.e:0; }
+function chegirma(n){ var e=eskiOl(n); return e?Math.round((e-Math.abs(n.price))/e*100):0; }
 var EN={}; function eskiNarx(p){ var k=p+':'+VER; if(!(k in EN)){ var x=NX.filter(function(y){return y.p===p;})[0]; EN[k]=x&&x.e>Math.abs(p)?'<s>'+nq(p<0?-x.e:x.e)+'</s>':''; } return EN[k]; }
 var ANIM=false;
+function narxKatak(n){
+  var e=eskiOl(n); if(!e) return '<div class="pr">'+nm(n.price)+'</div>';
+  var u=n.price<0, f=function(v){ return u?'$'+son(v):son(v); };
+  return '<div class="pr akp"><s>'+f(e)+'</s><b>'+nm(n.price)+'</b></div>';
+}
 function karta(n,i){
-  return '<article class="n'+(ANIM&&i<10?' ki" style="--i:'+i:'')+'" data-i="'+i+'"><div><div class="r">'+raqamHtml(n.d9)+'</div>'+
+  var cg=TAB==='bol'?0:chegirma(n);
+  return '<article class="n'+(cg?' akn':'')+(ANIM&&i<10?' ki" style="--i:'+i:'')+'" data-i="'+i+'"><div><div class="r">'+raqamHtml(n.d9)+'</div>'+
     '<div class="tg"><span class="ob"'+opStil(n.operator)+'>'+esc(n.operator||'Operator')+'</span></div></div>'+
-    '<div class="rt">'+(TAB==='bol'?'<div class="pr oyp">'+oyM(n.price,24)+'dan</div>':'<div class="pr">'+eskiNarx(n.price)+nm(n.price)+'</div>')+'<button type="button" class="bb"><span>Buyurtma '+IC.ar+'</span></button></div></article>';
+    '<div class="rt">'+(TAB==='bol'?'<div class="pr oyp">'+oyM(n.price,24)+'dan</div>':narxKatak(n))+'<button type="button" class="bb"><span>Buyurtma '+IC.ar+'</span></button></div></article>';
 }
 function chiz(boshMatn){
   var el=$('#ls'); el.classList.remove('kut');
   if(!KOR.length){ el.innerHTML='<div class="bo'+(ANIM?' ki':'')+'"><b>'+boshMatn+'</b></div>'; ANIM=false; CH=0; tugmaHol(); return; }
-  var h='', m=Math.min(SAHIFA,KOR.length); for(var i=0;i<m;i++) h+=karta(KOR[i],i);
+  var h=TAB==='aks'?'<div class="akH"><span class="akH-i">%</span><div><b>Chegirmadagi raqamlar</b><small>Narxi tushirilgan raqamlar — eng katta chegirmadan boshlab</small></div></div>':'', m=Math.min(SAHIFA,KOR.length); for(var i=0;i<m;i++) h+=karta(KOR[i],i);
   el.innerHTML=h; ANIM=false; CH=m; tugmaHol();
   if(barchami()&&KOR.length-CH<SAHIFA) keyingiNarx(RN);
 }
@@ -763,7 +802,7 @@ function buyurtmaOch(n){
   try{ var sv=JSON.parse(localStorage.getItem('mini_men')||'null'); if(sv){ ism=sv.ism||ism; tel=sv.tel||''; vil=sv.vil||''; } }catch(e){}
   if(MEN){ ism=MEN.ism||ism; tel=MEN.tel||tel; vil=MEN.vil||vil; }
   var tayyor=ism.length>=2&&String(tel).length===9&&vil;
-  var e=(function(){ var x=guruh(n.price); return x&&x.e>Math.abs(n.price)?x.e:0; })();
+  var e=eskiOl(n);
   var tgKon=!tel&&!!(W&&W.requestContact&&W.isVersionAtLeast&&W.isVersionAtLeast('6.9'));
   var IK={op:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M10.5 18.5h3"/></svg>',
     us:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8.5" r="4"/><path d="M4.5 20.5c.9-3.8 3.9-6 7.5-6s6.6 2.2 7.5 6"/></svg>',
@@ -870,7 +909,7 @@ function maxsusRoyxat(n){
     var A=HAM.all;
     /* kataklar bo'yicha ham filtr (shu bo'lim ichida) */
     if(bor()) A=A.filter(function(x){ for(var w=2;w<9;w++){ var c=K[w]; if(c&&x.d9.charAt(w)!==c) return false; } return true; });
-    if(TAB==='aks'){ var eN={}; NX.forEach(function(x){ if(x.e>Math.abs(x.p)) eN[x.p]=1; }); KOR=A.filter(function(x){ return x.aksiya||eN[x.price]; }); chiz('Hozircha aksiyadagi raqam yo‘q'); }
+    if(TAB==='aks'){ KOR=A.filter(function(x){ return chegirma(x)>0||x.aksiya; }).map(function(x){ return [chegirma(x),x]; }).sort(function(a,b){ return b[0]-a[0]; }).map(function(y){ return y[1]; }); chiz('Hozircha chegirmadagi raqam yo‘q'); }
     else { var bm={}, bor1=false; NX.forEach(function(x){ if(x.m>0){ bm[x.p]=1; bor1=true; } }); var kurs=+SZ.kurs||12800, sg=function(p){ return oyHis(p,24)*(oyU(p)?kurs:1); };
       KOR=A.filter(function(x){ return !bor1||bm[x.price]; }).sort(function(a,b){ return sg(a.price)-sg(b.price); }); chiz('Hozircha bo‘lib to‘lashga raqam yo‘q'); }
   };
@@ -973,6 +1012,25 @@ function besBanner(){
   d.innerHTML='<span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M12 8v6M9 11h6"/></svg></span><div><b>Bosh ekranga qo‘shing</b><small>Bir bosishda ochiladi</small></div><button type="button" class="q" id="besQ">Qo‘shish</button><button type="button" class="x" id="besX" aria-label="Yopish">✕</button>';
   var t=$('#bTepa'); if(!t) return; t.appendChild(d);
 }
+/* ---------- V393: kanalga obuna majburiy — obuna bo'lmaguncha ilova yopiq ---------- */
+var OBK='@vip_raqamlar_uz';
+function obunaDarvoza(k){
+  if(k) OBK=k; if($('#obD')) return;
+  var d=document.createElement('div'); d.id='obD'; d.className='obD'; d.setAttribute('role','dialog'); d.setAttribute('aria-modal','true');
+  d.innerHTML='<div class="obK"><div class="obL"><img src="/assets/logo-vip.png" alt="VIP" width="64" height="23"></div>'+
+    '<h2>Kanalimizga obuna bo‘ling</h2><p>Ilovadan foydalanish uchun <b>'+esc(OBK)+'</b> kanaliga obuna bo‘lish shart. Yangi raqamlar va aksiyalar birinchi shu yerda chiqadi.</p>'+
+    '<button type="button" class="btn obB" id="obG"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 4.5 2.8 11.6c-.9.4-.9 1.6.1 1.9l4.6 1.4 1.8 5.4c.3.8 1.3 1 1.9.4l2.6-2.5 4.6 3.4c.8.6 1.9.1 2.1-.9l3-14.5c.2-1-.8-1.8-1.7-1.4z"/></svg>Kanalga o‘tish</button>'+
+    '<button type="button" class="obT" id="obT">✅ Obuna bo‘ldim — tekshirish</button><small id="obX"></small></div>';
+  document.body.appendChild(d); document.body.style.overflow='hidden'; hap('x');
+}
+function obunaTekshir(){
+  var x=$('#obX'), t=$('#obT'); if(!t) return; t.disabled=true; t.textContent='Tekshirilmoqda…';
+  fetch(FN+'api-mini',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({a:'obuna',initData:(W&&W.initData)||''})}).then(function(r){return r.json();}).then(function(r){
+    if(r&&r.ok&&r.obuna!==false){ hap('ok'); var d=$('#obD'); if(d){ d.classList.add('yop'); setTimeout(function(){ d.remove(); document.body.style.overflow=''; },260); } return; }
+    hap('x'); x.textContent='Hali obuna ko‘rinmayapti. Kanalga o‘tib «Obuna bo‘lish» ni bosing.'; t.disabled=false; t.textContent='✅ Obuna bo‘ldim — tekshirish';
+  }).catch(function(){ x.textContent='Internet bilan aloqa yo‘q. Qayta urinib ko‘ring.'; t.disabled=false; t.textContent='✅ Obuna bo‘ldim — tekshirish'; });
+}
+document.addEventListener('visibilitychange',function(){ if(!document.hidden&&$('#obD')) obunaTekshir(); });
 function toastY(m){ var b=$('#pS'); if(!b) return; var o=b.textContent; b.textContent=m; b.classList.add('xx'); hap('x'); setTimeout(function(){ b.textContent=o; b.classList.remove('xx'); },1600); }
 $('#tb2').addEventListener('click',function(e){ var b=e.target.closest('button[data-tab]'); if(b) tabOch(b.getAttribute('data-tab')); });
 tabBelgi();
@@ -981,6 +1039,8 @@ document.addEventListener('click',function(e){
   if((x=t.closest('[data-oy]'))){ OYLAR=+x.getAttribute('data-oy'); $$('[data-oy]').forEach(function(b){ b.classList.toggle('on',+b.getAttribute('data-oy')===OYLAR); }); hap(); if(TAB==='bol'){ ANIM=false; var y=window.scrollY; chiz('Hozircha raqam yo‘q'); window.scrollTo(0,y); } return; }
   if(t.closest('#pB')){ buyurtmalarOch(); return; }
   if(t.closest('#qyB')){ $('#ls').innerHTML='<div class="sk"></div><div class="sk"></div><div class="sk"></div>'; yukla(true); return; }
+  if(t.closest('#obG')){ var u='https://t.me/'+OBK.replace(/^@/,''); try{ if(W&&W.openTelegramLink){ W.openTelegramLink(u); } else window.open(u,'_blank'); }catch(er){ window.open(u,'_blank'); } setTimeout(function(){ var x=$('#obX'); if(x) x.textContent='Obuna bo‘lgach shu yerga qayting — o‘zi tekshiriladi.'; },400); return; }
+  if(t.closest('#obT')){ obunaTekshir(); return; }
   if(t.closest('#pE')||t.closest('[data-pe]')){ profilTahrir(); return; }
   if(t.closest('#pH')||t.closest('#besQ')){ if(BES==='added') return; lsY('mini_bes_yop','1'); var bb=$('#besB'); if(bb) bb.remove(); besQosh(); return; }
   if(t.closest('#besX')){ lsY('mini_bes_yop','1'); var b2=$('#besB'); if(b2) b2.remove(); return; }
@@ -1125,7 +1185,7 @@ function tgTayyor(){
   /* bot orqali ro'yxatdan o'tgan bo'lsa — ism, telefon, viloyat buyurtma oynasida tayyor turadi */
   if(W.initData) bosh(function(){
     fetch(FN+'api-mini',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({a:'men',initData:W.initData})})
-      .then(function(r){return r.json();}).then(function(r){ if(r&&r.ok) MEN={ism:r.ism||'',tel:r.tel||'',vil:r.vil||''}; }).catch(function(){});
+      .then(function(r){return r.json();}).then(function(r){ if(r&&r.ok){ MEN={ism:r.ism||'',tel:r.tel||'',vil:r.vil||''}; if(r.obuna===false) obunaDarvoza(r.kanal); } }).catch(function(){});
   });
   orqaTugma(); kirishParam();
   bosh(buyurtmalarOl);
