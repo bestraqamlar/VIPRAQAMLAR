@@ -98,3 +98,20 @@ function oylikHisob(g, sz, oy, usd) {
   return usd ? Math.ceil(v - 1e-6) : Math.ceil(v / 1000 - 1e-6) * 1000;
 }
 module.exports.usdmi = usdmi; module.exports.narxMatn = narxMatn; module.exports.somga = somga; module.exports.oylikHisob = oylikHisob;
+
+/* V393: kanalga obuna — true (obunachi), false (obuna emas), null (tekshirib bo'lmadi: bot kanalda admin emas yoki xato).
+   Obunachi 5 daqiqa eslab qolinadi; obuna bo'lmagan har safar qayta tekshiriladi. */
+const OB_KESH = new Map();
+const obunaKanal = () => String(process.env.MINI_OBUNA_KANAL || '@vip_raqamlar_uz').trim();
+async function obunaTek(uid, token, yangi) {
+  token = token || process.env.MINI_BOT_TOKEN; if (!token || !uid) return null;
+  const k = String(uid), x = OB_KESH.get(k); if (!yangi && x && Date.now() - x < 300000) return true;
+  try {
+    const r = await fetch('https://api.telegram.org/bot' + token + '/getChatMember', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chat_id: obunaKanal(), user_id: Number(uid) }) }).then((q) => q.json());
+    if (!r || !r.ok || !r.result) { console.error('OBUNA tekshirilmadi:', r && r.description); return null; }
+    const ha = ['creator', 'administrator', 'member'].indexOf(r.result.status) > -1 || (r.result.status === 'restricted' && !!r.result.is_member);
+    if (ha) { OB_KESH.set(k, Date.now()); if (OB_KESH.size > 5000) OB_KESH.clear(); } else OB_KESH.delete(k);
+    return ha;
+  } catch (e) { return null; }
+}
+module.exports.obunaTek = obunaTek; module.exports.obunaKanal = obunaKanal;

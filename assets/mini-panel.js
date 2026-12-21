@@ -205,7 +205,7 @@
   async function narxOch(price, qidQ){
     S.joriy = +price; S.filtr = ['baza', 'diler', 'aksiya'].indexOf(S.gf) > -1 ? S.gf : 'hammasi'; S.q = qidQ || ''; S.ko = 150; S.tanl = new Set();
     const P = pane(); P.innerHTML = '<div class="mn"><div class="mn-yukl"><span></span><span></span><span></span></div></div>';
-    try{ const j = await api('narx', { price: S.joriy }); S.list = och(j.rows); if(j.ops) S.ops = j.ops; narxChiz(); }
+    try{ const j = await api('narx', { price: S.joriy }); S.list = och(j.rows); S.aks = j.aks || {}; if(j.ops) S.ops = j.ops; narxChiz(); }
     catch(e){ P.innerHTML = '<div class="mn"><div class="mn-bosh"><b>Ochilmadi</b><small>' + esc(e.message) + '</small><button type="button" class="mn-btn" data-mn="orqa">Orqaga</button></div></div>'; }
   }
   function korinadi(){
@@ -226,7 +226,7 @@
         '<button type="button" data-flt="' + t[0] + '" class="' + (S.filtr === t[0] ? 'on' : '') + '">' + t[1] + ' <i>' + son(t[2]) + '</i></button>').join('') + '</div>' +
         '<label class="mn-qi mn-qi-s">' + ic('s') + '<input id="mnQ2" inputmode="numeric" placeholder="Shu narx ichida qidirish" value="' + esc(S.q) + '"></label></div>' +
       '<div class="mn-tb" id="mnTb"' + (S.tanl.size ? '' : ' hidden') + '><b id="mnTbN">' + S.tanl.size + ' ta tanlandi</b>' +
-        '<button type="button" class="mn-btn mn-btn-s" data-ko="aksiya1">' + ic('tag') + 'Aksiya</button><button type="button" class="mn-btn mn-btn-s" data-ko="aksiya0">Aksiyani olish</button>' +
+        '<button type="button" class="mn-btn mn-btn-s mn-btn-ak" data-ko="aksnarx">' + ic('tag') + 'Aksiya narxi</button><button type="button" class="mn-btn mn-btn-s" data-ko="aksiya1">' + ic('tag') + 'Aksiya</button><button type="button" class="mn-btn mn-btn-s" data-ko="aksiya0">Aksiyani olish</button>' +
         '<button type="button" class="mn-btn mn-btn-s" data-ko="diler1">🤝 Diler</button><button type="button" class="mn-btn mn-btn-s" data-ko="diler0">🏢 Baza</button>' +
         '<button type="button" class="mn-btn mn-btn-s" data-ko="band0">Sotuvga qaytarish</button><button type="button" class="mn-btn mn-btn-s" data-ko="kochir">' + ic('move') + 'Boshqa narxga</button>' +
         '<button type="button" class="mn-btn mn-btn-s mn-btn-tg" data-ko="kanal">' + ic('tg') + 'Kanalga yuborish</button>' +
@@ -239,7 +239,7 @@
     const h = $('#mnHam', P); if(h) h.addEventListener('change', () => { kor.slice(0, S.ko).forEach((x) => h.checked ? S.tanl.add(x.d) : S.tanl.delete(x.d)); narxChiz(); });
   }
   const qator = (x) => '<label class="mn-r' + (x.f & 1 ? ' bnd' : '') + '"><input type="checkbox" data-tn="' + x.d + '"' + (S.tanl.has(x.d) ? ' checked' : '') + '><b class="mn-rq">' + fmt(x.d) + '</b>' +
-    '<span class="mn-hl">' + opChip(x.o) + (x.f & 1 ? '<span class="mn-bd">band</span>' : '<span class="mn-sv">sotuvda</span>') + (x.f & 2 ? '<span class="mn-ak">aksiya</span>' : '') + '<button type="button" class="mn-mb mn-mb-b' + (x.f & 4 ? ' dl' : '') + '" data-bir="manba" data-d="' + x.d + '" title="Bosing — ' + (x.f & 4 ? 'o‘z bazamizga' : 'dilerga') + ' o‘tkazish">' + (x.f & 4 ? '🤝 Diler' : '🏢 Baza') + '</button></span>' +
+    '<span class="mn-hl">' + opChip(x.o) + (x.f & 1 ? '<span class="mn-bd">band</span>' : '<span class="mn-sv">sotuvda</span>') + (x.f & 2 ? '<span class="mn-ak">aksiya' + (S.aks && S.aks[x.d] ? ' · <s>' + nq(S.aks[x.d]) + '</s> → ' + nq(S.joriy) + ' (−' + Math.round((Math.abs(S.aks[x.d]) - Math.abs(S.joriy)) / Math.abs(S.aks[x.d]) * 100) + '%)' : '') + '</span>' : '') + '<button type="button" class="mn-mb mn-mb-b' + (x.f & 4 ? ' dl' : '') + '" data-bir="manba" data-d="' + x.d + '" title="Bosing — ' + (x.f & 4 ? 'o‘z bazamizga' : 'dilerga') + ' o‘tkazish">' + (x.f & 4 ? '🤝 Diler' : '🏢 Baza') + '</button></span>' +
     '<span class="mn-ra"><button type="button" class="mn-ib' + (x.f & 2 ? ' on' : '') + '" data-bir="aksiya" data-d="' + x.d + '" title="Aksiya">' + ic('tag') + '</button>' +
     '<button type="button" class="mn-ib' + (x.f & 1 ? ' on' : '') + '" data-bir="band" data-d="' + x.d + '" title="' + (x.f & 1 ? 'Sotuvga qaytarish' : 'Band qilish') + '">' + ic('lock') + '</button>' +
     '<button type="button" class="mn-ib mn-ib-q" data-bir="ochir" data-d="' + x.d + '" title="O‘chirish">' + ic('trash') + '</button></span></label>';
@@ -300,7 +300,7 @@
     try{
       const j = await api(action, Object.assign({ price: S.joriy, d9s }, extra || {}));
       S.narxlar = j.narxlar || S.narxlar;
-      const r = await api('narx', { price: S.joriy }); S.list = och(r.rows); S.tanl = new Set();
+      const r = await api('narx', { price: S.joriy }); S.list = och(r.rows); S.aks = r.aks || {}; S.tanl = new Set();
       narxChiz(); toast(xabar || 'Saqlandi', 'ok');
     }catch(e){ toast(e.message, 'err'); }
   }
@@ -420,7 +420,7 @@
         if(rejim === 'dona' && j.qoshildi){ $('#mnD', ov).value = ''; $('#mnD', ov).focus(); btn.disabled = false; btn.innerHTML = ic('plus') + 'Qo‘shish'; }
         else if(j.qoshildi) yop();
         else { btn.disabled = false; btn.innerHTML = ic('plus') + 'Qo‘shish'; }
-        if(S.joriy === price){ const r = await api('narx', { price }); S.list = och(r.rows); narxChiz(); }
+        if(S.joriy === price){ const r = await api('narx', { price }); S.list = och(r.rows); S.aks = r.aks || {}; narxChiz(); }
         else if(S.joriy == null) boshChiz();
       }catch(e){ toast(e.message, 'err'); btn.disabled = false; btn.innerHTML = ic('plus') + 'Qo‘shish'; }
     }
@@ -459,7 +459,7 @@
       }
       if(x.dataset.bir){
         e.preventDefault(); const d = x.dataset.d, r = S.list.find((y) => y.d === d); if(!r) return;
-        if(x.dataset.bir === 'aksiya') return amal('belgi', [d], { aksiya: !(r.f & 2) }, r.f & 2 ? 'Aksiyadan olindi' : 'Aksiyaga qo‘shildi');
+        if(x.dataset.bir === 'aksiya'){ if((r.f & 2) && S.aks && S.aks[d]) return amal('aksOl', [d], null, 'Aksiyadan olindi — eski narxiga qaytdi'); return amal('belgi', [d], { aksiya: !(r.f & 2) }, r.f & 2 ? 'Aksiyadan olindi' : 'Aksiyaga qo‘shildi'); }
         if(x.dataset.bir === 'manba') return amal('belgi', [d], { diler: !(r.f & 4) }, r.f & 4 ? 'O‘z bazamizga o‘tkazildi' : 'Diler bazasiga o‘tkazildi');
         if(x.dataset.bir === 'band') return amal('belgi', [d], { band: !(r.f & 1) }, r.f & 1 ? 'Sotuvga qaytarildi — ilovada yana chiqadi' : 'Band qilindi — ilovada ko‘rinmaydi');
         if(x.dataset.bir === 'ochir'){ if(confirm(fmt(d) + ' raqamini o‘chirasizmi?')) return amal('ochir', [d], null, 'O‘chirildi'); return; }
@@ -470,7 +470,18 @@
         if(!d9s.length) return;
         if(k === 'kanal') return kanalOyna(d9s);
         if(k === 'aksiya1') return amal('belgi', d9s, { aksiya: true }, d9s.length + ' ta raqam aksiyaga qo‘shildi');
-        if(k === 'aksiya0') return amal('belgi', d9s, { aksiya: false }, d9s.length + ' ta raqam aksiyadan olindi');
+        if(k === 'aksiya0'){ const ak = d9s.filter((d) => S.aks && S.aks[d]), bosh = d9s.filter((d) => !(S.aks && S.aks[d]));
+          if(ak.length){ try{ await api('aksOl', { price: S.joriy, d9s: ak }); }catch(e2){ toast(e2.message, 'err'); return; } }
+          if(bosh.length) return amal('belgi', bosh, { aksiya: false }, d9s.length + ' ta raqam aksiyadan olindi');
+          return amal('royxat', [], null, d9s.length + ' ta raqam aksiyadan olindi — eski narxiga qaytdi'); }
+        if(k === 'aksnarx'){
+          const v = prompt('Tanlangan ' + d9s.length + ' ta raqamning AKSIYA narxi' + (S.joriy < 0 ? ' ($)' : ' (so‘m)') + '.\nHozirgi narx: ' + nm(S.joriy) + ' — ilovada ustidan chizilib, chegirma foizi bilan chiqadi:', '');
+          const y = +String(v || '').replace(/\D/g, ''); if(!y) return;
+          if(y >= Math.abs(S.joriy)){ toast('Aksiya narxi hozirgi narxdan arzon bo‘lsin', 'err'); return; }
+          try{ const j = await api('aksNarx', { price: S.joriy, d9s, yangi: S.joriy < 0 ? -y : y }); S.narxlar = j.narxlar || S.narxlar; toast(j.soni + ' ta raqam aksiyaga qo‘yildi: ' + nm(S.joriy < 0 ? -y : y) + ' (−' + Math.round((Math.abs(S.joriy) - y) / Math.abs(S.joriy) * 100) + '%)', 'ok');
+            const r2 = await api('narx', { price: S.joriy }); S.list = och(r2.rows); S.aks = r2.aks || {}; S.tanl = new Set(); narxChiz(); }
+          catch(e2){ toast(e2.message, 'err'); }
+          return; }
         if(k === 'diler1') return amal('belgi', d9s, { diler: true }, d9s.length + ' ta raqam — diler bazasi');
         if(k === 'diler0') return amal('belgi', d9s, { diler: false }, d9s.length + ' ta raqam — o‘z bazamiz');
         if(k === 'band0') return amal('belgi', d9s, { band: false }, d9s.length + ' ta raqam sotuvga qaytarildi');

@@ -63,11 +63,8 @@ function salom(ism) {
 /* V358: majburiy obuna — kanal (bot kanalda admin bo'lishi kerak) */
 const OBUNA = () => String(process.env.MINI_OBUNA_KANAL || '@vip_raqamlar_uz').trim();
 const obunaHavola = () => 'https://t.me/' + OBUNA().replace(/^@/, '');
-async function obunami(userId) {
-  const r = await tg('getChatMember', { chat_id: OBUNA(), user_id: Number(userId) });
-  if (!r || !r.ok || !r.result) { console.error('OBUNA tekshirilmadi:', r && r.description); return true; } /* tekshirib bo'lmasa — to'smaymiz */
-  return ['creator', 'administrator', 'member'].indexOf(r.result.status) > -1 || (r.result.status === 'restricted' && r.result.is_member);
-}
+/* V393: true / false / null (null — tekshirib bo'lmadi). Ilova faqat true bo'lsa beriladi. */
+async function obunami(userId) { return MB.obunaTek(userId, process.env.MINI_BOT_TOKEN, true); /* bot har safar yangidan tekshiradi */ }
 const obunaTugma = () => ({ inline_keyboard: [[{ text: '📢 Kanalga obuna bo‘lish', url: obunaHavola() }], [{ text: '✅ Obuna bo‘ldim', callback_data: 'obuna' }]] });
 
 async function sozlash() {
@@ -135,7 +132,7 @@ exports.handler = async function (event) {
   };
   /* ilova tugmasini berishdan oldin — kanalga obunani tekshiramiz */
   const ber = async (q) => {
-    if (!(await obunami(uid))) {
+    if ((await obunami(uid)) !== true) {
       await saqla({ q: q || null });
       return tg('sendMessage', { chat_id: chat, parse_mode: 'HTML', text: '📢 <b>Kanalimizga obuna bo‘ling</b>\nYangi raqamlar va aksiyalar shu yerda. Obuna bo‘lgach «✅ Obuna bo‘ldim» ni bosing.', reply_markup: obunaTugma() });
     }
@@ -188,7 +185,7 @@ exports.handler = async function (event) {
   const d = matn.replace(/\D/g, '');
   if (d.length >= 2 && d.length <= 12 && /^[\d\s+\-()]+$/.test(matn)) {
     const q = d.replace(/^998/, '').slice(-7);
-    if (!(await obunami(uid))) { await ber('q' + q); return javob(200, { ok: true }); }
+    if ((await obunami(uid)) !== true) { await ber('q' + q); return javob(200, { ok: true }); }
     await tg('sendMessage', { chat_id: chat, text: '🔎 <b>' + esc(q) + '</b> bilan tugaydigan raqamlar:', parse_mode: 'HTML', reply_markup: tugma('🔎 «' + q + '» — ko‘rish', q) });
     return javob(200, { ok: true });
   }
@@ -199,7 +196,9 @@ exports.handler = async function (event) {
 async function tugmaBosildi(c) {
   if (c.data !== 'obuna' || !c.from) { await tg('answerCallbackQuery', { callback_query_id: c.id }); return { ok: true }; }
   const uid = String(c.from.id), chat = (c.message && c.message.chat && c.message.chat.id) || c.from.id;
-  if (!(await obunami(uid))) { await tg('answerCallbackQuery', { callback_query_id: c.id, text: 'Siz hali obuna bo‘lmagansiz. Avval kanalga obuna bo‘ling.', show_alert: true }); return { ok: true }; }
+  const ob = await obunami(uid);
+  /* null — bot kanalda admin emas (tekshirib bo'lmaydi): mijozni to'xtatib qo'ymaymiz */
+  if (ob === false) { await tg('answerCallbackQuery', { callback_query_id: c.id, text: 'Siz hali obuna bo‘lmagansiz. Avval kanalga obuna bo‘ling.', show_alert: true }); return { ok: true }; }
   await tg('answerCallbackQuery', { callback_query_id: c.id, text: 'Rahmat! ✅' });
   let mj = {}; const ref = db ? db.collection(MB.MIJOZ).doc(uid) : null;
   if (ref) { try { const sn = await ref.get(); mj = sn.exists ? sn.data() : {}; } catch (e) {} }

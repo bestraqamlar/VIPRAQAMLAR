@@ -154,7 +154,8 @@ exports.handler = async function (event) {
         const narxlar = Object.keys(nx).filter((p) => (nx[p].n || 0) > 0).map((p) => ({ p: +p, a: (nx[p].a || 0) > 0 ? 1 : 0, e: +nx[p].e || 0, m: +nx[p].m || 0, mu: nx[p].mu ? 1 : 0 }))
           .sort((a, b) => B.somga(a.p, sz.kurs) - B.somga(b.p, sz.kurs));
         /* V365: birinchi ekran uchun aralash ro'yxat ham shu javobda (bitta so'rov — tezroq) */
-        const out = { ok: true, ver: m.ver || 0, narxlar, sz };
+        /* V394: aks — alohida aksiya narxi qo'yilgan raqamlarning eski narxi {d9: eskiNarx} */
+        const out = { ok: true, ver: m.ver || 0, narxlar, sz, aks: m.aks || {} };
         if (q.ar != null && q.ar !== '') { const { list } = await hammasi(); out.aralash = aralash(list, Math.max(0, Math.min(23, Math.round(+q.ar || 0))), 360); }
         return javob(200, out, kesh(5, 120));
       }
@@ -215,10 +216,17 @@ exports.handler = async function (event) {
       const yan = { username: u.username || '', tgIsm: u.ism || '', oxirgi: Date.now(), ochdi: admin.firestore.FieldValue.increment(1) };
       if (!s.exists) Object.assign(yan, { yaratildi: Date.now(), manba: 'ilova' });
       try { await ref.set(yan, { merge: true }); } catch (e) {}
-      return javob(200, { ok: true, ism: d.ism || u.ism || '', tel: d.tel || '', vil: d.vil || '' });
+      /* V393: kanalga obuna majburiy — ilova ichida ham tekshiriladi (eski tugma yoki havola orqali kirsa ham) */
+      const obuna = await B.obunaTek(u.id);
+      return javob(200, { ok: true, ism: d.ism || u.ism || '', tel: d.tel || '', vil: d.vil || '', obuna, kanal: B.obunaKanal() });
     }
     /* V382: profil — mijoz o'z ma'lumotini tahrirlaydi (faqat Telegram imzosi bilan) */
     /* V386: mijoz ilovani telefon bosh ekraniga qo'shdi (statistika uchun) */
+    if (b.a === 'obuna') {
+      const u = B.initData(b.initData, process.env.MINI_BOT_TOKEN);
+      if (!u) return javob(200, { ok: false });
+      return javob(200, { ok: true, obuna: await B.obunaTek(u.id, null, true) });
+    }
     if (b.a === 'bes') {
       const u = B.initData(b.initData, process.env.MINI_BOT_TOKEN);
       if (!u) return javob(200, { ok: false });

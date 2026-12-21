@@ -82,7 +82,8 @@ const MENU_LABELS = {
   stats: '📊 Statistika',
   broadcast: '📢 Barchaga xabar yuborish',
   postchannel: '📣 Kanalga raqam joylash',
-  aksiya: '🔥 Aksiya raqam joylash'
+  aksiya: '🔥 Aksiya raqam joylash',
+  ilovapost: '📲 Telegram ilova: kanalga xabar yuborish'
 };
 const MENU_LABEL_SET = new Set(Object.values(MENU_LABELS));
 
@@ -92,7 +93,8 @@ function mainMenuKeyboard(){
       [MENU_LABELS.start, MENU_LABELS.stop],
       [MENU_LABELS.auto, MENU_LABELS.newuser],
       [MENU_LABELS.stats, MENU_LABELS.broadcast],
-      [MENU_LABELS.postchannel, MENU_LABELS.aksiya]
+      [MENU_LABELS.postchannel, MENU_LABELS.aksiya],
+      [MENU_LABELS.ilovapost]
     ],
     resize_keyboard: true,
     is_persistent: true
@@ -124,6 +126,19 @@ function channelPostButtons(){
     ]
   };
 }
+/* V396: «📲 Telegram ilova: kanalga xabar yuborish» — post tagida UCHTA tugma:
+   tepada katta «Raqam tanlash» (@vipraqamlarbot), pastda «Instagram» va «Admin bilan bog'lanish».
+   Tugmalar xabarga yopishtiriladi — post boshqa odamga ulashilsa ham tugmalar bilan birga ketadi. */
+const ILOVA_POST_BOT_LINK = 'https://t.me/vipraqamlarbot';
+const ILOVA_POST_ADMIN_LINK = 'https://t.me/vip_raqamlar_admin';
+function ilovaPostButtons(){
+  return {
+    inline_keyboard: [
+      [{ text: 'Raqam tanlash', url: ILOVA_POST_BOT_LINK }],
+      [{ text: 'Instagram', url: CHANNEL_POST_INSTAGRAM_LINK }, { text: 'Admin bilan bog‘lanish', url: ILOVA_POST_ADMIN_LINK }]
+    ]
+  };
+}
 async function getPendingChannelPost(){
   const doc = await withRetry(() => db.collection('site_settings').doc('pending_channel_post').get());
   return doc.exists ? doc.data() : null;
@@ -138,7 +153,7 @@ async function clearPendingChannelPost(){
    xabarini (matn/rasm/video) qabul qiladi — HALI kanalga joylamaydi,
    avval oldindan ko'rsatib tasdiqlash so'raydi (tasodifan bosilib
    ketishning oldini olish uchun). */
-async function handleIncomingChannelPostContent(msg){
+async function handleIncomingChannelPostContent(msg, tur){
   let pending;
   if(msg.photo && msg.photo.length){
     const best = msg.photo[msg.photo.length - 1];
@@ -152,12 +167,15 @@ async function handleIncomingChannelPostContent(msg){
     return;
   }
 
-  await setAdminState({ awaitingChannelPost: false });
+  if(tur === 'ilova') pending.tur = 'ilova';
+  await setAdminState({ awaitingChannelPost: false, channelPostTur: null });
   await setPendingChannelPost(pending);
 
   await sendTelegram('sendMessage', {
     chat_id: msg.chat.id,
-    text: "Kanalga shu holicha joylanaversinmi? Tagida avtomatik \"Raqam tanlash\" va \"Instagram\" tugmalari qo'shiladi.",
+    text: tur === 'ilova'
+      ? "Kanalga shu holicha joylanaversinmi? Tagida avtomatik 3 ta tugma qo'shiladi:\n• Raqam tanlash → @vipraqamlarbot\n• Instagram → instagram.com/vip.raqam.uz\n• Admin bilan bog'lanish → @vip_raqamlar_admin"
+      : "Kanalga shu holicha joylanaversinmi? Tagida avtomatik \"Raqam tanlash\" va \"Instagram\" tugmalari qo'shiladi.",
     reply_markup: {
       inline_keyboard: [
         [{ text: '✅ Ha, joylash', callback_data: 'bc|postchannel_confirm' }],
@@ -181,7 +199,7 @@ async function executeChannelPost(adminChatId){
     throw new Error("TELEGRAM_BUSINESS_BOT_TOKEN sozlanmagan — shu bot @vip_raqamlar_uz kanaliga ADMIN (post joylash huquqi bilan) qilib qo'shilgan bo'lishi kerak.");
   }
   const channelId = process.env.TELEGRAM_CHANNEL_ID || '@vip_raqamlar_uz';
-  const buttons = channelPostButtons();
+  const buttons = pending.tur === 'ilova' ? ilovaPostButtons() : channelPostButtons();
 
   let res;
   if(pending.type === 'text'){
@@ -824,7 +842,7 @@ async function handleMenuText(msg){
     return;
   }
   if(text === MENU_LABELS.postchannel){
-    await setAdminState({ awaitingChannelPost: true });
+    await setAdminState({ awaitingChannelPost: true, channelPostTur: null });
     await sendTelegram('sendMessage', {
       chat_id: chatId,
       text: "✍️ Kanalga joylamoqchi bo'lgan xabaringizni yuboring — matn, rasm yoki video (izoh bilan bo'lishi mumkin). Tagida avtomatik \"Raqam tanlash\" va \"Instagram\" tugmalari qo'shiladi.\n\nBekor qilish uchun /bekor yozing."
@@ -833,6 +851,14 @@ async function handleMenuText(msg){
   }
   if(text === MENU_LABELS.aksiya){
     await startAksiyaFlow(chatId);
+    return;
+  }
+  if(text === MENU_LABELS.ilovapost){
+    await setAdminState({ awaitingChannelPost: true, channelPostTur: 'ilova' });
+    await sendTelegram('sendMessage', {
+      chat_id: chatId,
+      text: "📲 Telegram ilova uchun kanalga xabar\n\n✍️ Xabaringizni yuboring — matn, rasm yoki video (izoh bilan bo'lishi mumkin). Tagida avtomatik 3 ta tugma bo'ladi: \"Raqam tanlash\", \"Instagram\", \"Admin bilan bog'lanish\".\n\nBekor qilish uchun /bekor yozing."
+    });
     return;
   }
 }
@@ -901,7 +927,7 @@ exports.handler = async function (event) {
       return { statusCode: 200, body: 'ok' };
     }
     if(adminState.awaitingChannelPost){
-      try{ await handleIncomingChannelPostContent(msg); }
+      try{ await handleIncomingChannelPostContent(msg, adminState.channelPostTur); }
       catch(err){
         console.error('CHANNEL-POST XATOSI:', err);
         await sendTelegram('sendMessage', { chat_id: msg.chat.id, text: 'Xato: ' + err.message });

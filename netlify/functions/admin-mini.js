@@ -13,6 +13,8 @@
      kanal   {price, d9s, matn}  — V344: kanalga post (kartochka rasmi + «Raqam tanlash» tugmasi)
      qosh/belgi … manba:'diler' | diler:true/false — V380: raqam qayerdan olingan (diler bazasi yoki o'zimizniki)
      stat                        — V380: statistika: mijozlar (bot/ilova), buyurtmalar va holatlari
+     aksNarx {price, d9s, yangi} — V394: tanlangan raqamlarga ALOHIDA aksiya narxi (eski narx meta.aks[d9] da)
+     aksOl   {price, d9s}        — V394: aksiyani olish — raqam eski narxiga qaytadi
      mijoz   {id}                — V380: bitta mijoz to'liq: Telegram'dan username/ism yangilanadi + buyurtmalari
    Kanal: Netlify → MINI_KANAL = @kanal_nomi (yoki -100…); bot kanalda admin bo'lishi kerak.
    Har o'zgarishda mini_meta.ver +1 → ilova yangi raqamni darhol ko'radi.
@@ -66,7 +68,7 @@ async function ozgartir(kalitlar, hammasi, ish) {
     const snaps = await Promise.all(keys.map((k) => tx.get(paketRef(k))));
     const P = {};
     snaps.forEach((s, i) => { P[keys[i]] = { arr: s.exists ? B.och(s.data().rows) : [], ozg: false }; });
-    const natija = await ish(P);
+    const natija = await ish(P, meta);
     /* V381: bitta raqam bazada ikki marta turmaydi — barcha narxlar o'qilgan bo'lsa, takrorlar o'chiriladi (birinchisi qoladi) */
     if (hammasi) {
       const kor = new Set(); let toz = 0;
@@ -290,17 +292,18 @@ exports.handler = async function (event) {
   try {
     if (a === 'royxat') {
       const ms = await metaRef().get(); const meta = ms.exists ? ms.data() : {};
-      return javob(200, { ok: true, ver: meta.ver || 0, narxlar: royxat(meta), ops: B.OPS, kanal: String(process.env.MINI_KANAL || ''), sozlama: meta.sozlama || { foiz: { 6: 0, 12: 0, 24: 0 }, kurs: 12800 } });
+      return javob(200, { ok: true, ver: meta.ver || 0, narxlar: royxat(meta), aks: meta.aks || {}, ops: B.OPS, kanal: String(process.env.MINI_KANAL || ''), sozlama: meta.sozlama || { foiz: { 6: 0, 12: 0, 24: 0 }, kurs: 12800 } });
     }
     if (a === 'narx') {
-      const price = narxOl(b.price); const s = await paketRef(B.pkey(price)).get();
-      return javob(200, { ok: true, price, rows: s.exists ? s.data().rows || '' : '', ops: B.OPS });
+      const price = narxOl(b.price); const [s, ms] = await Promise.all([paketRef(B.pkey(price)).get(), metaRef().get()]);
+      return javob(200, { ok: true, price, rows: s.exists ? s.data().rows || '' : '', aks: (ms.exists && ms.data().aks) || {}, ops: B.OPS });
     }
     if (a === 'qosh') return javob(200, Object.assign({ ok: true }, await qosh(b)));
     if (a === 'ochir' || a === 'belgi') {
       const price = narxOl(b.price), k = B.pkey(price), s = d9lar(b), qayt = [];
-      const r = await ozgartir([k], false, async (P) => {
+      const r = await ozgartir([k], false, async (P, meta) => {
         let soni = 0;
+        if (a === 'ochir' && meta.aks) s.forEach((d) => { delete meta.aks[d]; });
         if (a === 'ochir') { const old = P[k].arr.length; P[k].arr = P[k].arr.filter((x) => !s.has(x.d)); soni = old - P[k].arr.length; }
         else for (const x of P[k].arr) {
           if (!s.has(x.d)) continue; soni++;
@@ -367,6 +370,43 @@ exports.handler = async function (event) {
         const ms = await tx.get(metaRef()); const meta = ms.exists ? ms.data() : { ver: 0, narxlar: {} };
         meta.sozlama = sz; meta.ver = (+meta.ver || 0) + 1; meta.updatedAt = Date.now(); tx.set(metaRef(), meta);
         return { ver: meta.ver, sozlama: sz };
+      });
+      return javob(200, Object.assign({ ok: true }, r));
+    }
+    /* V394: aksiya narxi — faqat tanlangan raqamlarga (butun narx guruhiga emas) */
+    if (a === 'aksNarx') {
+      const price = narxOl(b.price), yangi = narxOl(b.yangi), k = B.pkey(price), k2 = B.pkey(yangi), s = d9lar(b);
+      if ((price < 0) !== (yangi < 0)) throw xato('Aksiya narxi asosiy narx bilan bir xil valyutada bo‘lsin');
+      if (Math.abs(yangi) >= Math.abs(price)) throw xato('Aksiya narxi hozirgi narxdan arzon bo‘lishi kerak');
+      const r = await ozgartir([k, k2], true, async (P, meta) => {
+        meta.aks = meta.aks || {};
+        const ol = P[k].arr.filter((x) => s.has(x.d) && !(x.f & 1));
+        const ids = new Set(ol.map((x) => x.d));
+        P[k].arr = P[k].arr.filter((x) => !ids.has(x.d));
+        ol.forEach((x) => { x.f |= 2; if (!meta.aks[x.d] || Math.abs(meta.aks[x.d]) <= Math.abs(yangi)) meta.aks[x.d] = price; });
+        P[k2].arr = ol.concat(P[k2].arr);
+        if (Object.keys(meta.aks).length > 5000) throw xato('Aksiyadagi raqamlar 5 000 tadan oshmasin');
+        if (ol.length) { P[k].ozg = true; P[k2].ozg = true; }
+        return { soni: ol.length };
+      });
+      return javob(200, Object.assign({ ok: true }, r));
+    }
+    if (a === 'aksOl') {
+      const price = narxOl(b.price), k = B.pkey(price), s = d9lar(b);
+      const m0 = await metaRef().get(); const aks0 = (m0.exists && m0.data().aks) || {};
+      const eskiK = Array.from(new Set(Array.from(s).filter((d) => aks0[d]).map((d) => B.pkey(aks0[d]))));
+      const r = await ozgartir([k].concat(eskiK), false, async (P, meta) => {
+        meta.aks = meta.aks || {}; let soni = 0;
+        const qol = [];
+        for (const x of P[k].arr) {
+          if (!s.has(x.d)) { qol.push(x); continue; }
+          soni++; x.f &= ~2; P[k].ozg = true;
+          const e = meta.aks[x.d]; delete meta.aks[x.d];
+          const ek = e ? B.pkey(e) : null;
+          if (ek && ek !== k && P[ek]) { P[ek].arr.unshift(x); P[ek].ozg = true; } else qol.push(x);
+        }
+        P[k].arr = qol;
+        return { soni };
       });
       return javob(200, Object.assign({ ok: true }, r));
     }
