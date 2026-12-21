@@ -495,6 +495,9 @@ html,body{-webkit-font-smoothing:auto;text-rendering:optimizeLegibility}
 [data-t="dark"] .n.akn{border-color:rgba(255,255,255,.16)!important;background:var(--card)!important}
 .n .pr.akp s{font-size:11px;font-weight:600;color:#D0434C;opacity:.8;text-decoration-color:currentColor;text-decoration-thickness:1.3px;margin-bottom:1px}
 .n .pr.akp b{font-size:13.5px;font-weight:650;color:#2F3643}[data-t="dark"] .n .pr.akp b{color:#DCE0E6}
+.yrd{display:grid;gap:10px;padding:13px 14px;border-radius:16px;background:rgba(229,48,58,.07);border:1px solid rgba(229,48,58,.25)}
+.yrd b{font-size:13.5px;font-weight:700;line-height:1.45;color:var(--tx)}
+.yrd a{display:flex;align-items:center;justify-content:center;height:46px;border-radius:13px;background:linear-gradient(160deg,#3BD47C,#13A34B);color:#fff;font-weight:800;font-size:15px;text-decoration:none}
 </style>
 </head>
 <body>
@@ -894,7 +897,10 @@ function yubor(){
         $('#sh').innerHTML='<div class="ok"><span>'+IC.ok+'</span><b>Buyurtma qabul qilindi!</b><p>Raqam <b>+998 '+fmt9(n.d9)+'</b> siz uchun band qilindi.<br>Menejerimiz tez orada qo‘ng‘iroq qiladi.</p></div><button type="button" class="btn" data-yop>Yaxshi</button>'+'<button type="button" class="btn l" id="okB">📋 Mening buyurtmalarim</button>'+'';
         JORIY=null;
       }else{
-        btn.disabled=false; btn.textContent='Tasdiqlash'; hap('x');
+        btn.disabled=false; btn.textContent='Buyurtmani tasdiqlash'; hap('x');
+        /* V401: buyurtma o'tmasa ham mijoz yo'qolmasin — darhol Call center'ga qo'ng'iroq tugmasi */
+        if(x.s===401||x.s===429){ var yd=$('#yrd'); if(!yd){ yd=document.createElement('div'); yd.id='yrd'; yd.className='yrd'; btn.parentNode.insertBefore(yd,btn); }
+          yd.innerHTML='<b>'+esc((x.j&&x.j.error)||'Buyurtma qabul qilinmadi')+'</b><a href="tel:+998878880101" id="yrdT">📞 Call center: +998 87 888 01 01</a>'; }
         ts((x.j&&x.j.error)||'Xatolik — qayta urinib ko‘ring');
         if(x.j&&x.j.band){ olibTashla(n); setTimeout(yop,1200); }
       }
@@ -1041,7 +1047,7 @@ function obunaDarvoza(k){
 function obunaTekshir(){
   var x=$('#obX'), t=$('#obT'); if(!t) return; t.disabled=true; t.textContent='Tekshirilmoqda…';
   fetch(FN+'api-mini',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({a:'obuna',initData:(W&&W.initData)||''})}).then(function(r){return r.json();}).then(function(r){
-    if(r&&r.ok&&r.obuna===true){ hap('ok'); var d=$('#obD'); if(d){ d.classList.add('yop'); setTimeout(function(){ d.remove(); document.body.style.overflow=''; },260); } return; }
+    if(r&&r.ok&&r.obuna!==false){ hap('ok'); var d=$('#obD'); if(d){ d.classList.add('yop'); setTimeout(function(){ d.remove(); document.body.style.overflow=''; },260); } return; }
     hap('x'); x.textContent=r&&r.ok&&r.obuna===null?'Obunani hozir tekshirib bo‘lmadi. Birozdan keyin qayta bosing.':'Hali obuna ko‘rinmayapti. Kanalga o‘tib «Obuna bo‘lish» ni bosing.'; t.disabled=false; t.textContent='✅ Obuna bo‘ldim — tekshirish';
   }).catch(function(){ x.textContent='Internet bilan aloqa yo‘q. Qayta urinib ko‘ring.'; t.disabled=false; t.textContent='✅ Obuna bo‘ldim — tekshirish'; });
 }
@@ -1200,7 +1206,7 @@ function tgTayyor(){
   /* bot orqali ro'yxatdan o'tgan bo'lsa — ism, telefon, viloyat buyurtma oynasida tayyor turadi */
   if(W.initData) bosh(function(){
     fetch(FN+'api-mini',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({a:'men',initData:W.initData})})
-      .then(function(r){return r.json();}).then(function(r){ if(r&&r.ok){ MEN={ism:r.ism||'',tel:r.tel||'',vil:r.vil||''}; if(r.obuna!==true) obunaDarvoza(r.kanal); } }).catch(function(){});
+      .then(function(r){return r.json();}).then(function(r){ if(r&&r.ok){ MEN={ism:r.ism||'',tel:r.tel||'',vil:r.vil||''}; if(r.obuna===false) obunaDarvoza(r.kanal); } }).catch(function(){});
   });
   orqaTugma(); kirishParam();
   bosh(buyurtmalarOl);
