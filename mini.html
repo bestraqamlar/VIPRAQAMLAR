@@ -89,7 +89,7 @@ button,input,select{font:inherit;color:inherit}button{cursor:pointer}
 .bt{min-width:0;flex:1}.bt b{display:block;font-size:19px;font-weight:900;letter-spacing:-.01em;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bt small{display:block;font-size:13px;color:var(--mu);margin-top:2px}
 /* V382: qo'ng'iroq va mavzu tugmalari sarlavhadan olindi — Profil bo'limida */
-#tl,#tm{display:none!important}
+#tm{display:none!important}
 /* V380: zamonaviy to'rtburchak (squircle) tugmalar */
 .tl,.tm{flex:none;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;text-decoration:none;transition:transform .12s,background .2s}
 .tl{border:0;color:#fff;background:linear-gradient(160deg,#3BD47C,#13A34B);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 8px 18px -10px #0F8A3E}.tl svg{width:21px;height:21px}
@@ -406,6 +406,51 @@ html,body{-webkit-font-smoothing:auto;text-rendering:optimizeLegibility}
 .kt input{border-color:rgba(16,24,40,.22)}[data-t="dark"] .kt input{border-color:rgba(255,255,255,.18)}
 .bb{font-weight:800}
 .n.ki,.bo.ki{animation-fill-mode:backwards}
+/* ==== V389: raqam shrifti — Montserrat (faqat raqamlar, ~2 KB) SAHIFANING ICHIDA.
+   Alohida yuklanmaydi: birinchi chizishdayoq shu shriftda, internet past yoki yo'q bo'lsa ham.
+   Avval oddiy shrift chiqib keyin almashib ketish (sakrash) bo'lmaydi. ==== */
+@font-face{font-family:VipRaqam;src:url(data:font/woff2;base64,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) format('woff2');font-weight:700;font-style:normal;font-display:block;unicode-range:U+20,U+24,U+2B,U+2D,U+30-39}
+.n .r{font-family:VipRaqam,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-weight:700;font-size:19px;letter-spacing:0;font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1}
+.n .r span{width:.3em}
+@media (max-width:370px){.n .r{font-size:17.5px}}
+@media (max-width:330px){.n .r{font-size:16px}}
+.hr2-r,.mbk .t b{font-family:VipRaqam,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-weight:700;font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1}
+/* ==== V390: «Yana ko'rish» tugmasi va kartochkalarning chuqurlikdan chiqishi ==== */
+.kyn{position:relative;justify-content:space-between;gap:12px;height:62px;margin-top:14px;padding:0 9px 0 18px;border-radius:20px;border:0;background:var(--card);box-shadow:0 1px 2px rgba(16,24,40,.08),0 12px 26px -16px rgba(10,80,200,.55);isolation:isolate;overflow:hidden;text-align:left;transition:transform .15s}
+.kyn:before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1.5px;background:linear-gradient(120deg,rgba(10,124,255,.55),rgba(10,124,255,.12) 40%,rgba(45,212,191,.45));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none}
+.kyn:after{content:"";position:absolute;top:0;bottom:0;left:-40%;width:35%;background:linear-gradient(100deg,transparent,rgba(10,124,255,.1),transparent);animation:kynY 3.2s ease-in-out infinite;z-index:-1}
+[data-t="dark"] .kyn:after{background:linear-gradient(100deg,transparent,rgba(255,255,255,.07),transparent)}
+@keyframes kynY{0%,55%{transform:translateX(0)}100%{transform:translateX(420%)}}
+.kyn-t{display:grid;gap:1px;min-width:0}.kyn-t b{font-size:16px;font-weight:800;color:var(--tx);letter-spacing:-.01em}.kyn-t small{font-size:12.5px;font-weight:600;color:var(--mu)}
+.kyn-i{flex:none;width:44px;height:44px;border-radius:15px;display:grid;place-items:center;color:#fff;background:linear-gradient(150deg,#3D9BFF,#0A6CE8);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 8px 16px -8px #0A6CE8}
+.kyn-i svg{width:20px;height:20px;color:#fff;animation:kynB 1.6s ease-in-out infinite}
+@keyframes kynB{0%,100%{transform:translateY(-2px)}50%{transform:translateY(3px)}}
+.kyn-s{width:20px;height:20px;border-radius:50%;border:2.5px solid rgba(255,255,255,.35);border-top-color:#fff;animation:kynA .7s linear infinite}
+@keyframes kynA{to{transform:rotate(360deg)}}
+.kyn:active{transform:scale(.98)}.kyn:disabled{opacity:1}
+.n.kz{opacity:0;transform:translateY(28px) scale(.9)}
+.n.kc{animation:kChuq .6s cubic-bezier(.18,.9,.25,1) backwards}
+@keyframes kChuq{0%{opacity:0;transform:translateY(28px) scale(.9)}55%{opacity:1}70%{transform:translateY(-2px) scale(1.012)}100%{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.n.kz{opacity:1;transform:none}.kyn:after,.kyn-i svg{animation:none}}
+/* ==== V391: logo — aylanuvchi ramka yo'q, mavzuga mos soya; o'ng burchakda «Call center» ==== */
+.lg{animation:none;border:0;background:#0B0C10;box-shadow:0 1px 2px rgba(16,24,40,.18),0 8px 18px -6px rgba(16,24,40,.45),0 0 0 3px rgba(255,255,255,.75)}
+.lg:after{display:none}
+[data-t="dark"] .lg{box-shadow:0 0 0 1px rgba(255,255,255,.16),0 0 18px -2px rgba(120,170,255,.28),0 10px 22px -8px rgba(0,0,0,.9)}
+.tl.cc{width:auto;height:46px;margin-left:auto;padding:0 12px 0 6px;gap:9px;display:inline-flex;align-items:center;border-radius:15px;background:var(--card);color:var(--tx);border:1px solid var(--line);box-shadow:var(--ksh)}
+.cc-i{position:relative;flex:none;width:34px;height:34px;border-radius:11px;display:grid;place-items:center;color:#fff;background:linear-gradient(160deg,#3BD47C,#13A34B);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 6px 12px -6px #0F8A3E}
+.cc-i svg{width:19px;height:19px}
+.cc-i i{position:absolute;top:-2px;right:-2px;width:9px;height:9px;border-radius:50%;background:#22C55E;border:2px solid var(--card);animation:ccP 2s ease-out infinite}
+@keyframes ccP{0%{box-shadow:0 0 0 0 rgba(34,197,94,.55)}70%,100%{box-shadow:0 0 0 7px rgba(34,197,94,0)}}
+.cc-t{display:grid;line-height:1.1}.cc-t b{font-size:13.5px;font-weight:800;white-space:nowrap}.cc-t small{font-size:11px;font-weight:600;color:var(--mu);margin-top:2px;white-space:nowrap}
+@media (max-width:360px){.cc-t small{display:none}.tl.cc{padding:0 10px 0 6px}}
+@media (max-width:330px){.cc-t{display:none}.tl.cc{padding:0 6px}}
+/* ==== V392: Call center — bilinib turadi, lekin e'tiborni tortmaydi ==== */
+.tl.cc{height:40px;padding:0 10px 0 4px;gap:7px;border-radius:13px;background:transparent;border:1px solid var(--line);box-shadow:none;color:var(--mu)}
+.cc-i{width:30px;height:30px;border-radius:10px;background:var(--cell);color:#16A34A;box-shadow:none}
+[data-t="dark"] .cc-i{color:#4ADE80}
+.cc-i svg{width:17px;height:17px}
+.cc-i i{display:none}
+.cc-t b{font-size:12.5px;font-weight:700;color:var(--tx);opacity:.85}.cc-t small{font-size:10.5px;color:var(--mu)}
 </style>
 </head>
 <body>
@@ -413,7 +458,7 @@ html,body{-webkit-font-smoothing:auto;text-rendering:optimizeLegibility}
 <header class="hd" id="hd"><div class="w"><div class="br">
   <div class="lg"><img src="/assets/logo-vip.png" width="120" height="43" alt="VIP"></div>
   <div class="bt"><b>VIP RAQAMLAR</b><small id="hdS">Chiroyli raqamlar</small></div>
-  <a class="tl" id="tl" href="tel:+998878880101" aria-label="Qo‘ng‘iroq qilish"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/><path d="M14.5 2.5a8.5 8.5 0 0 1 7 7M14.5 6.2a5 5 0 0 1 3.3 3.3"/></svg></a>
+  <a class="tl cc" id="tl" href="tel:+998878880101" aria-label="Call center: +998 87 888 01 01"><span class="cc-i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13v-1a8 8 0 0 1 16 0v1"/><rect x="2.8" y="12.5" width="4.4" height="6.5" rx="1.8"/><rect x="16.8" y="12.5" width="4.4" height="6.5" rx="1.8"/><path d="M19 19c0 1.6-1.6 2.5-4 2.5h-2"/></svg><i></i></span><span class="cc-t"><b>Call center</b><small>87 888 01 01</small></span></a>
   <button type="button" class="tb" id="by" hidden aria-label="Mening buyurtmalarim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg><i id="byN" hidden></i></button>
   <button type="button" class="tm" id="tm" aria-label="Tungi / kunduzgi rejim"><svg class="oy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.2A8.5 8.5 0 1 1 9.8 3.5a6.6 6.6 0 0 0 10.7 10.7z"/><path d="M17.5 3.5v3M16 5h3"/></svg><svg class="qu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg></button>
 </div></div></header>
@@ -430,7 +475,7 @@ html,body{-webkit-font-smoothing:auto;text-rendering:optimizeLegibility}
   </section>
   <section class="cd" id="nrC"><div class="nr" id="nr"><div class="sk0"></div></div></section>
   <div class="ls" id="ls"><div class="sk"></div><div class="sk"></div><div class="sk"></div></div>
-  <button type="button" class="kyn" id="more" hidden>Keyingisi</button>
+  <button type="button" class="kyn" id="more" hidden aria-label="Yana raqamlar"></button>
   <div id="vPro" hidden></div>
 </main>
 <nav class="tb2" id="tb2" aria-label="Bo‘limlar"><span class="tbp" id="tbp"></span>
@@ -642,7 +687,7 @@ function keyingiNarx(n){
 }
 function tugmaHol(){
   var b=$('#more'), bor1=CH<KOR.length||(barchami()&&BI<=RB&&BI<NX.length);
-  b.hidden=!bor1||!KOR.length; b.disabled=KUTD; b.innerHTML=KUTD?'Yuklanmoqda…':'Keyingisi <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>';
+  b.hidden=!bor1||!KOR.length; b.disabled=KUTD; b.innerHTML='<span class="kyn-t"><b>'+(KUTD?'Yuklanmoqda…':'Yana raqamlar')+'</b><small>'+(KUTD?'bir lahza':'Ko‘proq chiroyli raqamlar')+'</small></span><span class="kyn-i">'+(KUTD?'<i class="kyn-s"></i>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>')+'</span>';
 }
 
 /* ---------- kartochkalar ---------- */
@@ -669,7 +714,7 @@ function chiz(boshMatn){
 function davomi(){
   if(CH>=KOR.length){ if(barchami()&&BI<=RB&&BI<NX.length){ KUTD=true; tugmaHol(); keyingiNarx(RN); } return; }
   var m=Math.min(CH+SAHIFA,KOR.length), h=''; for(var i=CH;i<m;i++) h+=karta(KOR[i],i);
-  $('#ls').insertAdjacentHTML('beforeend',h); CH=m; tugmaHol();
+  ZQ=true; $('#ls').insertAdjacentHTML('beforeend',h); CH=m; tugmaHol();
   if(barchami()&&KOR.length-CH<SAHIFA) keyingiNarx(RN);
 }
 
@@ -1046,8 +1091,21 @@ document.addEventListener('click',function(e){
 $('#more').addEventListener('click',function(){ hap(); davomi(); });
 /* V372: nur animatsiyasi faqat ekrandagi kartochkalarda (surishda qotmasin) */
 var NURK=('IntersectionObserver' in window)?new IntersectionObserver(function(en){ for(var i=0;i<en.length;i++) en[i].target.classList.toggle('ko',en[i].isIntersecting); },{rootMargin:'40px 0px'}):null;
-new MutationObserver(function(ms){ if(!NURK) return; for(var i=0;i<ms.length;i++){ var a=ms[i].addedNodes; for(var j=0;j<a.length;j++) if(a[j].classList&&a[j].classList.contains('n')) NURK.observe(a[j]); } }).observe($('#ls'),{childList:true});
-(function(){ var u=$('#ust'), t=0; window.addEventListener('scroll',function(){ if(t) return; t=requestAnimationFrame(function(){ t=0; u.classList.toggle('on',window.scrollY>700); }); },{passive:true});
+/* V390: kartochka ekranning pastidan kirib kelayotganda — chuqurlikdan (kichik) chiqib, biroz kattalashib, joyiga tushadi */
+var ZQ=false, KAM=false; try{ KAM=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){}
+var KZO=('IntersectionObserver' in window)&&!KAM?new IntersectionObserver(function(en){
+  var k=0; for(var i=0;i<en.length;i++){ var e=en[i]; if(!e.isIntersecting) continue; var t=e.target; KZO.unobserve(t);
+    t.style.animationDelay=(k++*70)+'ms'; t.classList.remove('kz'); t.classList.add('kc');
+    t.addEventListener('animationend',function z(){ this.classList.remove('kc'); this.style.animationDelay=''; this.removeEventListener('animationend',z); }); }
+},{rootMargin:'0px 0px -4% 0px',threshold:0.01}):null;
+new MutationObserver(function(ms){
+  var dv=ZQ, h=window.innerHeight||700; ZQ=false;
+  for(var i=0;i<ms.length;i++){ var a=ms[i].addedNodes; for(var j=0;j<a.length;j++){ var n=a[j]; if(!(n.classList&&n.classList.contains('n'))) continue;
+    if(NURK) NURK.observe(n);
+    if(KZO&&(dv||n.getBoundingClientRect().top>h-8)){ n.classList.remove('ki'); n.classList.add('kz'); KZO.observe(n); }
+  } }
+}).observe($('#ls'),{childList:true});
+(function(){ var u=$('#ust'), t=0; window.addEventListener('scroll',function(){ if(t) return; t=requestAnimationFrame(function(){ t=0; var e=document.documentElement; /* V390: pastda «Yana raqamlar» tugmasini to'sib qo'ymasin */ u.classList.toggle('on',window.scrollY>700&&window.scrollY+window.innerHeight<e.scrollHeight-170); }); },{passive:true});
   u.addEventListener('click',function(){ hap(); window.scrollTo({top:0,behavior:'smooth'}); });
   var oy=new Date().getMonth(); if(oy===11||oy<2) $('#hdS').textContent='Yangi yil aksiyasi'; })();
 
@@ -1071,7 +1129,7 @@ function tgTayyor(){
   });
   orqaTugma(); kirishParam();
   bosh(buyurtmalarOl);
-  besBoshla();
+  /* V392: bosh ekranga qo'shish taklifi o'chirildi (so'ralmaydi) */
 }
 (function kut(i){ if(window.Telegram&&Telegram.WebApp) return tgTayyor(); if(i<40) setTimeout(function(){kut(i+1);},100); else kirishParam(); })(0);
 mavzu(document.documentElement.getAttribute('data-t')||'light');
