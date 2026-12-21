@@ -39,6 +39,20 @@ async function meta(yangi) {
   return META_X.v;
 }
 let HAMMA = { ver: -1, list: [] };
+/* V402: birinchi ekran (aralash ro'yxat) — har versiya uchun BIR MARTA hisoblanib mini_meta/oyna da saqlanadi.
+   Server «sovuq» uyg'onganda butun bazani o'qimaydi: 2 ta hujjat o'qiladi, xolos. */
+const OYNA = { ver: -1, l: null };
+async function oynaOl(m, seed) {
+  if (OYNA.ver === m.ver && OYNA.l) return OYNA.l[seed] || [];
+  const ref = db.collection(B.META).doc('oyna');
+  try { const s = await ref.get(); const d = s.exists ? s.data() : null;
+    if (d && d.ver === m.ver && Array.isArray(d.l)) { OYNA.ver = m.ver; OYNA.l = d.l.map((x) => JSON.parse(x)); return OYNA.l[seed] || []; } } catch (e) {}
+  const { list } = await hammasi();
+  const l = []; for (let i = 0; i < 8; i++) l.push(aralash(list, i, 360));
+  OYNA.ver = m.ver; OYNA.l = l;
+  try { await ref.set({ ver: m.ver, l: l.map((x) => JSON.stringify(x)), t: Date.now() }); } catch (e) {}
+  return l[seed] || [];
+}
 async function hammasi() {
   const m = await meta();
   if (HAMMA.ver === m.ver) return HAMMA;
@@ -175,8 +189,9 @@ exports.handler = async function (event) {
         /* V365: birinchi ekran uchun aralash ro'yxat ham shu javobda (bitta so'rov — tezroq) */
         /* V394: aks — alohida aksiya narxi qo'yilgan raqamlarning eski narxi {d9: eskiNarx} */
         const out = { ok: true, ver: m.ver || 0, narxlar, sz, aks: m.aks || {} };
-        if (q.ar != null && q.ar !== '') { const { list } = await hammasi(); out.aralash = aralash(list, Math.max(0, Math.min(23, Math.round(+q.ar || 0))), 360); }
-        return javob(200, out, kesh(5, 120));
+        if (q.ar != null && q.ar !== '') out.aralash = await oynaOl(m, Math.max(0, Math.min(7, Math.round(+q.ar || 0))));
+        /* V402: CDN eski nusxani DARHOL beradi, yangisini orqada tayyorlaydi — birinchi kirgan mijoz serverning «uyg'onishini» kutmaydi */
+        return javob(200, out, kesh(10, 86400));
       }
       if (q.a === 'narx') {
         const p = Math.round(+q.p || 0); if (!p) return javob(400, { ok: false, error: 'Narx yo‘q' });
@@ -241,6 +256,16 @@ exports.handler = async function (event) {
     }
     /* V382: profil — mijoz o'z ma'lumotini tahrirlaydi (faqat Telegram imzosi bilan) */
     /* V386: mijoz ilovani telefon bosh ekraniga qo'shdi (statistika uchun) */
+    /* V402: ochilish tezligi (faqat Telegram foydalanuvchisidan) — kunlik hujjatga qisqa yozuv */
+    if (b.a === 'tezlik') {
+      const u = B.initData(b.initData, process.env.MINI_BOT_TOKEN);
+      if (!u) return javob(200, { ok: false });
+      const n = (v, mx) => Math.max(0, Math.min(mx, Math.round(+v || 0)));
+      const yoz = [n(b.t, 600000), n(b.h, 600000), n(b.m, 64), n(b.c, 64), b.p ? 1 : 0, b.k ? 1 : 0, u.id.slice(-6), Date.now() % 100000].join(',');
+      const kun = new Date(Date.now() + 5 * 3600000).toISOString().slice(0, 10).replace(/-/g, '');
+      try { await db.collection(B.META).doc('tezlik_' + kun).set({ l: admin.firestore.FieldValue.arrayUnion(yoz) }, { merge: true }); } catch (e) {}
+      return javob(200, { ok: true });
+    }
     if (b.a === 'obuna') {
       const u = B.initData(b.initData, process.env.MINI_BOT_TOKEN);
       if (!u) return javob(200, { ok: false });

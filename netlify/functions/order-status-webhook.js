@@ -117,7 +117,7 @@ function mainMenuKeyboard(){
    to'g'ridan-to'g'ri bot chatiga (https://t.me/<bot_username>) olib
    boradi — bu har doim, har qanday telefonda ishlaydi. */
 const CHANNEL_POST_BOT_LINK = 'https://t.me/vipraqambot';
-const CHANNEL_POST_INSTAGRAM_LINK = 'https://instagram.com/vip.raqam.uz';
+const CHANNEL_POST_INSTAGRAM_LINK = 'https://instagram.com/vipnumbers_uz';
 function channelPostButtons(){
   return {
     inline_keyboard: [
@@ -174,7 +174,7 @@ async function handleIncomingChannelPostContent(msg, tur){
   await sendTelegram('sendMessage', {
     chat_id: msg.chat.id,
     text: tur === 'ilova'
-      ? "Kanalga shu holicha joylanaversinmi? Tagida avtomatik 3 ta tugma qo'shiladi:\n• Raqam tanlash → @vipraqamlarbot\n• Instagram → instagram.com/vip.raqam.uz\n• Admin bilan bog'lanish → @vip_raqamlar_admin"
+      ? "Kanalga shu holicha joylanaversinmi? Tagida avtomatik 3 ta tugma qo'shiladi:\n• Raqam tanlash → @vipraqamlarbot\n• Instagram → instagram.com/vipnumbers_uz\n• Admin bilan bog'lanish → @vip_raqamlar_admin"
       : "Kanalga shu holicha joylanaversinmi? Tagida avtomatik \"Raqam tanlash\" va \"Instagram\" tugmalari qo'shiladi.",
     reply_markup: {
       inline_keyboard: [

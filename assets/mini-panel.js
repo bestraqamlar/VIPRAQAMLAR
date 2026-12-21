@@ -68,7 +68,7 @@
   async function statYukla(majbur){
     ornat(); const P = pane(); if(!P) return;
     if(!S.st || majbur){ if(!S.st) P.innerHTML = '<div class="mn">' + bolimlar() + '<div class="mn-yukl"><span></span><span></span><span></span></div></div>';
-      try{ const j = await api('stat'); S.st = { mijozlar: j.mijozlar || [], buyurtmalar: j.buyurtmalar || [], vaqt: j.vaqt }; if(majbur) toast('Yangilandi', 'ok'); }
+      try{ const j = await api('stat'); S.st = { mijozlar: j.mijozlar || [], buyurtmalar: j.buyurtmalar || [], tezlik: j.tezlik || null, vaqt: j.vaqt }; if(majbur) toast('Yangilandi', 'ok'); }
       catch(e){ P.innerHTML = '<div class="mn">' + bolimlar() + '<div class="mn-bosh"><b>Statistika yuklanmadi</b><small>' + esc(e.message) + '</small></div></div>'; return; } }
     statChiz();
   }
@@ -92,8 +92,12 @@
       '<section class="mn-hero mn-sh"><div class="mn-hero-t"><div><span class="mn-kick">' + ic('tg') + 'Yangi Telegram ilova · statistika</span><h2>Mijozlar va buyurtmalar</h2>' +
         '<p>Bot va ilova orqali kirgan har bir odam, Telegram username’i bilan. Ustiga bosing — to‘liq ma’lumot.</p></div>' +
         '<div class="mn-hero-b"><span class="mn-upd">Yangilangan: ' + sana(S.st.vaqt).slice(11) + '</span><button type="button" class="mn-btn mn-btn-g" data-mn="syangi"><svg viewBox="0 0 24 24" aria-hidden="true">' + IC2.rf + '</svg>Yangilash</button></div></div>' +
-        '<div class="mn-sks">' + kpi(IC2.us, son(M.length), 'Botga kirgan', 'bugun +' + son(mBug) + ' · 7 kun +' + son(m7)) + kpi(IC2.ok, son(royx), 'Ro‘yxatdan o‘tgan', 'telefon + viloyat · 📲 ' + son(M.filter((m) => m.bes).length) + ' bosh ekranda') +
+        '<div class="mn-sks">' + kpi(IC2.us, son(M.length), 'Botga kirgan', 'bugun +' + son(mBug) + ' · 7 kun +' + son(m7)) + kpi(IC2.ok, son(royx), 'Ro‘yxatdan o‘tgan', 'telefon + viloyat') +
           kpi(IC2.bag, son(O.length), 'Buyurtmalar', 'bugun ' + son(oBug) + ' · faol ' + son(faolB)) + kpi(IC2.sum, son(sumS) + (sumU ? ' <small>+ $' + son(sumU) + '</small>' : ''), 'Yakunlangan savdo, so‘m', son(yak.length) + ' ta yakunlandi') + '</div></section>' +
+      (S.st.tezlik ? (function(z){ const sn = (ms) => (ms / 1000).toFixed(1).replace('.', ',') + ' s';
+        return '<section class="mn-pn mn-tz"><header><h3>Ilovaning ochilish tezligi</h3><small>bugun va kecha · ' + son(z.soni) + ' ta ochilish</small></header><div class="mn-tz-g">' +
+          [['O‘rtacha', sn(z.med), z.med > 4000], ['Birinchi marta kirganlar', z.yangiMed ? sn(z.yangiMed) : '—', z.yangiMed > 5000], ['Eng sekin 10%', sn(z.p90), z.p90 > 6000], ['5 s dan sekin', son(z.sekin) + ' ta', z.sekin > 0], ['Kuchsiz telefonlar', son(z.kuchsiz) + ' ta', false]].map((x) =>
+          '<div class="mn-tz-i' + (x[2] ? ' yo' : '') + '"><small>' + x[0] + '</small><b>' + x[1] + '</b></div>').join('') + '</div></section>'; })(S.st.tezlik) : '') +
       '<div class="mn-s2">' +
         '<section class="mn-pn"><header><h3>Buyurtma holatlari</h3><small>bosing — shu holatdagilar</small></header><div class="mn-hl2">' + holat.map((h) =>
           '<button type="button" data-sh="' + esc(h[0]) + '" class="mn-hr' + (S.sh === h[0] ? ' on' : '') + '" style="--h:' + holRang(h[0]) + '"><span class="mn-hr-t"><i></i>' + esc(h[0]) + '</span><b>' + son(h[1]) + '</b><span class="mn-hr-b"><span style="width:' + (h[1] ? Math.max(3, h[1] / omax * 100) : 0) + '%"></span></span></button>').join('') + '</div></section>' +

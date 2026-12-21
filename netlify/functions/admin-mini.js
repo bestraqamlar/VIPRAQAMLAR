@@ -246,7 +246,20 @@ async function stat() {
   buyurtmalar.forEach((o) => { if (o.tg) tgS[o.tg] = (tgS[o.tg] || 0) + 1; else if (o.tel) telS[o.tel] = (telS[o.tel] || 0) + 1; });
   mijozlar.forEach((m) => { m.bs = (tgS[m.id] || 0) + (m.tel ? telS[m.tel] || 0 : 0); });
   mijozlar.sort((x, y) => (y.yaratildi || 0) - (x.yaratildi || 0));
-  return { mijozlar, buyurtmalar, vaqt: Date.now() };
+  /* V402: ilovaning ochilish tezligi — bugun va kecha */
+  let tezlik = null;
+  try {
+    const kun = (d) => new Date(Date.now() + 5 * 3600000 - d * 86400000).toISOString().slice(0, 10).replace(/-/g, '');
+    const ss = await db.getAll(db.collection(B.META).doc('tezlik_' + kun(0)), db.collection(B.META).doc('tezlik_' + kun(1)));
+    const L = []; ss.forEach((s) => { if (s.exists) (s.data().l || []).forEach((x) => { const a = String(x).split(','); L.push({ t: +a[0], m: +a[2], c: +a[3], p: +a[4], k: +a[5] }); }); });
+    if (L.length) {
+      const t = L.map((x) => x.t).sort((a, b) => a - b), q = (f) => t[Math.min(t.length - 1, Math.floor(t.length * f))];
+      const yangi = L.filter((x) => !x.k).map((x) => x.t).sort((a, b) => a - b);
+      tezlik = { soni: L.length, med: q(0.5), p90: q(0.9), max: t[t.length - 1], sekin: t.filter((x) => x > 5000).length,
+        yangiMed: yangi.length ? yangi[Math.floor(yangi.length / 2)] : 0, kuchsiz: L.filter((x) => x.p).length };
+    }
+  } catch (e) {}
+  return { mijozlar, buyurtmalar, tezlik, vaqt: Date.now() };
 }
 async function mijoz(b) {
   const id = String(b.id || '').replace(/\D/g, '').slice(0, 20);
