@@ -9,7 +9,7 @@
    Ma'lumot (funksiyalar, narxlar, buyurtmalar) BU YERDA KESHLANMAYDI.
    Doirasi faqat /mini — asosiy saytning sw.js iga tegmaydi.
    ================================================================== */
-const K = 'vip-mini-v2';
+const K = 'vip-mini-v3';
 const QOBIQ = ['/mini', '/assets/logo-vip.png', '/assets/qor.js?v=397'];
 
 self.addEventListener('install', (e) => {
