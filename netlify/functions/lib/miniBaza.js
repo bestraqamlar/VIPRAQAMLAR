@@ -65,21 +65,45 @@ module.exports = { OPS, PREFIKS, L, PAKET, META, MIJOZ, VIL, opAniqla, pkey, d9O
 
 /* Telegram WebApp initData imzosini tekshirish (MINI_BOT_TOKEN bilan) */
 const crypto = require('crypto');
+/* V405: imzo tekshiruvi ishonchliroq:
+   - Telegram 2024 yildan initData ga «signature» maydonini qo'shdi; uni hash hisobiga kiritish/kiritmaslik
+     mijoz ilovasiga qarab farq qilishi mumkin — IKKALA usul ham tekshiriladi;
+   - bir nechta bot bo'lsa (masalan eski va yangi bot) — Netlify'da MINI_BOT_TOKENS = token1,token2 qo'shish mumkin. */
 function initData(initData, botToken, maxYosh) {
-  if (!initData || !botToken) return null;
+  if (!initData) return null;
+  const tokenlar = [botToken].concat(String(process.env.MINI_BOT_TOKENS || '').split(',')).map((t) => String(t || '').trim()).filter(Boolean);
+  if (!tokenlar.length) return null;
   let p; try { p = new URLSearchParams(String(initData)); } catch (e) { return null; }
   const hash = p.get('hash'); if (!hash || !/^[a-f0-9]{64}$/i.test(hash)) return null;
-  p.delete('hash'); p.delete('signature');
-  const q = []; for (const [k, v] of p.entries()) q.push(k + '=' + v); q.sort();
-  const sir = crypto.createHmac('sha256', 'WebAppData').update(botToken).digest();
-  const kut = crypto.createHmac('sha256', sir).update(q.join('\n')).digest('hex');
-  const a = Buffer.from(kut), b = Buffer.from(String(hash).toLowerCase());
-  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+  p.delete('hash');
+  const qator = (bilanSig) => { const q = []; for (const [k, v] of p.entries()) { if (!bilanSig && k === 'signature') continue; q.push(k + '=' + v); } q.sort(); return q.join('\n'); };
+  const variantlar = p.has('signature') ? [qator(false), qator(true)] : [qator(false)];
+  const b = Buffer.from(String(hash).toLowerCase());
+  let mos = false;
+  for (const tk of tokenlar) {
+    const sir = crypto.createHmac('sha256', 'WebAppData').update(tk).digest();
+    for (const dcs of variantlar) {
+      const a = Buffer.from(crypto.createHmac('sha256', sir).update(dcs).digest('hex'));
+      if (a.length === b.length && crypto.timingSafeEqual(a, b)) { mos = true; break; }
+    }
+    if (mos) break;
+  }
+  if (!mos) return null;
   const ad = +p.get('auth_date') || 0; if (!ad || Date.now() - ad * 1000 > (maxYosh || 7 * 86400000)) return null;
   let u = null; try { u = JSON.parse(p.get('user') || 'null'); } catch (e) {}
   if (!u || !/^\d{3,20}$/.test(String(u.id || ''))) return null;
   return { id: String(u.id), ism: [u.first_name, u.last_name].filter(Boolean).join(' ').slice(0, 80), username: String(u.username || '').slice(0, 64) };
 }
+/* V405: imzo nega o'tmaganini bilish uchun (adminga ogohlantirishda) */
+function initDataSabab(initData, botToken) {
+  if (!initData) return 'initData bo‘sh — ilova bot tugmasi orqali emas, oddiy havola orqali ochilgan';
+  if (!botToken && !process.env.MINI_BOT_TOKENS) return 'MINI_BOT_TOKEN sozlanmagan';
+  let p; try { p = new URLSearchParams(String(initData)); } catch (e) { return 'initData buzilgan'; }
+  const ad = +p.get('auth_date') || 0;
+  if (ad && Date.now() - ad * 1000 > 7 * 86400000) return 'initData eskirgan (ilova 7 kundan beri yopilmagan)';
+  return 'imzo mos kelmadi — Netlify’dagi MINI_BOT_TOKEN ilovani ochgan botniki emas (ehtimol boshqa bot)';
+}
+module.exports.initDataSabab = initDataSabab;
 module.exports.initData = initData;
 
 /* V379: valyuta va bo'lib to'lash

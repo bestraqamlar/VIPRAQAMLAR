@@ -87,6 +87,13 @@ function aralash(list, seed, n) {
 }
 const saralash = (arr) => arr.filter((x) => !(x.f & 1)).sort((a, b) => (b.f & 2) - (a.f & 2));
 
+/* V405: adminga ogohlantirish — har tur uchun soatiga ko'pi bilan 1 marta */
+const OGOH = {};
+function ogohlantir(tur, matn) {
+  const t = process.env.TELEGRAM_BOT_TOKEN, c = process.env.TELEGRAM_CHAT_ID;
+  if (!t || !c || Date.now() - (OGOH[tur] || 0) < 3600000) return; OGOH[tur] = Date.now();
+  fetch('https://api.telegram.org/bot' + t + '/sendMessage', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chat_id: c, text: matn }) }).catch(() => {});
+}
 async function buyurtma(event, b) {
   let MOYU = false;
   const d = B.d9Ol(b.d9), price = Math.round(+b.price || 0);
@@ -96,25 +103,25 @@ async function buyurtma(event, b) {
   const vil = B.VIL.indexOf(b.region) > -1 ? b.region : '';
   if (ism.length < 2) return javob(400, { ok: false, error: 'Ismingizni yozing' });
   if (!tel) return javob(400, { ok: false, error: 'Telefon raqamini to‘liq yozing' });
-  /* V397: XAVFSIZLIK — buyurtma faqat haqiqiy Telegram foydalanuvchisidan (imzo 24 soatdan eski emas).
-     Bir kishi raqamlarni ommaviy «band» qilib tashlay olmasin: faol buyurtma ≤ 3 ta, sutkada ≤ 8 ta. */
-  if (process.env.MINI_BOT_TOKEN) {
-    const u0 = B.initData(b.initData, process.env.MINI_BOT_TOKEN);
-    if (!u0) return javob(401, { ok: false, error: 'Buyurtma faqat Telegram ilovasi orqali beriladi. Ilovani bot orqali qayta oching.' });
-    const sid0 = String(b.sorovId || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40);
-    /* javob yo'lda yo'qolib, mijoz qayta bossa — o'sha buyurtmani qaytaramiz («band» xatosi emas) */
-    if (sid0) { try { const t0 = await db.collection('orders').where('sorovId', '==', sid0).limit(1).get(); if (!t0.empty) return javob(200, { ok: true, orderId: t0.docs[0].id, takror: true }); } catch (e) {} }
-    {
-      try {
-        const sn = await db.collection('orders').where('miniTg', '==', u0.id).limit(60).get();
-        const L = sn.docs.map((x) => x.data() || {});
-        const faol = L.filter((o) => ['Yakunlandi', 'Bekor qilindi'].indexOf(o.status || 'Yangi') < 0).length;
-        const sutka = L.filter((o) => +o.createdAtSort > Date.now() - 86400000).length;
-        if (faol >= 5) return javob(429, { ok: false, error: 'Sizda 5 ta faol buyurtma bor. Ko‘proq raqam kerak bo‘lsa — Call center’ga qo‘ng‘iroq qiling, darhol rasmiylashtiramiz.' });
-        if (sutka >= 12) return javob(429, { ok: false, error: 'Bugun juda ko‘p buyurtma berildi. Ertaga qayta urinib ko‘ring yoki Call center’ga qo‘ng‘iroq qiling.' });
-      } catch (e) {}
+  /* V405: Telegram imzosi tekshirib bo'lmasa ham mijoz TO'XTATILMAYDI (buyurtma — eng muhim joy).
+     Himoya: imzo bor — Telegram foydalanuvchisi bo'yicha (faol ≤ 5, sutkada ≤ 12);
+             imzo yo'q/yaroqsiz — telefon raqami bo'yicha (faol ≤ 3); adminga sababi bilan ogohlantirish ketadi. */
+  const sid0 = String(b.sorovId || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40);
+  /* javob yo'lda yo'qolib, mijoz qayta bossa — o'sha buyurtmani qaytaramiz («band» xatosi emas) */
+  if (sid0) { try { const t0 = await db.collection('orders').where('sorovId', '==', sid0).limit(1).get(); if (!t0.empty) return javob(200, { ok: true, orderId: t0.docs[0].id, takror: true }); } catch (e) {} }
+  const u0 = B.initData(b.initData, process.env.MINI_BOT_TOKEN);
+  const faolmi = (o) => ['Yakunlandi', 'Bekor qilindi'].indexOf(o.status || 'Yangi') < 0;
+  try {
+    if (u0) {
+      const L = (await db.collection('orders').where('miniTg', '==', u0.id).limit(60).get()).docs.map((x) => x.data() || {});
+      if (L.filter(faolmi).length >= 5) return javob(429, { ok: false, error: 'Sizda 5 ta faol buyurtma bor. Ko‘proq raqam kerak bo‘lsa — Call center’ga qo‘ng‘iroq qiling, darhol rasmiylashtiramiz.' });
+      if (L.filter((o) => +o.createdAtSort > Date.now() - 86400000).length >= 12) return javob(429, { ok: false, error: 'Bugun juda ko‘p buyurtma berildi. Call center’ga qo‘ng‘iroq qiling — darhol yordam beramiz.' });
+    } else {
+      const L = (await db.collection('orders').where('phoneNormalized', '==', tel).limit(60).get()).docs.map((x) => x.data() || {}).filter((o) => o.catalogType === 'Telegram ilova');
+      if (L.filter(faolmi).length >= 3) return javob(429, { ok: false, error: 'Bu telefon raqamiga 3 ta faol buyurtma bor. Ko‘proq kerak bo‘lsa — Call center’ga qo‘ng‘iroq qiling.' });
+      ogohlantir('initData', '⚠️ Telegram ilova: mijoz imzosi tasdiqlanmadi (buyurtma baribir qabul qilindi).\n\nSabab: ' + B.initDataSabab(b.initData, process.env.MINI_BOT_TOKEN) + '\n\nTuzatish: Netlify → MINI_BOT_TOKEN — mijozlar ilovani ochadigan botning tokeni bo‘lsin (yoki ikkinchi botni MINI_BOT_TOKENS ga qo‘shing).');
     }
-  }
+  } catch (e) {}
   const k = B.pkey(price);
   const ps = await paketRef(k).get();
   const x = ps.exists ? B.och(ps.data().rows).find((y) => y.d === d) : null;
